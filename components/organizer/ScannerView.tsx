@@ -143,6 +143,15 @@ function scanKind(order: Order | null): ScanKind {
   return 'products'
 }
 
+/** Todo lo que le queda sin usar al pedido, por línea (parking se acepta entero, sin elegir cantidades). */
+function pendingQuantities(order: Order): Record<string, number> {
+  return Object.fromEntries(
+    order.items
+      .map((item, i) => [item.id ?? String(i), item.quantity - (item.redeemedQuantity ?? 0)] as const)
+      .filter(([, qty]) => qty > 0),
+  )
+}
+
 /** Las entradas se "usan"; los productos se "entregan". Un pedido mixto usa un texto neutro. */
 const SCAN_COPY: Record<ScanKind, {
   prompt: string
@@ -258,6 +267,24 @@ export function ScannerView({ eventId }: { eventId: string }) {
     streamRef.current = null
   }, [])
 
+  /** Canjea las cantidades dadas y muestra el resultado (verificado, parcial, ya usado o error). */
+  const redeem = useCallback(async (orderId: string, itemQuantities: Record<string, number>) => {
+    const result = await scanQr(eventId, orderId, itemQuantities)
+    if (result.ok) {
+      if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate([100, 50, 100])
+      setOrder(result.order)
+      setState(result.order.status === 'delivered' ? 'ready' : 'partial')
+    } else if (result.alreadyScanned) {
+      if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate([200, 100, 200])
+      setOrder(result.order ?? null)
+      setState('already_scanned')
+    } else {
+      if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(300)
+      setErrorMsg(result.error)
+      setState('error')
+    }
+  }, [eventId])
+
   const handleQrData = useCallback(async (data: string) => {
     stopCamera()
     setState('loading')
@@ -272,11 +299,16 @@ export function ScannerView({ eventId }: { eventId: string }) {
 
     const result = await previewQr(eventId, orderId)
     if (result.ok) {
-      if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(100)
       setOrder(result.order)
       setPendingOrderId(orderId)
       setSelectedQty({})
       const awaitingCash = result.order.paymentMethod === 'cash' && result.order.paymentStatus !== 'approved'
+      // Parking: no hay nada que elegir, así que se valida al escanear y se muestra si es válido o no.
+      if (!awaitingCash && scanKind(result.order) === 'parking') {
+        await redeem(orderId, pendingQuantities(result.order))
+        return
+      }
+      if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(100)
       setState(awaitingCash ? 'cash_pending' : 'confirming')
     } else if (result.alreadyScanned) {
       if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate([200, 100, 200])
@@ -287,35 +319,18 @@ export function ScannerView({ eventId }: { eventId: string }) {
       setErrorMsg(result.error)
       setState('error')
     }
-  }, [eventId, stopCamera])
+  }, [eventId, stopCamera, redeem])
 
   const confirmScan = useCallback(async () => {
-    // Parking: se acepta todo lo pendiente de una vez, sin elegir cantidades.
-    const source: Record<string, number> = isParking && order
-      ? Object.fromEntries(
-          order.items.map((item, i) => [item.id ?? String(i), item.quantity - (item.redeemedQuantity ?? 0)]),
-        )
-      : selectedQty
+    // Parking (tras cobrar el efectivo): se acepta todo lo pendiente de una vez, sin elegir cantidades.
+    const source: Record<string, number> = isParking && order ? pendingQuantities(order) : selectedQty
     const itemQuantities = Object.fromEntries(
       Object.entries(source).filter(([, qty]) => qty > 0),
     )
     if (!pendingOrderId || Object.keys(itemQuantities).length === 0) return
     setState('confirm_loading')
-    const result = await scanQr(eventId, pendingOrderId, itemQuantities)
-    if (result.ok) {
-      if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate([100, 50, 100])
-      setOrder(result.order)
-      setState(result.order.status === 'delivered' ? 'ready' : 'partial')
-    } else if (result.alreadyScanned) {
-      if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate([200, 100, 200])
-      setOrder(result.order ?? null)
-      setState('already_scanned')
-    } else {
-      if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(300)
-      setErrorMsg(result.error)
-      setState('error')
-    }
-  }, [eventId, pendingOrderId, selectedQty, isParking, order])
+    await redeem(pendingOrderId, itemQuantities)
+  }, [pendingOrderId, selectedQty, isParking, order, redeem])
 
   const confirmCashReceived = useCallback(async () => {
     if (!pendingOrderId) return
@@ -398,18 +413,15 @@ export function ScannerView({ eventId }: { eventId: string }) {
     setState('idle')
   }, [stopCamera])
 
-  /** Deja todo listo para el próximo QR en el mismo modo (lector: de inmediato; cámara: pantalla inicial). */
+  /** Deja todo listo para el próximo QR en el mismo modo: el lector o la cámara, abiertos de inmediato. */
   const next = useCallback(() => {
-    if (modeRef.current === 'reader') {
-      setOrder(null)
-      setPendingOrderId(null)
-      setSelectedQty({})
-      setErrorMsg('')
-      setState('reader')
-    } else {
-      reset()
-    }
-  }, [reset])
+    setOrder(null)
+    setPendingOrderId(null)
+    setSelectedQty({})
+    setErrorMsg('')
+    if (modeRef.current === 'reader') setState('reader')
+    else void startCamera()
+  }, [startCamera])
 
   const cancelScan = useCallback(() => {
     setOrder(null)
