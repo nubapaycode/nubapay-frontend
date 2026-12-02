@@ -6,7 +6,7 @@ import { useCallback, useState } from 'react'
 import { fmtDateTime } from './format'
 import { Card, EmptyState, ErrorNote, Pager, Pill, Skeleton, Table, Td, Th, Toggle, cx, inputCls, useAsync, useDebounced, usePageForKey, useToast } from './ui'
 import { ALL_MODULES, DEFAULT_MODULES, type ModuleKey } from '@/lib/modules'
-import { fetchPlatformUsersFiltered, setUserModules, setUserWhatsApp } from '@/lib/platformAdmin'
+import { fetchPlatformUsersFiltered, setUserBuyerProfile, setUserModules, setUserWhatsApp } from '@/lib/platformAdmin'
 
 const PAGE_SIZE = 25
 
@@ -74,6 +74,28 @@ export function UsersTab({ initialQuery }: { initialQuery?: string }) {
     }
   }
 
+  // Sexo y fecha de nacimiento al comprar entradas.
+  const [profileOverrides, setProfileOverrides] = useState<Record<string, boolean>>({})
+  const [profileSaving, setProfileSaving] = useState<Record<string, boolean>>({})
+  const buyerProfileOf = (u: { id: string; buyer_profile_enabled?: boolean }) =>
+    profileOverrides[u.id] ?? Boolean(u.buyer_profile_enabled)
+
+  async function toggleBuyerProfile(u: { id: string; name: string; buyer_profile_enabled?: boolean }, on: boolean) {
+    if (profileSaving[u.id]) return
+    const current = buyerProfileOf(u)
+    setProfileOverrides(o => ({ ...o, [u.id]: on }))
+    setProfileSaving(s => ({ ...s, [u.id]: true }))
+    const r = await setUserBuyerProfile(u.id, on)
+    setProfileSaving(s => ({ ...s, [u.id]: false }))
+    if (r.ok) {
+      setProfileOverrides(o => ({ ...o, [u.id]: r.data.buyer_profile_enabled }))
+      toast('success', `Datos del comprador de ${u.name} actualizados (puede demorar hasta 30 s en la tienda pública)`)
+    } else {
+      setProfileOverrides(o => ({ ...o, [u.id]: current }))
+      toast('error', r.error)
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div className="relative max-w-md">
@@ -94,7 +116,7 @@ export function UsersTab({ initialQuery }: { initialQuery?: string }) {
           <EmptyState title="Sin usuarios" />
         ) : (
           <div className={cx('transition-opacity', loading && 'opacity-60')}>
-            <Table min={1100}>
+            <Table min={1260}>
               <thead className="border-b border-white/[0.06]">
                 <tr>
                   <Th>Nombre</Th>
@@ -104,6 +126,7 @@ export function UsersTab({ initialQuery }: { initialQuery?: string }) {
                   <Th>Herramientas</Th>
                   <Th>Onboarding</Th>
                   <Th>WhatsApp</Th>
+                  <Th>Datos del comprador</Th>
                   <Th>Alta</Th>
                 </tr>
               </thead>
@@ -175,6 +198,20 @@ export function UsersTab({ initialQuery }: { initialQuery?: string }) {
                           }}
                         />
                       </div>
+                    </Td>
+                    <Td>
+                      <label
+                        className="flex min-w-[150px] items-center gap-2 text-[12px] text-white/70"
+                        title="Al comprar entradas, el checkout pide sexo y fecha de nacimiento (obligatorios)"
+                      >
+                        <Toggle
+                          checked={buyerProfileOf(u)}
+                          disabled={profileSaving[u.id]}
+                          label={`Pedir sexo y fecha de nacimiento a los compradores de ${u.name}`}
+                          onChange={on => void toggleBuyerProfile(u, on)}
+                        />
+                        <span aria-hidden>Sexo y nacimiento</span>
+                      </label>
                     </Td>
                     <Td muted className="whitespace-nowrap">
                       {fmtDateTime(u.created_at)}

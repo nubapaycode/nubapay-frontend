@@ -38,7 +38,10 @@ export type BuyerValues = Record<BuyerField, string>
 /** Datos de estacionamiento: solo se piden al comprar parking. El lugar queda atado a la patente; el DNI del titular es obligatorio y puede repetirse en varias compras. */
 export type VehicleField = 'plate' | 'dni'
 export type VehicleValues = Record<VehicleField, string>
-type FormField = BuyerField | VehicleField
+/** Sexo y fecha de nacimiento: solo si el organizador los pide, al comprar entradas (no parking). */
+export type ProfileField = 'gender' | 'birthDate'
+export type ProfileValues = Record<ProfileField, string>
+type FormField = BuyerField | VehicleField | ProfileField
 
 interface FieldDef<F extends FormField> {
   id: F
@@ -63,6 +66,35 @@ const VEHICLE_FIELDS: FieldDef<VehicleField>[] = [
   { id: 'plate', label: 'Patente', placeholder: 'Ej. AB123CD o ABC123', autoComplete: 'off', uppercase: true },
   { id: 'dni', label: 'DNI del titular', placeholder: 'Sin puntos, ej. 30123456', autoComplete: 'off', inputMode: 'numeric' },
 ]
+
+export const GENDER_OPTIONS = [
+  { value: 'female', label: 'Femenino' },
+  { value: 'male', label: 'Masculino' },
+  { value: 'other', label: 'Otro' },
+  { value: 'undisclosed', label: 'Prefiero no decir' },
+] as const
+
+const EMPTY_PROFILE: ProfileValues = { gender: '', birthDate: '' }
+/** Orden de los campos de sexo y nacimiento (para enfocar el primero con error). */
+const PROFILE_FIELD_IDS: ProfileField[] = ['gender', 'birthDate']
+/** Campo del backend → campo del formulario (errores `invalid_buyer_profile`). */
+const PROFILE_SERVER_FIELDS: Record<string, ProfileField> = { customer_gender: 'gender', customer_birth_date: 'birthDate' }
+
+function todayIso(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/** Errores de sexo y fecha de nacimiento; objeto vacío si todo es válido. Mismas reglas que el backend. */
+export function validateProfile(values: ProfileValues): Partial<Record<ProfileField, string>> {
+  const errors: Partial<Record<ProfileField, string>> = {}
+  if (!GENDER_OPTIONS.some(o => o.value === values.gender)) errors.gender = 'Elegí tu sexo'
+  const birth = values.birthDate.trim()
+  if (!birth) errors.birthDate = 'Ingresá tu fecha de nacimiento'
+  else if (!/^\d{4}-\d{2}-\d{2}$/.test(birth) || birth < '1900-01-01' || birth > todayIso())
+    errors.birthDate = 'Revisá tu fecha de nacimiento'
+  return errors
+}
 
 const EMPTY_VALUES: BuyerValues = { name: '', email: '', emailConfirm: '', phone: '' }
 const EMPTY_VEHICLE: VehicleValues = { plate: '', dni: '' }
@@ -187,8 +219,10 @@ export function TicketCheckoutView({ event, catalogSlug, availablePaymentMethods
   // WhatsApp: si el organizador lo tiene activo, el QR se manda siempre al teléfono del formulario (ya es obligatorio).
   const whatsappEnabled = event.whatsappEnabled ?? false
   const [vehicle, setVehicle] = useState<VehicleValues>(EMPTY_VEHICLE)
+  const [profile, setProfile] = useState<ProfileValues>(EMPTY_PROFILE)
   const [errors, setErrors] = useState<Partial<Record<FormField, string>>>({})
   const isParking = kind === 'parking'
+  const askProfile = (event.buyerProfileEnabled ?? false) && !isParking
   // Las entradas no se pagan en efectivo (el backend también lo rechaza).
   const methods = paymentMethods.filter(m => m.id !== 'cash' && availablePaymentMethods.includes(m.id))
   const [paymentMethod, setPaymentMethod] = useState(methods[0]?.id ?? '')
@@ -283,15 +317,24 @@ export function TicketCheckoutView({ event, catalogSlug, availablePaymentMethods
 
   const handleChange = (field: FormField, value: string) => {
     if (field === 'plate' || field === 'dni') setVehicle(v => ({ ...v, [field]: value }))
+    else if (field === 'gender' || field === 'birthDate') setProfile(p => ({ ...p, [field]: value }))
     else setValues(v => ({ ...v, [field]: value }))
     if (errors[field]) setErrors(e => ({ ...e, [field]: undefined }))
     if (submitError) setSubmitError('')
   }
 
   /** Muestra el error del servidor; si es del vehículo, también lo marca en el campo (patente o DNI) y lo enfoca. */
-  const showServerError = (body: { error?: string; code?: string }, fallback: string) => {
+  const showServerError = (body: { error?: string; code?: string; field?: string }, fallback: string) => {
     const message = body.error ?? fallback
     setSubmitError(message)
+    if (body.code === 'invalid_buyer_profile') {
+      const field = PROFILE_SERVER_FIELDS[body.field ?? ''] ?? 'gender'
+      setErrors(e => ({ ...e, [field]: message }))
+      const input = document.getElementById(`buyer-${field}`)
+      input?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+      input?.focus({ preventScroll: true })
+      return
+    }
     if (body.code === 'invalid_whatsapp_phone') {
       // El teléfono es el mismo campo de siempre: se marca ahí para corregirlo.
       setErrors(e => ({ ...e, phone: message }))
@@ -314,12 +357,18 @@ export function TicketCheckoutView({ event, catalogSlug, availablePaymentMethods
     if (!paymentsEnabled || expired || selected.length === 0) return
     const found: Partial<Record<FormField, string>> = {
       ...validateBuyer(values),
+      ...(askProfile ? validateProfile(profile) : {}),
       ...(isParking ? validateVehicle(vehicle) : {}),
     }
     setErrors(found)
-    const firstInvalid = [...FIELDS, ...(isParking ? VEHICLE_FIELDS : [])].find(f => found[f.id])
+    const order: FormField[] = [
+      ...FIELDS.map(f => f.id),
+      ...(askProfile ? PROFILE_FIELD_IDS : []),
+      ...(isParking ? VEHICLE_FIELDS.map(f => f.id) : []),
+    ]
+    const firstInvalid = order.find(id => found[id])
     if (firstInvalid) {
-      document.getElementById(`buyer-${firstInvalid.id}`)?.focus()
+      document.getElementById(`buyer-${firstInvalid}`)?.focus()
       return
     }
     if (!isFree && !paymentMethod) {
@@ -338,6 +387,7 @@ export function TicketCheckoutView({ event, catalogSlug, availablePaymentMethods
         : {}
       // El backend exige el flag para guardar el teléfono y mandar el QR.
       const whatsappData = whatsappEnabled ? { whatsapp_opt_in: true } : {}
+      const profileData = askProfile ? { customer_gender: profile.gender, customer_birth_date: profile.birthDate } : {}
       let orderId = isFree ? null : loadPendingOrder(catalogSlug, selectionKey, paymentMethod)?.orderId ?? null
       if (!orderId && !isFree && precreateRef.current) {
         await precreateRef.current
@@ -356,6 +406,7 @@ export function TicketCheckoutView({ event, catalogSlug, availablePaymentMethods
             customer_phone: values.phone.trim(),
             ...vehicleData,
             ...whatsappData,
+            ...profileData,
           }),
         })
         if (!res.ok && res.status !== 409) {
@@ -380,6 +431,7 @@ export function TicketCheckoutView({ event, catalogSlug, availablePaymentMethods
             customer_phone: values.phone.trim(),
             ...vehicleData,
             ...whatsappData,
+            ...profileData,
             payment_method: method,
             items,
           }),
@@ -511,6 +563,67 @@ export function TicketCheckoutView({ event, catalogSlug, availablePaymentMethods
     )
   }
 
+  const fieldStyle = (field: FormField) => ({
+    borderColor: errors[field] ? DANGER : 'rgba(0,0,0,0.12)',
+    color: BUYER_COLORS.text,
+    fontFamily: BUYER_FONT,
+  })
+  const fieldError = (field: FormField) =>
+    errors[field] ? (
+      <p id={`buyer-${field}-error`} className="mt-1 text-[13px]" style={{ color: DANGER }}>
+        {errors[field]}
+      </p>
+    ) : null
+  const labelCls = 'mb-1.5 block text-sm font-semibold'
+
+  const renderProfileFields = () => (
+    <>
+      <div>
+        <label htmlFor="buyer-gender" className={labelCls} style={{ color: BUYER_COLORS.text }}>
+          Sexo
+        </label>
+        <select
+          id="buyer-gender"
+          value={profile.gender}
+          onChange={e => handleChange('gender', e.target.value)}
+          aria-invalid={Boolean(errors.gender)}
+          aria-describedby={errors.gender ? 'buyer-gender-error' : undefined}
+          className={cn(inputBase, !profile.gender && 'text-[#9CA3AF]')}
+          style={fieldStyle('gender')}
+        >
+          <option value="" disabled>
+            Elegí una opción
+          </option>
+          {GENDER_OPTIONS.map(o => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        {fieldError('gender')}
+      </div>
+      <div>
+        <label htmlFor="buyer-birthDate" className={labelCls} style={{ color: BUYER_COLORS.text }}>
+          Fecha de nacimiento
+        </label>
+        <input
+          id="buyer-birthDate"
+          type="date"
+          autoComplete="bday"
+          min="1900-01-01"
+          max={todayIso()}
+          value={profile.birthDate}
+          onChange={e => handleChange('birthDate', e.target.value)}
+          aria-invalid={Boolean(errors.birthDate)}
+          aria-describedby={errors.birthDate ? 'buyer-birthDate-error' : undefined}
+          className={inputBase}
+          style={fieldStyle('birthDate')}
+        />
+        {fieldError('birthDate')}
+      </div>
+    </>
+  )
+
   return shell(
     <>
       {loading && (
@@ -616,6 +729,7 @@ export function TicketCheckoutView({ event, catalogSlug, availablePaymentMethods
         <Section title="Datos del comprador">
           <div className="grid gap-4 md:grid-cols-2">
             {FIELDS.map(field => renderField(field, values[field.id]))}
+            {askProfile && renderProfileFields()}
           </div>
           <p className="mt-4 text-[13px]" style={{ color: MUTED }}>
             {copy.emailNote}

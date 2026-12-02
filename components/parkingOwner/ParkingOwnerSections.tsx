@@ -2,6 +2,7 @@
 
 import { BlocksView } from '@/components/organizer/BlocksView'
 import { CourtesyView } from '@/components/organizer/CourtesyView'
+import { CustomersView } from '@/components/organizer/CustomersView'
 import { MercadoPagoSetupView } from '@/components/organizer/MercadoPagoSetupView'
 import { MobbexSetupView } from '@/components/organizer/MobbexSetupView'
 import { OrdersView } from '@/components/organizer/OrdersView'
@@ -133,4 +134,10 @@ export function CourtesiesSection() {
       events={scope.options.map(o => ({ id: o.id, name: o.name }))}
     />
   )
+}
+
+/** Clientes de todo el estacionamiento (los compradores de todos sus eventos). */
+export function CustomersSection() {
+  const scope = useEventScope()
+  return <CustomersView eventId={scope.baseEventId} />
 }

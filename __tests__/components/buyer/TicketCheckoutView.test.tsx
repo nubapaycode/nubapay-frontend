@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-import { TicketCheckoutView, validateBuyer, validateVehicle } from '@/components/buyer/TicketCheckoutView'
+import { TicketCheckoutView, validateBuyer, validateProfile, validateVehicle } from '@/components/buyer/TicketCheckoutView'
 import { browserFetch } from '@/lib/browserFetch'
 import type { Event } from '@/types'
 
@@ -387,3 +387,68 @@ describe('TicketCheckoutView · WhatsApp', () => {
   })
 })
 
+
+describe('validateProfile', () => {
+  it('acepta sexo y fecha válidos', () => {
+    expect(validateProfile({ gender: 'female', birthDate: '1990-05-14' })).toEqual({})
+  })
+
+  it('pide los dos y rechaza fechas futuras o muy viejas', () => {
+    expect(validateProfile({ gender: '', birthDate: '' })).toEqual({
+      gender: 'Elegí tu sexo',
+      birthDate: 'Ingresá tu fecha de nacimiento',
+    })
+    expect(validateProfile({ gender: 'male', birthDate: '2999-01-01' }).birthDate).toBe('Revisá tu fecha de nacimiento')
+    expect(validateProfile({ gender: 'male', birthDate: '1850-01-01' }).birthDate).toBe('Revisá tu fecha de nacimiento')
+  })
+})
+
+describe('TicketCheckoutView · sexo y fecha de nacimiento', () => {
+  const profileEvent: Event = { ...event, buyerProfileEnabled: true }
+  const patchBody = () => {
+    const call = (browserFetch as jest.Mock).mock.calls.find(c => c[1]?.method === 'PATCH')
+    return call ? JSON.parse(call[1].body) : null
+  }
+
+  it('sin la opción del organizador no los pide ni los manda', async () => {
+    storeSelection()
+    ;(browserFetch as jest.Mock).mockResolvedValue({ ok: true, json: async () => ({ order_id: 'o1', order_number: 3, checkout_url: null }) })
+    render(<TicketCheckoutView event={event} catalogSlug="fiesta" availablePaymentMethods={['mp']} />)
+    expect(screen.queryByLabelText('Sexo')).not.toBeInTheDocument()
+    await waitFor(() => expect(browserFetch).toHaveBeenCalled())
+    await fillBuyer()
+    await userEvent.click(screen.getByRole('button', { name: 'Pagar' }))
+    await waitFor(() => expect(patchBody()).not.toBeNull())
+    expect(patchBody()).not.toHaveProperty('customer_gender')
+  })
+
+  it('con la opción son obligatorios y viajan al confirmar', async () => {
+    storeSelection()
+    ;(browserFetch as jest.Mock).mockResolvedValue({ ok: true, json: async () => ({ order_id: 'o1', order_number: 3, checkout_url: null }) })
+    render(<TicketCheckoutView event={profileEvent} catalogSlug="fiesta" availablePaymentMethods={['mp']} />)
+    await waitFor(() => expect(browserFetch).toHaveBeenCalled())
+    await fillBuyer()
+    await userEvent.click(screen.getByRole('button', { name: 'Pagar' }))
+    expect(screen.getByText('Elegí tu sexo')).toBeInTheDocument()
+    expect(patchBody()).toBeNull()
+
+    await userEvent.selectOptions(screen.getByLabelText('Sexo'), 'female')
+    await userEvent.type(screen.getByLabelText('Fecha de nacimiento'), '1990-05-14')
+    await userEvent.click(screen.getByRole('button', { name: 'Pagar' }))
+    await waitFor(() => expect(patchBody()).not.toBeNull())
+    expect(patchBody()).toMatchObject({ customer_gender: 'female', customer_birth_date: '1990-05-14' })
+  })
+
+  it('el parking no los pide aunque el organizador tenga la opción', () => {
+    sessionStorage.setItem(
+      'nubapay_parking_selection',
+      JSON.stringify({ slug: 'fiesta', lines: [{ ticketId: 'p1', quantity: 1 }], expiresAt: Date.now() + 600000 }),
+    )
+    const parkingEvent: Event = {
+      ...profileEvent,
+      parking: [{ id: 'p1', kind: 'parking', name: 'Auto', description: '', price: 1000, available: true }],
+    }
+    render(<TicketCheckoutView event={parkingEvent} catalogSlug="fiesta" availablePaymentMethods={['mp']} kind="parking" />)
+    expect(screen.queryByLabelText('Sexo')).not.toBeInTheDocument()
+  })
+})

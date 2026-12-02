@@ -24,6 +24,8 @@ export type PlatformAdminUser = {
   whatsapp_enabled?: boolean
   /** WhatsApp del organizador (solo dígitos, internacional) para el resumen de ventas. */
   whatsapp_phone?: string | null
+  /** El checkout pide sexo y fecha de nacimiento (obligatorios) al comprar entradas de este organizador. */
+  buyer_profile_enabled?: boolean
 }
 
 export type PlatformAdminEvent = {
@@ -626,6 +628,15 @@ export function setUserWhatsApp(userId: string, change: { enabled?: boolean; pho
     `/users/${encodeURIComponent(userId)}/whatsapp`,
     'PATCH',
     change,
+  )
+}
+
+/** Pide (o deja de pedir) sexo y fecha de nacimiento al comprar entradas de este organizador. */
+export function setUserBuyerProfile(userId: string, enabled: boolean) {
+  return sendJson<{ ok: true; buyer_profile_enabled: boolean }>(
+    `/users/${encodeURIComponent(userId)}/buyer-profile`,
+    'PATCH',
+    { enabled },
   )
 }
 

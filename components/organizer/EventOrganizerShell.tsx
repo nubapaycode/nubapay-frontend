@@ -186,6 +186,7 @@ export function EventOrganizerShell({
       escaneos: 'orders',
       arrepentimientos: 'orders',
       cortesias: 'orders',
+      clientes: 'orders',
       'puntos-de-retiro': 'pickup_points',
       pagos: 'payments',
     }

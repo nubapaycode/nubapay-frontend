@@ -27,6 +27,8 @@ export type StorefrontApiResponse = {
   modules?: string[]
   /** El organizador tiene WhatsApp activo (el comprador puede pedir su QR por ahí). */
   whatsapp_enabled?: boolean
+  /** El organizador pide sexo y fecha de nacimiento al comprar entradas. */
+  buyer_profile_enabled?: boolean
   /** Costo de servicio (%) que el backend suma al total: 5% tickets, 2% productos. */
   service_fee_percent?: ServiceFeePercent
   categories?: string[]
@@ -65,6 +67,7 @@ export function mapStorefrontToEvent(data: StorefrontApiResponse): Event {
     parkingMapsResolvedUrl: data.parking_maps_resolved_url ?? null,
     modules: data.modules,
     whatsappEnabled: data.whatsapp_enabled ?? false,
+    buyerProfileEnabled: data.buyer_profile_enabled ?? false,
     serviceFeePercent: data.service_fee_percent,
     categories: data.categories ?? [],
     showCategoryShortcuts: event.showCategoryShortcuts ?? false,

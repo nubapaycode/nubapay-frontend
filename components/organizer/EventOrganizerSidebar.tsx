@@ -33,6 +33,7 @@ import {
   Ticket,
   Undo2,
   User,
+  UserRound,
   Users,
   ParkingSquare,
 } from 'lucide-react'
@@ -159,6 +160,15 @@ function navItems(basePath: string): NavItem[] {
       mobileFab: true,
       tool: 'scanner',
       tourId: 'sidebar-scanner',
+    },
+    {
+      // Las personas que compraron, una por email (datos personales: con el permiso de pedidos).
+      href: `${basePath}/clientes`,
+      label: 'Clientes',
+      group: 'clientes',
+      icon: icon(UserRound),
+      showDesktop: true,
+      tool: 'orders',
     },
     {
       // Entradas / parking sin cargo a nombre de alguien (con el permiso de pedidos).

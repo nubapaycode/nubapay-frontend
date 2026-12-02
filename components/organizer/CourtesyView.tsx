@@ -91,6 +91,7 @@ export function CourtesyView({
   const [error, setError] = useState<{ message: string; field?: string } | null>(null)
   const [sent, setSent] = useState<Courtesy | null>(null)
   const [recent, setRecent] = useState<Courtesy[]>([])
+  const [whatsappEnabled, setWhatsappEnabled] = useState(false)
   const [reloadToken, setReloadToken] = useState(0)
 
   // Tipos del evento elegido (en parking incluye los heredados del estacionamiento).
@@ -111,7 +112,9 @@ export function CourtesyView({
   useEffect(() => {
     let cancelled = false
     void fetchCourtesies(eventId).then(r => {
-      if (!cancelled && r.ok) setRecent(r.data)
+      if (cancelled || !r.ok) return
+      setRecent(r.data.courtesies)
+      setWhatsappEnabled(r.data.whatsappEnabled)
     })
     return () => {
       cancelled = true
@@ -157,7 +160,7 @@ export function CourtesyView({
         {error.message}
       </p>
     ) : null
-  const visibleFields = ['quantity', 'customer_name', 'customer_email', ...(isParking ? ['vehicle_plate', 'customer_dni'] : [])]
+  const visibleFields = ['quantity', 'customer_name', 'customer_email', 'customer_phone', ...(isParking ? ['vehicle_plate', 'customer_dni'] : [])]
   const generalError = error && (!error.field || !visibleFields.includes(error.field)) ? error.message : null
   const invalid = (field: string) => error?.field === field
 
@@ -333,11 +336,21 @@ export function CourtesyView({
             <Field
               label={
                 <>
-                  Teléfono <span className="font-normal text-gray-400">(opcional)</span>
+                  {whatsappEnabled ? 'Celular' : 'Teléfono'} <span className="font-normal text-gray-400">(opcional)</span>
                 </>
               }
+              below={
+                fieldError('customer_phone') ??
+                (whatsappEnabled ? <span className="text-[12px] text-gray-400">Si lo cargás, también le llega el QR por WhatsApp.</span> : null)
+              }
             >
-              <input className={inputClass} type="tel" value={person.phone} onChange={set('phone')} autoComplete="off" />
+              <input
+                className={cn(inputClass, invalid('customer_phone') && 'border-red-300')}
+                type="tel"
+                value={person.phone}
+                onChange={set('phone')}
+                autoComplete="off"
+              />
             </Field>
           </fieldset>
 
@@ -352,7 +365,8 @@ export function CourtesyView({
                 <Check size={16} className="mt-px shrink-0" aria-hidden />
                 <span>
                   Cortesía generada{sent.order_number != null ? ` (#${sent.order_number})` : ''}: le mandamos el QR a{' '}
-                  <strong className="font-semibold">{sent.customer_email}</strong>.
+                  <strong className="font-semibold">{sent.customer_email}</strong>
+                  {sent.whatsapp ? ' y por WhatsApp' : ''}.
                 </span>
               </p>
             )}

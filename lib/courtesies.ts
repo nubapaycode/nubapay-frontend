@@ -12,6 +12,8 @@ export type Courtesy = {
   customer_name: string | null
   customer_email: string | null
   vehicle_plate: string | null
+  /** Si el QR también salió por WhatsApp. */
+  whatsapp: boolean
   item: string | null
   quantity: number
   status: string
@@ -47,13 +49,19 @@ export async function createCourtesy(eventId: string, payload: CourtesyPayload):
   }
 }
 
-/** Últimas cortesías (sobre el estacionamiento, las de todos sus eventos). */
-export async function fetchCourtesies(eventId: string): Promise<Result<Courtesy[]>> {
+export type CourtesyList = { courtesies: Courtesy[]; whatsappEnabled: boolean }
+
+/** Últimas cortesías (sobre el estacionamiento, las de todos sus eventos) y si el organizador tiene WhatsApp activo. */
+export async function fetchCourtesies(eventId: string): Promise<Result<CourtesyList>> {
   try {
     const res = await browserFetch(eventsPaths.workspace(eventId, 'courtesies'), { headers: authHeadersJson() })
-    const body = (await res.json().catch(() => ({}))) as { courtesies?: Courtesy[]; error?: string }
+    const body = (await res.json().catch(() => ({}))) as {
+      courtesies?: Courtesy[]
+      whatsapp_enabled?: boolean
+      error?: string
+    }
     if (!res.ok) return { ok: false, error: body.error ?? 'No se pudieron cargar las cortesías' }
-    return { ok: true, data: body.courtesies ?? [] }
+    return { ok: true, data: { courtesies: body.courtesies ?? [], whatsappEnabled: Boolean(body.whatsapp_enabled) } }
   } catch {
     return { ok: false, error: 'No se pudo conectar con el servidor. Revisá tu conexión.' }
   }

@@ -13,7 +13,7 @@ const t = (id: string, name: string, kind: 'parking' | 'ticket'): WorkspaceTicke
 
 beforeEach(() => {
   jest.clearAllMocks()
-  jest.mocked(fetchCourtesies).mockResolvedValue({ ok: true, data: [] })
+  jest.mocked(fetchCourtesies).mockResolvedValue({ ok: true, data: { courtesies: [], whatsappEnabled: false } })
   jest.mocked(fetchTickets).mockImplementation(async (_ev, kind) => ({
     ok: true,
     tickets: kind === 'parking' ? [t('auto', 'Auto', 'parking')] : [t('gral', 'General', 'ticket')],
@@ -24,7 +24,7 @@ describe('CourtesyView', () => {
   it('con solo parking no pregunta el tipo: pide patente y DNI y genera', async () => {
     jest.mocked(createCourtesy).mockResolvedValue({
       ok: true,
-      data: { id: 'o1', order_number: 12, event_id: 'ev', event_name: null, customer_name: 'Ana', customer_email: 'ana@x.com', vehicle_plate: 'AB123CD', item: 'Auto', quantity: 1, status: 'paid', created_at: null },
+      data: { id: 'o1', order_number: 12, event_id: 'ev', event_name: null, customer_name: 'Ana', customer_email: 'ana@x.com', vehicle_plate: 'AB123CD', whatsapp: false, item: 'Auto', quantity: 1, status: 'paid', created_at: null },
     })
     const user = userEvent.setup()
     render(<CourtesyView eventId="ev" modules={['parking']} />)
@@ -44,6 +44,24 @@ describe('CourtesyView', () => {
     // El formulario queda listo para la siguiente.
     expect(screen.getByLabelText('Nombre y apellido')).toHaveValue('')
     expect(fetchCourtesies).toHaveBeenCalledTimes(2)
+  })
+
+  it('con WhatsApp activo pide celular y avisa que el QR también salió por WhatsApp', async () => {
+    jest.mocked(fetchCourtesies).mockResolvedValue({ ok: true, data: { courtesies: [], whatsappEnabled: true } })
+    jest.mocked(createCourtesy).mockResolvedValue({
+      ok: true,
+      data: { id: 'o2', order_number: 13, event_id: 'ev', event_name: null, customer_name: 'Ana', customer_email: 'ana@x.com', vehicle_plate: null, whatsapp: true, item: 'General', quantity: 1, status: 'paid', created_at: null },
+    })
+    const user = userEvent.setup()
+    render(<CourtesyView eventId="ev" modules={['tickets']} />)
+    expect(await screen.findByText('Si lo cargás, también le llega el QR por WhatsApp.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'General' })).toBeInTheDocument())
+    await user.type(screen.getByLabelText('Nombre y apellido'), 'Ana Pérez')
+    await user.type(screen.getByLabelText('Email'), 'ana@x.com')
+    await user.type(screen.getByLabelText(/Celular/), '11 5555-1234')
+    await user.click(screen.getByRole('button', { name: /Generar cortesía/ }))
+    await waitFor(() => expect(createCourtesy).toHaveBeenCalledWith('ev', expect.objectContaining({ customer_phone: '11 5555-1234' })))
+    expect(await screen.findByRole('status')).toHaveTextContent('ana@x.com y por WhatsApp.')
   })
 
   it('con parking y entradas deja elegir; la entrada pide cantidad y no patente', async () => {
