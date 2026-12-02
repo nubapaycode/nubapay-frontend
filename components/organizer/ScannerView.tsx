@@ -129,9 +129,6 @@ function saveScanMode(mode: ScanMode) {
   }
 }
 
-/** Segundos antes de volver solo a escanear otro después de un resultado. */
-const AUTO_NEXT_SECONDS = 4
-
 type ScanKind = 'tickets' | 'products' | 'mixed' | 'parking'
 
 function scanKind(order: Order | null): ScanKind {
@@ -207,17 +204,8 @@ function itemWording(item: { isTicket?: boolean; quantity: number }) {
     : { alreadyDone: 'ya entregado', done: 'Entregado', doneLower: 'entregado' }
 }
 
-/** "Escanear otro" con cuenta regresiva: si nadie lo toca, avanza solo. Se monta con cada resultado. */
-function AutoNextButton({ onNext }: { onNext: () => void }) {
-  const [left, setLeft] = useState(AUTO_NEXT_SECONDS)
-  useEffect(() => {
-    const tick = window.setInterval(() => setLeft(prev => Math.max(0, prev - 1)), 1000)
-    const done = window.setTimeout(onNext, AUTO_NEXT_SECONDS * 1000)
-    return () => {
-      window.clearInterval(tick)
-      window.clearTimeout(done)
-    }
-  }, [onNext])
+/** "Escanear otro": el resultado queda en pantalla hasta que se toca (sin cuenta regresiva). */
+function NextButton({ onNext }: { onNext: () => void }) {
   return (
     <button
       type="button"
@@ -225,7 +213,7 @@ function AutoNextButton({ onNext }: { onNext: () => void }) {
       style={organizerAccentFilledButtonStyle()}
       className="w-full rounded-full py-3.5 text-sm font-semibold transition-opacity hover:opacity-90"
     >
-      Escanear otro{left > 0 ? ` (${left})` : ''}
+      Escanear otro
     </button>
   )
 }
@@ -677,7 +665,7 @@ export function ScannerView({ eventId }: { eventId: string }) {
                 ))}
               </div>
             </div>
-            <AutoNextButton onNext={next} />
+            <NextButton onNext={next} />
           </div>
         )}
 
@@ -721,7 +709,7 @@ export function ScannerView({ eventId }: { eventId: string }) {
             <p className="text-xs text-gray-400 text-center px-2">
               {copy.pendingNote}
             </p>
-            <AutoNextButton onNext={next} />
+            <NextButton onNext={next} />
           </div>
         )}
 
@@ -744,7 +732,7 @@ export function ScannerView({ eventId }: { eventId: string }) {
                 </div>
               )}
             </div>
-            <AutoNextButton onNext={next} />
+            <NextButton onNext={next} />
           </div>
         )}
 
