@@ -285,7 +285,15 @@ export function ScannerView({ eventId }: { eventId: string }) {
       return
     }
 
-    const result = await previewQr(eventId, orderId)
+    // Un solo viaje: si no hay nada que elegir (parking, cortesía de un lote) el backend ya lo canjea.
+    const result = await previewQr(eventId, orderId, { autoRedeem: true })
+    if (result.ok && result.redeemed) {
+      if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate([100, 50, 100])
+      setOrder(result.order)
+      setPendingOrderId(orderId)
+      setState(result.order.status === 'delivered' ? 'ready' : 'partial')
+      return
+    }
     if (result.ok) {
       setOrder(result.order)
       setPendingOrderId(orderId)

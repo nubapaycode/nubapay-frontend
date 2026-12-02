@@ -46,7 +46,7 @@ beforeEach(() => {
 
 describe('ScannerView · parking con cámara', () => {
   it('al escanear valida solo, muestra el resultado y "Escanear otro" vuelve a abrir la cámara', async () => {
-    jest.mocked(previewQr).mockResolvedValue({ ok: true, order: parkingOrder(0) })
+    jest.mocked(previewQr).mockResolvedValue({ ok: true, order: parkingOrder(0), redeemed: false })
     jest.mocked(scanQr).mockResolvedValue({ ok: true, order: parkingOrder(1, 'delivered') })
     const user = userEvent.setup()
     render(<ScannerView eventId="ev" />)
@@ -90,13 +90,14 @@ describe('ScannerView · parking con cámara', () => {
         isCourtesyBatch: true,
         items: [{ id: 'i1', name: 'Auto', quantity: 1, redeemedQuantity: redeemed, kind, isTicket: true }],
       }) as unknown as Order
-    jest.mocked(previewQr).mockResolvedValue({ ok: true, order: courtesy(0) })
-    jest.mocked(scanQr).mockResolvedValue({ ok: true, order: courtesy(1, 'delivered') })
+    // El backend lo canjea en el mismo viaje en que lo lee (auto_redeem): un solo pedido al servidor.
+    jest.mocked(previewQr).mockResolvedValue({ ok: true, order: courtesy(1, 'delivered'), redeemed: true })
     const user = userEvent.setup()
     render(<ScannerView eventId="ev" />)
     await user.click(screen.getByRole('button', { name: /Activar cámara/ }))
     expect(await screen.findByText('Parking verificado')).toBeInTheDocument()
-    expect(scanQr).toHaveBeenCalledWith('ev', ORDER_ID, { i1: 1 })
+    expect(previewQr).toHaveBeenCalledWith('ev', ORDER_ID, { autoRedeem: true })
+    expect(scanQr).not.toHaveBeenCalled()
     expect(screen.queryByText('Entradas a usar')).not.toBeInTheDocument()
   })
 })

@@ -604,22 +604,29 @@ export async function createAnnouncement(
   return { ok: true, announcement: body.announcement }
 }
 
+/**
+ * Lee el pedido de un QR. Con `autoRedeem`, si no hay nada que elegir (parking, cortesía de un lote) y no falta
+ * cobrar efectivo, el backend lo canjea en el mismo viaje y responde `redeemed: true`.
+ */
 export async function previewQr(
   eventId: string,
   orderId: string,
-): Promise<{ ok: true; order: Order } | { ok: false; error: string; alreadyScanned?: boolean; order?: Order }> {
+  opts: { autoRedeem?: boolean } = {},
+): Promise<
+  { ok: true; order: Order; redeemed: boolean } | { ok: false; error: string; alreadyScanned?: boolean; order?: Order }
+> {
   const res = await browserFetch(workspacePath(eventId, 'scan-qr/preview'), {
     method: 'POST',
     headers: authHeadersJson(),
-    body: JSON.stringify({ order_id: orderId }),
+    body: JSON.stringify({ order_id: orderId, ...(opts.autoRedeem ? { auto_redeem: true } : {}) }),
   })
-  const body = (await res.json()) as { order?: Order; error?: string }
+  const body = (await res.json()) as { order?: Order; error?: string; redeemed?: boolean }
   if (!res.ok) {
     const alreadyScanned = body.error === 'Este QR ya fue escaneado'
     return { ok: false, error: body.error ?? 'Error al escanear', alreadyScanned, order: body.order }
   }
   if (!body.order) return { ok: false, error: body.error ?? 'Error al escanear' }
-  return { ok: true, order: body.order }
+  return { ok: true, order: body.order, redeemed: body.redeemed === true }
 }
 
 export async function scanQr(
