@@ -9,6 +9,9 @@ export type Courtesy = {
   order_number: number | null
   event_id: string
   event_name: string | null
+  /** Playa del estacionamiento (solo parking en eventos de un estacionamiento). */
+  parking_lot_id: string | null
+  parking_lot_name: string | null
   customer_name: string | null
   customer_email: string | null
   vehicle_plate: string | null
@@ -29,6 +32,8 @@ export type CourtesyPayload = {
   vehicle_plate?: string
   customer_dni?: string
   quantity?: number
+  /** Playa; sin elegir, el backend usa la principal. */
+  parking_lot_id?: string
 }
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: string; field?: string }
@@ -64,5 +69,84 @@ export async function fetchCourtesies(eventId: string): Promise<Result<CourtesyL
     return { ok: true, data: { courtesies: body.courtesies ?? [], whatsappEnabled: Boolean(body.whatsapp_enabled) } }
   } catch {
     return { ok: false, error: 'No se pudo conectar con el servidor. Revisá tu conexión.' }
+  }
+}
+
+/** Lote de cortesías sin nombre: N QR (un pedido cada uno) para un evento y una playa. */
+export type CourtesyBatch = {
+  id: string
+  event_id: string
+  event_name: string | null
+  parking_lot_id: string | null
+  parking_lot_name: string | null
+  kind: CourtesyKind
+  item: string
+  quantity: number
+  label: string | null
+  /** QR ya escaneados. */
+  used: number
+  created_at: string | null
+}
+
+export type CourtesyBatchPayload = {
+  kind: CourtesyKind
+  ticket_id: string
+  quantity: number
+  parking_lot_id?: string
+  label?: string
+}
+
+export type CourtesyBatchCodes = {
+  batch: CourtesyBatch
+  eventStartsAt: string | null
+  codes: { qr: string; order_number: number | null; status: string }[]
+}
+
+const OFFLINE = 'No se pudo conectar con el servidor. Revisá tu conexión.'
+
+/** Genera N cortesías sin nombre. No se manda nada: después se descargan los QR. */
+export async function createCourtesyBatch(eventId: string, payload: CourtesyBatchPayload): Promise<Result<CourtesyBatch>> {
+  try {
+    const res = await browserFetch(eventsPaths.workspace(eventId, 'courtesies/batches'), {
+      method: 'POST',
+      headers: authHeadersJson(),
+      body: JSON.stringify(payload),
+    })
+    const body = (await res.json().catch(() => ({}))) as { batch?: CourtesyBatch; error?: string; field?: string }
+    if (!res.ok || !body.batch) return { ok: false, error: body.error ?? 'No se pudieron generar las cortesías', field: body.field }
+    return { ok: true, data: body.batch }
+  } catch {
+    return { ok: false, error: OFFLINE }
+  }
+}
+
+/** Últimos lotes (sobre el estacionamiento, los de todos sus eventos). */
+export async function fetchCourtesyBatches(eventId: string): Promise<Result<CourtesyBatch[]>> {
+  try {
+    const res = await browserFetch(eventsPaths.workspace(eventId, 'courtesies/batches'), { headers: authHeadersJson() })
+    const body = (await res.json().catch(() => ({}))) as { batches?: CourtesyBatch[]; error?: string }
+    if (!res.ok) return { ok: false, error: body.error ?? 'No se pudieron cargar los lotes' }
+    return { ok: true, data: body.batches ?? [] }
+  } catch {
+    return { ok: false, error: OFFLINE }
+  }
+}
+
+/** Un lote con el QR de cada cortesía (para armar los PDFs). */
+export async function fetchCourtesyBatchCodes(eventId: string, batchId: string): Promise<Result<CourtesyBatchCodes>> {
+  try {
+    const res = await browserFetch(eventsPaths.workspace(eventId, `courtesies/batches/${batchId}`), {
+      headers: authHeadersJson(),
+    })
+    const body = (await res.json().catch(() => ({}))) as {
+      batch?: CourtesyBatch
+      event_starts_at?: string | null
+      codes?: CourtesyBatchCodes['codes']
+      error?: string
+    }
+    if (!res.ok || !body.batch) return { ok: false, error: body.error ?? 'No se pudo cargar el lote' }
+    return { ok: true, data: { batch: body.batch, eventStartsAt: body.event_starts_at ?? null, codes: body.codes ?? [] } }
+  } catch {
+    return { ok: false, error: OFFLINE }
   }
 }

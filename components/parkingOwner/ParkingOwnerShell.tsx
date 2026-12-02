@@ -1,6 +1,6 @@
 'use client'
 
-import { CalendarDays, Car, CreditCard, Gift, QrCode, ReceiptText, Settings, Store, UserRound, Users } from 'lucide-react'
+import { CalendarDays, Car, CreditCard, Gift, MapPin, QrCode, ReceiptText, Settings, Store, UserRound, Users } from 'lucide-react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useMemo } from 'react'
 
@@ -24,6 +24,7 @@ const PARKING_NAV: NavItem[] = [
   { href: `${PARKING_OWNER_HOME}/eventos`, label: 'Eventos', icon: icon(CalendarDays), group: 'principal', showDesktop: true, mobileTabOrder: 0 },
   { href: `${PARKING_OWNER_HOME}/escaner`, label: 'Escáner', icon: icon(QrCode, 20), group: 'principal', showDesktop: true, mobileFab: true, shortcut: 's' },
   { href: `${PARKING_OWNER_HOME}/vehiculos`, label: 'Vehículos', icon: icon(Car), group: 'principal', showDesktop: true, mobileTabOrder: 1, module: 'parking' },
+  { href: `${PARKING_OWNER_HOME}/playas`, label: 'Playas', icon: icon(MapPin), group: 'principal', showDesktop: true, module: 'parking' },
   { href: `${PARKING_OWNER_HOME}/pedidos`, label: 'Pedidos', icon: icon(ReceiptText), group: 'principal', showDesktop: true, mobileTabOrder: 2, shortcut: 'p' },
   { href: `${PARKING_OWNER_HOME}/cortesias`, label: 'Cortesías', icon: icon(Gift), group: 'principal', showDesktop: true },
   { href: `${PARKING_OWNER_HOME}/clientes`, label: 'Clientes', icon: icon(UserRound), group: 'principal', showDesktop: true },

@@ -15,6 +15,7 @@ import { SipagoSetupView } from '@/components/organizer/SipagoSetupView'
 import { StaffView } from '@/components/organizer/StaffView'
 import { TicketsView } from '@/components/organizer/TicketsView'
 import { ParkingReservations } from '@/components/organizer/tickets/ParkingReservations'
+import { ParkingLotsView } from '@/components/parkingOwner/ParkingLotsView'
 import { useParkingOwnerAccount } from '@/components/parkingOwner/ParkingOwnerAccountContext'
 import { getAuthUser } from '@/lib/authSession'
 import { EventFilter, useEventScope } from '@/components/parkingOwner/EventScopePicker'
@@ -33,6 +34,16 @@ export function VehiclesSection() {
   return (
     <RequireModule module="parking">
       <TicketsView eventId={account.base_event_id} kind="parking" scope="account" />
+    </RequireModule>
+  )
+}
+
+/** Playas del estacionamiento (siempre hay una principal). Se eligen al generar cortesías. */
+export function ParkingLotsSection() {
+  const { account } = useParkingOwnerAccount()
+  return (
+    <RequireModule module="parking">
+      <ParkingLotsView baseEventId={account.base_event_id} />
     </RequireModule>
   )
 }
