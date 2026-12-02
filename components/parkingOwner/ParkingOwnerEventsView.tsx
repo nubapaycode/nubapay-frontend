@@ -62,11 +62,11 @@ const COPY_ERROR = 'No se pudo copiar. Copiá el enlace manualmente.'
 // ── Estilos compartidos ────────────────────────────────────────────────────────
 
 const btnPrimary =
-  'inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-gray-900 px-4 text-[13px] font-semibold text-white transition-colors hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-gray-900 px-4 text-[13px] font-semibold text-white transition-colors hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50 sm:h-9'
 const btnSecondary =
-  'inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white px-4 text-[13px] font-semibold text-gray-700 transition-colors hover:bg-gray-50 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white px-4 text-[13px] font-semibold text-gray-700 transition-colors hover:bg-gray-50 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-50 sm:h-9'
 const btnGhost =
-  'inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-3 text-[13px] font-semibold text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-[13px] font-semibold text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-50 sm:h-9'
 const surface = 'rounded-2xl border border-gray-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]'
 
 // ── Fechas ─────────────────────────────────────────────────────────────────────
@@ -364,7 +364,7 @@ function RequestFormPanel({
                 onKeyDown={e => {
                   if (e.key === 'Escape') setEditing(false)
                 }}
-                className="min-w-0 flex-1 px-3 py-2 text-[14px] font-semibold text-gray-900 outline-none"
+                className="min-w-0 flex-1 px-3 py-2 text-[16px] font-semibold text-gray-900 outline-none sm:text-[14px]"
               />
             </div>
             {error ? (
@@ -434,8 +434,11 @@ function HowItWorks() {
     },
   ]
   return (
-    <section className="rounded-2xl border border-gray-200/80 p-5">
-      <h2 className="text-[13px] font-semibold text-gray-900">Cómo funciona</h2>
+    <details className="group rounded-2xl border border-gray-200/80 p-5 lg:pointer-events-none" open>
+      <summary className="flex cursor-pointer list-none items-center justify-between text-[13px] font-semibold text-gray-900 [&::-webkit-details-marker]:hidden">
+        Cómo funciona
+        <ChevronRight size={15} className="text-gray-400 transition-transform group-open:rotate-90 lg:hidden" aria-hidden />
+      </summary>
       <ol className="mt-3 space-y-3">
         {steps.map((s, i) => (
           <li key={s.title} className="flex gap-3">
@@ -449,7 +452,7 @@ function HowItWorks() {
           </li>
         ))}
       </ol>
-    </section>
+    </details>
   )
 }
 
@@ -464,23 +467,28 @@ function ApprovedRow({ item }: { item: ParkingOwnerEventItem }) {
     <li>
       <Link
         href={eventPanelHref(event)}
-        className="group flex items-center gap-4 px-4 py-3.5 transition-colors hover:bg-gray-50 focus-visible:bg-gray-50 focus-visible:outline-none sm:px-5"
+        className="group flex items-center gap-3 px-4 py-3.5 transition-colors sm:gap-4 hover:bg-gray-50 focus-visible:bg-gray-50 focus-visible:outline-none sm:px-5"
       >
         <Cover src={event.cover_image_url} iso={event.starts_at} muted={past} />
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h3 className={cn('truncate text-[14px] font-semibold', past ? 'text-gray-500' : 'text-gray-900')}>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <h3
+              className={cn(
+                'min-w-0 max-w-full truncate text-[14px] font-semibold',
+                past ? 'text-gray-500' : 'text-gray-900',
+              )}
+            >
               {event.name}
             </h3>
             <TimingChip timing={timing} />
           </div>
-          <p className="mt-0.5 truncate text-[12px] text-gray-500">
-            {formatWhen(event.starts_at, event.ends_at)}
+          <p className="mt-0.5 text-[12px] text-gray-500 sm:truncate">
+            <span className="block truncate sm:inline">{formatWhen(event.starts_at, event.ends_at)}</span>
             {item.submission && (
-              <>
-                <span className="mx-1.5 text-gray-300">·</span>
+              <span className="block truncate sm:inline">
+                <span className="mx-1.5 hidden text-gray-300 sm:inline">·</span>
                 Organiza {item.submission.organizer_name}
-              </>
+              </span>
             )}
           </p>
         </div>
@@ -506,7 +514,7 @@ function ContactLinks({ submission }: { submission: EventSubmission }) {
       <span className="px-2 text-[12px] font-semibold text-gray-900">{submission.organizer_name}</span>
       <a href={`mailto:${submission.organizer_email}`} className={link}>
         <Mail size={13} aria-hidden />
-        <span className="max-w-[220px] truncate">{submission.organizer_email}</span>
+        <span className="max-w-[220px] truncate sm:max-w-[260px]">{submission.organizer_email}</span>
       </a>
       <a href={`tel:${submission.organizer_phone}`} className={link}>
         <Phone size={13} aria-hidden />
@@ -556,7 +564,7 @@ function PendingRow({
   const timing = eventTiming(submission.starts_at, submission.ends_at)
   return (
     <li className="px-4 py-4 sm:px-5">
-      <div className="flex gap-4">
+      <div className="flex gap-3 sm:gap-4">
         <Cover src={submission.cover_image_url} iso={submission.starts_at} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -564,12 +572,12 @@ function PendingRow({
             <TimingChip timing={timing} />
           </div>
           <p className="mt-0.5 text-[12px] text-gray-500">
-            {formatWhen(submission.starts_at, submission.ends_at)}
+            <span className="block sm:inline">{formatWhen(submission.starts_at, submission.ends_at)}</span>
             {received && (
-              <>
-                <span className="mx-1.5 text-gray-300">·</span>
+              <span className="block sm:inline">
+                <span className="mx-1.5 hidden text-gray-300 sm:inline">·</span>
                 Recibida {received}
-              </>
+              </span>
             )}
           </p>
           {submission.description && <Description text={submission.description} />}
@@ -595,17 +603,17 @@ function RejectedRow({ submission }: { submission: EventSubmission }) {
   const reviewed = timeAgo(submission.reviewed_at)
   return (
     <li className="px-4 py-4 sm:px-5">
-      <div className="flex gap-4">
+      <div className="flex gap-3 sm:gap-4">
         <Cover src={submission.cover_image_url} iso={submission.starts_at} muted />
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-[14px] font-semibold text-gray-600">{submission.event_name}</h3>
           <p className="mt-0.5 text-[12px] text-gray-500">
-            {formatWhen(submission.starts_at, submission.ends_at)}
+            <span className="block sm:inline">{formatWhen(submission.starts_at, submission.ends_at)}</span>
             {reviewed && (
-              <>
-                <span className="mx-1.5 text-gray-300">·</span>
+              <span className="block sm:inline">
+                <span className="mx-1.5 hidden text-gray-300 sm:inline">·</span>
                 Rechazada {reviewed}
-              </>
+              </span>
             )}
           </p>
           {submission.reject_reason && (
@@ -775,7 +783,7 @@ function NewEventModal({
   }
 
   const input =
-    'w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-[14px] text-gray-900 outline-none transition focus:border-gray-400 focus:shadow-[0_0_0_3px_rgba(17,24,39,0.06)]'
+    'w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-[16px] text-gray-900 outline-none transition sm:text-[14px] focus:border-gray-400 focus:shadow-[0_0_0_3px_rgba(17,24,39,0.06)]'
   const label = 'flex flex-col gap-1.5 text-[13px] font-semibold text-gray-700'
 
   return (
@@ -823,7 +831,7 @@ function NewEventModal({
             {error}
           </p>
         )}
-        <div className="flex justify-end gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
           <button type="button" className={btnGhost} disabled={saving} onClick={close}>
             Cancelar
           </button>
@@ -933,7 +941,7 @@ export function ParkingOwnerEventsView() {
         title="Eventos"
         description="Los organizadores piden su evento con el formulario y vos lo aprobás. También podés crearlo vos directamente."
         actions={
-          <button type="button" onClick={() => setCreating(true)} className={btnPrimary}>
+          <button type="button" onClick={() => setCreating(true)} className={cn(btnPrimary, 'w-full sm:w-auto')}>
             <Plus size={15} strokeWidth={2.25} aria-hidden />
             Nuevo evento
           </button>
@@ -951,7 +959,7 @@ export function ParkingOwnerEventsView() {
         }}
       />
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
         <div className="min-w-0 space-y-4">
           {showPendingNudge && (
             <button
@@ -978,18 +986,18 @@ export function ParkingOwnerEventsView() {
           {justApproved && (
             <div
               role="status"
-              className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3"
+              className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3"
             >
               <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700" aria-hidden>
                 <Check size={16} />
               </span>
-              <p className="min-w-0 flex-1 text-[13px] text-emerald-900">
+              <p className="min-w-0 flex-1 basis-[calc(100%-5rem)] text-[13px] text-emerald-900 sm:basis-auto">
                 <span className="font-semibold">&ldquo;{justApproved.name}&rdquo; {justVerb}:</span> ya podés gestionarlo en
                 Aprobados.
               </p>
               <Link
                 href={eventPanelHref(justApproved)}
-                className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-emerald-900 hover:underline"
+                className="order-last inline-flex shrink-0 items-center gap-1 pl-11 text-[13px] font-semibold text-emerald-900 hover:underline sm:order-none sm:pl-0"
               >
                 Abrir evento
                 <ArrowRight size={14} aria-hidden />
@@ -1006,8 +1014,8 @@ export function ParkingOwnerEventsView() {
           )}
 
           <section className={cn(surface, 'overflow-hidden')}>
-            <div className="border-b border-gray-100 px-3 pt-3 sm:px-4">
-              <div role="tablist" aria-label="Estado de los eventos" className="flex gap-1 overflow-x-auto">
+            <div className="border-b border-gray-100 px-2 pt-3 sm:px-4">
+              <div role="tablist" aria-label="Estado de los eventos" className="flex overflow-x-auto [scrollbar-width:none] sm:gap-1">
                 {TABS.map(t => {
                   const selected = tab === t.key
                   const attention = t.key === 'pending' && counts.pending > 0
@@ -1019,7 +1027,7 @@ export function ParkingOwnerEventsView() {
                       aria-selected={selected}
                       onClick={() => changeTab(t.key)}
                       className={cn(
-                        '-mb-px inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-2.5 pb-2.5 pt-1 text-[13px] font-semibold transition-colors',
+                        '-mb-px inline-flex flex-1 items-center justify-center gap-1 whitespace-nowrap border-b-2 px-1 pb-2.5 pt-1 text-[13px] font-semibold transition-colors sm:flex-none sm:justify-start sm:gap-2 sm:px-2.5',
                         selected ? 'border-gray-900 text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-800',
                       )}
                     >
@@ -1093,7 +1101,7 @@ export function ParkingOwnerEventsView() {
           {total > PAGE_SIZE && <PaginationBar page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />}
         </div>
 
-        <aside className="space-y-4 lg:sticky lg:top-6">
+        <aside className="min-w-0 space-y-4 lg:sticky lg:top-6">
           <RequestFormPanel
             account={account}
             toggling={toggling}
@@ -1142,9 +1150,9 @@ export function ParkingOwnerEventsView() {
           maxLength={500}
           rows={3}
           placeholder="Motivo (opcional)"
-          className="w-full rounded-xl border border-gray-200 px-3 py-2 text-[14px] outline-none focus:border-gray-900 focus:ring-2 focus:ring-gray-900/10"
+          className="w-full rounded-xl border border-gray-200 px-3 py-2 text-[16px] outline-none sm:text-[14px] focus:border-gray-900 focus:ring-2 focus:ring-gray-900/10"
         />
-        <div className="mt-4 flex justify-end gap-2">
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:justify-end">
           <button type="button" className={btnGhost} disabled={!!busyId} onClick={closeReject}>
             Cancelar
           </button>
