@@ -6,8 +6,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { type ScanDisplayMessage, subscribeScans } from '@/lib/scanner/displayChannel'
 import { cn } from '@/lib/utils'
 
-/** Tiempo que queda el resultado en pantalla antes de volver a "Mostrá tu QR". */
-const SHOW_MS = 6000
 /** Lecturas que se ven en la tira de abajo. */
 const HISTORY_SIZE = 6
 
@@ -47,12 +45,7 @@ export function ScannerDisplay() {
 
   useEffect(() => subscribeScans(show), [show])
 
-  // Vuelve a la espera un rato después de la última lectura (una nueva reinicia el tiempo).
-  useEffect(() => {
-    if (!msg) return
-    const t = window.setTimeout(() => setMsg(null), SHOW_MS)
-    return () => window.clearTimeout(t)
-  }, [msg])
+  // El resultado queda en pantalla hasta la próxima lectura (sin temporizador).
 
   useEffect(() => {
     const onChange = () => setIsFullscreen(Boolean(document.fullscreenElement))

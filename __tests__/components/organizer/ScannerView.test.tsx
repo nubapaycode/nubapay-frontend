@@ -77,4 +77,26 @@ describe('ScannerView · parking con cámara', () => {
     })
     await waitFor(() => expect(getUserMedia).toHaveBeenCalledTimes(2))
   })
+
+  it('una cortesía por cantidad (sin patente) también valida sola: sin elegir cantidades', async () => {
+    const courtesy = (redeemed: number, status = 'paid', kind = 'parking'): Order =>
+      ({
+        id: ORDER_ID,
+        orderNumber: 40,
+        customerName: 'Cortesía · Playa Norte',
+        vehiclePlate: null,
+        status,
+        paymentStatus: 'approved',
+        isCourtesyBatch: true,
+        items: [{ id: 'i1', name: 'Auto', quantity: 1, redeemedQuantity: redeemed, kind, isTicket: true }],
+      }) as unknown as Order
+    jest.mocked(previewQr).mockResolvedValue({ ok: true, order: courtesy(0) })
+    jest.mocked(scanQr).mockResolvedValue({ ok: true, order: courtesy(1, 'delivered') })
+    const user = userEvent.setup()
+    render(<ScannerView eventId="ev" />)
+    await user.click(screen.getByRole('button', { name: /Activar cámara/ }))
+    expect(await screen.findByText('Parking verificado')).toBeInTheDocument()
+    expect(scanQr).toHaveBeenCalledWith('ev', ORDER_ID, { i1: 1 })
+    expect(screen.queryByText('Entradas a usar')).not.toBeInTheDocument()
+  })
 })

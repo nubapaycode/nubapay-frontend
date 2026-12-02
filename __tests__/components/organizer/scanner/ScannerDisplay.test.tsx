@@ -18,7 +18,7 @@ beforeEach(() => {
 afterEach(() => jest.useRealTimers())
 
 describe('ScannerDisplay (pantalla para el público)', () => {
-  it('espera con la marca, pasa a verde con la patente grande y vuelve a esperar', () => {
+  it('espera con la marca, pasa a verde con la patente grande y la deja hasta la próxima lectura', () => {
     render(<ScannerDisplay />)
     expect(screen.getByRole('img', { name: 'nubapay' })).toBeInTheDocument()
     expect(screen.getByText('Mostrá tu QR')).toBeInTheDocument()
@@ -30,8 +30,10 @@ describe('ScannerDisplay (pantalla para el público)', () => {
     expect(within(main).getByText('AB123CD')).toBeInTheDocument()
     expect(within(main).getByText('Auto · Ana Pérez')).toBeInTheDocument()
 
-    act(() => jest.advanceTimersByTime(6500))
-    expect(screen.getByText('Mostrá tu QR')).toBeInTheDocument()
+    // Sin temporizador: el resultado sigue en pantalla aunque pase el tiempo.
+    act(() => jest.advanceTimersByTime(60_000))
+    expect(screen.getByRole('status')).toHaveAttribute('data-result', 'ok')
+    expect(screen.queryByText('Mostrá tu QR')).not.toBeInTheDocument()
     // La lectura queda en la tira de últimas.
     expect(within(screen.getByRole('list', { name: 'Últimas lecturas' })).getByText('AB123CD')).toBeInTheDocument()
   })

@@ -2,11 +2,32 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { CourtesyView } from '@/components/organizer/CourtesyView'
-import { createCourtesy, fetchCourtesies } from '@/lib/courtesies'
+import {
+  createCourtesy,
+  createCourtesyBatch,
+  fetchCourtesies,
+  fetchCourtesyBatchCodes,
+  fetchCourtesyBatches,
+} from '@/lib/courtesies'
+import { courtesyPdf, downloadBlob, zipFiles } from '@/lib/courtesyQrPdf'
 import { fetchTickets, type WorkspaceTicket } from '@/lib/organizerWorkspace'
+import { fetchParkingLots } from '@/lib/parkingLots'
 
-jest.mock('@/lib/courtesies', () => ({ createCourtesy: jest.fn(), fetchCourtesies: jest.fn() }))
+jest.mock('@/lib/courtesies', () => ({
+  createCourtesy: jest.fn(),
+  fetchCourtesies: jest.fn(),
+  createCourtesyBatch: jest.fn(),
+  fetchCourtesyBatches: jest.fn(),
+  fetchCourtesyBatchCodes: jest.fn(),
+}))
 jest.mock('@/lib/organizerWorkspace', () => ({ fetchTickets: jest.fn() }))
+jest.mock('@/lib/parkingLots', () => ({ fetchParkingLots: jest.fn() }))
+jest.mock('@/lib/courtesyQrPdf', () => ({
+  courtesyPdf: jest.fn(),
+  zipFiles: jest.fn(),
+  downloadBlob: jest.fn(),
+  safeFileName: (s: string) => s,
+}))
 
 const t = (id: string, name: string, kind: 'parking' | 'ticket'): WorkspaceTicket =>
   ({ id, name, kind, description: '', price: 1000, currency: 'ARS', stock: null, sold: 0, sort_order: 0, is_active: true }) as WorkspaceTicket
@@ -14,6 +35,8 @@ const t = (id: string, name: string, kind: 'parking' | 'ticket'): WorkspaceTicke
 beforeEach(() => {
   jest.clearAllMocks()
   jest.mocked(fetchCourtesies).mockResolvedValue({ ok: true, data: { courtesies: [], whatsappEnabled: false } })
+  jest.mocked(fetchCourtesyBatches).mockResolvedValue({ ok: true, data: [] })
+  jest.mocked(fetchParkingLots).mockResolvedValue({ ok: true, data: [] })
   jest.mocked(fetchTickets).mockImplementation(async (_ev, kind) => ({
     ok: true,
     tickets: kind === 'parking' ? [t('auto', 'Auto', 'parking')] : [t('gral', 'General', 'ticket')],
@@ -24,10 +47,11 @@ describe('CourtesyView', () => {
   it('con solo parking no pregunta el tipo: pide patente y DNI y genera', async () => {
     jest.mocked(createCourtesy).mockResolvedValue({
       ok: true,
-      data: { id: 'o1', order_number: 12, event_id: 'ev', event_name: null, customer_name: 'Ana', customer_email: 'ana@x.com', vehicle_plate: 'AB123CD', whatsapp: false, item: 'Auto', quantity: 1, status: 'paid', created_at: null },
+      data: { id: 'o1', order_number: 12, event_id: 'ev', event_name: null, parking_lot_id: null, parking_lot_name: null, customer_name: 'Ana', customer_email: 'ana@x.com', vehicle_plate: 'AB123CD', whatsapp: false, item: 'Auto', quantity: 1, status: 'paid', created_at: null },
     })
     const user = userEvent.setup()
     render(<CourtesyView eventId="ev" modules={['parking']} />)
+    await user.click(screen.getByRole('button', { name: /A nombre de alguien/ }))
     expect(screen.queryByRole('radiogroup', { name: 'Tipo de cortesía' })).not.toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('radio', { name: 'Auto' })).toBeInTheDocument())
     await user.type(screen.getByLabelText('Nombre y apellido'), 'Ana Pérez')
@@ -50,10 +74,11 @@ describe('CourtesyView', () => {
     jest.mocked(fetchCourtesies).mockResolvedValue({ ok: true, data: { courtesies: [], whatsappEnabled: true } })
     jest.mocked(createCourtesy).mockResolvedValue({
       ok: true,
-      data: { id: 'o2', order_number: 13, event_id: 'ev', event_name: null, customer_name: 'Ana', customer_email: 'ana@x.com', vehicle_plate: null, whatsapp: true, item: 'General', quantity: 1, status: 'paid', created_at: null },
+      data: { id: 'o2', order_number: 13, event_id: 'ev', event_name: null, parking_lot_id: null, parking_lot_name: null, customer_name: 'Ana', customer_email: 'ana@x.com', vehicle_plate: null, whatsapp: true, item: 'General', quantity: 1, status: 'paid', created_at: null },
     })
     const user = userEvent.setup()
     render(<CourtesyView eventId="ev" modules={['tickets']} />)
+    await user.click(screen.getByRole('button', { name: /A nombre de alguien/ }))
     expect(await screen.findByText('Si lo cargás, también le llega el QR por WhatsApp.')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('radio', { name: 'General' })).toBeInTheDocument())
     await user.type(screen.getByLabelText('Nombre y apellido'), 'Ana Pérez')
@@ -67,6 +92,7 @@ describe('CourtesyView', () => {
   it('con parking y entradas deja elegir; la entrada pide cantidad y no patente', async () => {
     const user = userEvent.setup()
     render(<CourtesyView eventId="ev" modules={['parking', 'tickets']} />)
+    await user.click(screen.getByRole('button', { name: /A nombre de alguien/ }))
     await user.click(screen.getByRole('radio', { name: 'Entrada' }))
     await waitFor(() => expect(screen.getByRole('radio', { name: 'General' })).toBeInTheDocument())
     expect(screen.getByLabelText('Cantidad')).toBeInTheDocument()
@@ -77,6 +103,7 @@ describe('CourtesyView', () => {
     jest.mocked(createCourtesy).mockResolvedValue({ ok: false, error: 'Esta patente ya tiene un lugar de parking para este evento.', field: 'vehicle_plate' })
     const user = userEvent.setup()
     render(<CourtesyView eventId="ev" modules={['parking']} />)
+    await user.click(screen.getByRole('button', { name: /A nombre de alguien/ }))
     await waitFor(() => expect(screen.getByRole('radio', { name: 'Auto' })).toBeInTheDocument())
     await user.click(screen.getByRole('button', { name: /Generar cortesía/ }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Esta patente ya tiene un lugar')
@@ -86,12 +113,53 @@ describe('CourtesyView', () => {
   it('en el panel del estacionamiento primero se elige el evento', async () => {
     const user = userEvent.setup()
     render(<CourtesyView eventId="base" modules={['parking']} events={[{ id: 'ev1', name: 'Festival Uno' }]} />)
-    expect(screen.getByRole('button', { name: /Generar cortesía/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /Generar .*cortesías y descargar/ })).toBeDisabled()
     expect(fetchTickets).not.toHaveBeenCalled()
     await user.selectOptions(screen.getByLabelText('Evento'), 'ev1')
     await waitFor(() => expect(fetchTickets).toHaveBeenCalledWith('ev1', 'parking'))
     // La lista de cortesías es la de todo el estacionamiento.
     expect(fetchCourtesies).toHaveBeenCalledWith('base')
+  })
+
+  it('por cantidad (lo principal): elige la playa, genera el lote y descarga los PDF', async () => {
+    jest.mocked(fetchParkingLots).mockResolvedValue({
+      ok: true,
+      data: [
+        { id: 'main', name: 'Playa principal', is_main: true, created_at: null },
+        { id: 'norte', name: 'Playa Norte', is_main: false, created_at: null },
+      ],
+    })
+    const batch = {
+      id: 'b1', event_id: 'ev', event_name: 'Festival', parking_lot_id: 'norte', parking_lot_name: 'Playa Norte',
+      kind: 'parking' as const, item: 'Auto', quantity: 2, label: 'Prensa', used: 0, created_at: null,
+    }
+    jest.mocked(createCourtesyBatch).mockResolvedValue({ ok: true, data: batch })
+    jest.mocked(fetchCourtesyBatchCodes).mockResolvedValue({
+      ok: true,
+      data: { batch, eventStartsAt: null, codes: [{ qr: 'o1', order_number: 1, status: 'paid' }, { qr: 'o2', order_number: 2, status: 'paid' }] },
+    })
+    jest.mocked(courtesyPdf).mockResolvedValue(new ArrayBuffer(1))
+    jest.mocked(zipFiles).mockResolvedValue(new Blob(['zip']))
+    const user = userEvent.setup()
+    render(<CourtesyView eventId="ev" modules={['parking']} />)
+    // No pide nombre ni email.
+    expect(screen.queryByLabelText('Email')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Auto' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByLabelText('Playa')).toHaveValue('main'))
+    await user.selectOptions(screen.getByLabelText('Playa'), 'norte')
+    await user.clear(screen.getByLabelText('Cantidad'))
+    await user.type(screen.getByLabelText('Cantidad'), '2')
+    await user.type(screen.getByLabelText(/Para quién/), 'Prensa')
+    await user.click(screen.getByRole('button', { name: 'Generar 2 cortesías y descargar' }))
+    await waitFor(() =>
+      expect(createCourtesyBatch).toHaveBeenCalledWith('ev', {
+        kind: 'parking', ticket_id: 'auto', quantity: 2, label: 'Prensa', parking_lot_id: 'norte',
+      }),
+    )
+    await waitFor(() => expect(downloadBlob).toHaveBeenCalledTimes(1))
+    expect(courtesyPdf).toHaveBeenCalledTimes(2)
+    expect(jest.mocked(zipFiles).mock.calls[0][0].map(f => f.name)).toEqual(['cortesia-1-pedido-1.pdf', 'cortesia-2-pedido-2.pdf'])
+    expect(await screen.findByRole('status')).toHaveTextContent('Generamos 2 cortesías para Playa Norte')
   })
 
   it('sin parking ni entradas lo avisa', () => {

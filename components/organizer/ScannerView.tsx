@@ -291,8 +291,9 @@ export function ScannerView({ eventId }: { eventId: string }) {
       setPendingOrderId(orderId)
       setSelectedQty({})
       const awaitingCash = result.order.paymentMethod === 'cash' && result.order.paymentStatus !== 'approved'
-      // Parking: no hay nada que elegir, así que se valida al escanear y se muestra si es válido o no.
-      if (!awaitingCash && scanKind(result.order) === 'parking') {
+      // Parking y cortesías por cantidad: no hay nada que elegir (un QR = un ingreso), así que se valida al
+      // escanear y se muestra si es válido o no.
+      if (!awaitingCash && (scanKind(result.order) === 'parking' || result.order.isCourtesyBatch)) {
         await redeem(orderId, pendingQuantities(result.order))
         return
       }
