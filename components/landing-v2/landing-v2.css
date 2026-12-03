@@ -137,7 +137,8 @@
 .lv2-nav-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); transition: opacity 0.3s ease; }
 .lv2-nav.is-open .lv2-nav-center { opacity: 0; pointer-events: none; }
 .lv2-root .lv2-nav-login { font-size: 14px; font-weight: 600; color: var(--nv-fg); }
-.lv2-nav-login span { opacity: 0.66; }
+.lv2-nav-login > span { opacity: 0.66; }
+.lv2-nav-login-short { display: none; }
 .lv2-root .lv2-nav-cta {
   display: inline-flex; align-items: center; gap: 8px; height: 50px; padding: 0 7px 0 20px; border-radius: 100px;
   background: rgba(198, 255, 0, 0.72); color: var(--lv-lime-fg); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap;
@@ -948,15 +949,23 @@ textarea.lv2-input { resize: none; min-height: 130px; line-height: 1.6; }
 @media (max-width: 640px) {
   .lv2-nav { top: 10px; }
   .lv2-nav-bar { padding: 0 12px; }
-  .lv2-nav-login { display: none !important; }
+  /* En mobile el acceso es el botón principal (lima) y la demo queda en el menú y en la portada */
+  .lv2-root .lv2-nav-cta { display: none; }
+  .lv2-root .lv2-nav-login {
+    padding: 0 20px; font-size: 14px;
+    background: rgba(198, 255, 0, 0.72); color: var(--lv-lime-fg);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 -1px 0 rgba(60, 80, 0, 0.18),
+      0 0 3px -1px var(--nv-shadow), 0 0 28px -8px var(--nv-shadow);
+  }
+  .lv2-nav-login > span { opacity: 1 !important; }
+  .lv2-nav-login-full { display: none; }
+  .lv2-nav-login-short { display: inline; }
   .lv2-nav-chip, .lv2-root .lv2-nav-cta, .lv2-nav-burger { height: 46px; }
   .lv2-nav-burger { width: 46px; }
   .lv2-nav-burger span:first-child { top: 19px; }
   .lv2-nav-burger span:last-child { top: 25px; }
   .lv2-root .lv2-logo { font-size: 19px; padding: 0 16px; }
-  /* En mobile el CTA va sin la flecha para que entren logo, CTA y ☰ en una línea */
-  .lv2-root .lv2-nav-cta { padding: 0 18px; font-size: 13px; }
-  .lv2-nav-cta i { display: none; }
   .lv2-root .lv2-menu-link { font-size: 22px; }
   .lv2-f-cols { grid-template-columns: 1fr 1fr; row-gap: 36px; }
   .lv2-f-mail { font-size: 26px; }

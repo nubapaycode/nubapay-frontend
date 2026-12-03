@@ -123,6 +123,8 @@ export default function Nav({ scrolled, base = '', center }: { scrolled: boolean
   // Con sesión iniciada el acceso lleva directo al panel en vez de al login.
   const accountHref = loggedIn ? '/panel' : '/ingresar'
   const accountLabel = loggedIn ? 'Ver dashboard' : 'Iniciar sesión'
+  // En mobile el acceso es el botón principal de la barra: texto corto para que entre junto al logo y el ☰.
+  const accountShortLabel = loggedIn ? 'Ir al panel' : 'Ingresar'
   const overDark = useOverDark()
   const active = useActiveSection(SECTION_IDS)
   const headerRef = useRef<HTMLElement>(null)
@@ -354,7 +356,10 @@ export default function Nav({ scrolled, base = '', center }: { scrolled: boolean
         {center && <div className="lv2-nav-center">{center}</div>}
         <div className="lv2-nav-actions">
           <Link href={accountHref} className="lv2-nav-chip lv2-nav-login" onMouseEnter={fadeIn} onMouseLeave={fadeOut}>
-            <span>{accountLabel}</span>
+            <span>
+              <span className="lv2-nav-login-full">{accountLabel}</span>
+              <span className="lv2-nav-login-short">{accountShortLabel}</span>
+            </span>
           </Link>
           <A
             href={`${base}#contacto`}
