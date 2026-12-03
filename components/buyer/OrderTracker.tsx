@@ -56,6 +56,16 @@ const paymentLabels: Record<string, string> = {
 
 const POLL_FAST = 1500
 const POLL_SLOW = 6000
+const POLL_PAID = 120_000
+
+/** Cuánto esperar para volver a consultar el pedido; null = ya no va a cambiar. */
+function nextPollDelay(order: OrderData): number | null {
+  if (order.processing) return POLL_FAST
+  if (order.status === 'delivered' || order.status === 'cancelled' || order.payment_status === 'refunded') return null
+  // Pagado: solo falta el escaneo. Es la pantalla que más gente deja abierta durante el evento.
+  if (order.payment_status === 'approved') return POLL_PAID
+  return POLL_SLOW
+}
 
 function InfoRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -123,35 +133,57 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
     setRedirecting(true)
     setTimeout(() => { window.location.href = url }, 350)
   }
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const processingRef = useRef<boolean>(true)
+  /** Pedido en pantalla; null al desmontar, para ignorar respuestas que llegan tarde. */
+  const activeOrderRef = useRef<string | null>(null)
   const hasRedirectedRef = useRef(false)
 
   const fetchOrder = async () => {
+    let delay: number | null = processingRef.current ? POLL_FAST : POLL_SLOW
     try {
       const res = await fetch(catalogPaths.orderStatus(orderId), {
         headers: { 'X-Branded-Host': window.location.host },
       })
-      if (!res.ok) { setLoadError(true); return }
-      const data: OrderData = await res.json()
-      setOrder(data)
-      setLoadError(false)
-      if (processingRef.current && !data.processing) {
-        processingRef.current = false
-        if (pollRef.current) clearInterval(pollRef.current)
-        pollRef.current = setInterval(fetchOrder, POLL_SLOW)
+      if (activeOrderRef.current !== orderId) return
+      if (res.ok) {
+        const data: OrderData = await res.json()
+        if (activeOrderRef.current !== orderId) return
+        setOrder(data)
+        setLoadError(false)
+        processingRef.current = data.processing
+        delay = nextPollDelay(data)
+      } else {
+        setLoadError(true)
       }
     } catch {
+      if (activeOrderRef.current !== orderId) return
       setLoadError(true)
     }
+    if (pollRef.current) clearTimeout(pollRef.current)
+    // Con la pantalla oculta no se consulta; al volver se pide el estado en el momento.
+    pollRef.current = delay === null || document.hidden ? null : setTimeout(() => void fetchOrder(), delay)
   }
 
   useEffect(() => {
+    activeOrderRef.current = orderId
     processingRef.current = true
     hasRedirectedRef.current = false
-    fetchOrder()
-    pollRef.current = setInterval(fetchOrder, POLL_FAST)
-    return () => { if (pollRef.current) clearInterval(pollRef.current) }
+    void fetchOrder()
+    const stopPolling = () => {
+      if (pollRef.current) clearTimeout(pollRef.current)
+      pollRef.current = null
+    }
+    const onVisibilityChange = () => {
+      stopPolling()
+      if (!document.hidden) void fetchOrder()
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      activeOrderRef.current = null
+      stopPolling()
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderId])
 
