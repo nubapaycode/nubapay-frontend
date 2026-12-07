@@ -164,6 +164,26 @@ export const parkingOwnerPaths = {
   reject: (submissionId: string) => apiUrl(`/parking-owner/submissions/${encodeURIComponent(submissionId)}/reject`),
 }
 
+/** Panel de acreditaciones (`/api/accreditation/…`, requiere el módulo `accreditation`). */
+export const accreditationPaths = {
+  events: () => apiUrl('/accreditation/events'),
+  event: (id: string) => apiUrl(`/accreditation/events/${encodeURIComponent(id)}`),
+  attendees: (id: string, query?: string) =>
+    apiUrl(`/accreditation/events/${encodeURIComponent(id)}/attendees${query ? `?${query}` : ''}`),
+  attendeesExport: (id: string, query?: string) =>
+    apiUrl(`/accreditation/events/${encodeURIComponent(id)}/attendees/export${query ? `?${query}` : ''}`),
+  attendee: (id: string, registrationId: string) =>
+    apiUrl(`/accreditation/events/${encodeURIComponent(id)}/attendees/${encodeURIComponent(registrationId)}`),
+  resend: (id: string, registrationId: string) =>
+    apiUrl(`/accreditation/events/${encodeURIComponent(id)}/attendees/${encodeURIComponent(registrationId)}/resend`),
+}
+
+/** Página pública de una acreditación (sin auth). */
+export const accreditationPublicPaths = {
+  event: (slug: string) => apiUrl(`/public/accreditation/${encodeURIComponent(slug)}`),
+  register: (slug: string) => apiUrl(`/public/accreditation/${encodeURIComponent(slug)}/register`),
+}
+
 /** Formulario público con el que un organizador pide un evento a un estacionamiento (sin auth). */
 export const eventRequestPaths = {
   form: (slug: string) => apiUrl(`/public/parking/${encodeURIComponent(slug)}/event-request`),

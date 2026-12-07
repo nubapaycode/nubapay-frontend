@@ -7,7 +7,7 @@ import { Spinner } from '@/components/ui/Spinner'
 import { eventsPaths } from '@/lib/api'
 import { authHeadersJson, getAuthToken, getAuthUser } from '@/lib/authSession'
 import { browserFetch } from '@/lib/browserFetch'
-import { PARKING_OWNER_HOME, isParkingOwner } from '@/lib/modules'
+import { accountHome } from '@/lib/modules'
 import { firstAllowedWorkspaceSegment, workspaceToolsForEvent } from '@/lib/organizerStaffTools'
 import type { OrganizerEventRow } from '@/lib/types/organizer'
 
@@ -24,8 +24,9 @@ export default function OrganizerDashboardEntryPage() {
       return
     }
 
-    if (isParkingOwner(getAuthUser())) {
-      router.replace(PARKING_OWNER_HOME)
+    const home = accountHome(getAuthUser())
+    if (home !== '/panel') {
+      router.replace(home)
       return
     }
 

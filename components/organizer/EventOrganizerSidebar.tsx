@@ -341,6 +341,8 @@ type Props = {
   showGroupTitles?: boolean
   /** Acceso para volver a un panel superior (ej. el del estacionamiento, desde uno de sus eventos). */
   backLink?: { href: string; label: string }
+  /** Panel sin cobros (acreditaciones): no muestra el aviso "Conectar pagos". */
+  hidePayments?: boolean
 }
 
 export function EventOrganizerSidebar({
@@ -363,6 +365,7 @@ export function EventOrganizerSidebar({
   groupLabels,
   showGroupTitles = false,
   backLink,
+  hidePayments = false,
 }: Props) {
   const pubTheme = useOrganizerPublicTheme()
   const { bg: ORG_ACC, fg: ORG_INK } = useMemo(() => organizerAccentColorsFromTheme(pubTheme), [pubTheme])
@@ -899,7 +902,7 @@ export function EventOrganizerSidebar({
 
         <div className="mt-2 flex shrink-0 flex-col gap-1">
           {/* Aviso para conectar un medio de pago: desaparece solo una vez conectado. */}
-          <div
+          {!hidePayments && <div
             className="overflow-hidden"
             style={{
               maxHeight: mpState === 'hidden' ? 0 : 80,
@@ -953,7 +956,7 @@ export function EventOrganizerSidebar({
                 </>
               )}
             </Link>
-          </div>
+          </div>}
 
           {storeUrl && (
             <a
