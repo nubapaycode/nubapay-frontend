@@ -215,6 +215,62 @@ function itemWording(item: { isTicket?: boolean; quantity: number }) {
     : { alreadyDone: 'ya entregado', done: 'Entregado', doneLower: 'entregado' }
 }
 
+function initials(first: string, last: string): string {
+  return `${first.trim()[0] ?? ''}${last.trim()[0] ?? ''}`.toUpperCase() || '?'
+}
+
+function formatTime(iso: string | null | undefined): string | null {
+  if (!iso) return null
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return null
+  const sameDay = d.toDateString() === new Date().toDateString()
+  return new Intl.DateTimeFormat('es-AR', sameDay
+    ? { hour: '2-digit', minute: '2-digit' }
+    : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(d)
+}
+
+/**
+ * Acreditación: el guardia necesita saber quién es, no "1 Acreditación". Nombre grande, organización y las
+ * respuestas del formulario; si el QR ya se usó, cuándo.
+ */
+function AccreditationScanCard({ order, tone, status }: { order: Order; tone: 'success' | 'warning' | 'neutral'; status: string }) {
+  const p = order.accreditation
+  const first = p?.firstName ?? order.customerName?.split(' ')[0] ?? ''
+  const last = p?.lastName ?? order.customerName?.split(' ').slice(1).join(' ') ?? ''
+  const name = `${first} ${last}`.trim() || 'Sin nombre'
+  const usedAt = tone === 'warning' ? formatTime(p?.checkedInAt) : null
+  const ring = { success: 'border-green-200', warning: 'border-amber-200', neutral: 'border-gray-100' }[tone]
+  const band = { success: 'bg-green-50 text-green-700', warning: 'bg-amber-50 text-amber-700', neutral: 'bg-gray-50 text-gray-600' }[tone]
+  const Icon = tone === 'warning' ? AlertTriangle : tone === 'success' ? Check : PackageCheck
+  return (
+    <div className={cn('overflow-hidden rounded-2xl border bg-white', ring)}>
+      <div className={cn('flex items-center gap-2 px-4 py-2.5 text-[13px] font-semibold', band)}>
+        <Icon size={15} strokeWidth={2.5} aria-hidden />
+        <span className="flex-1">{status}</span>
+        {order.orderNumber != null && <span className="text-xs font-medium opacity-70">#{order.orderNumber}</span>}
+      </div>
+      <div className="flex flex-col items-center gap-1 px-5 pb-5 pt-6 text-center">
+        <div className="mb-2 flex size-16 items-center justify-center rounded-full bg-gray-900 text-xl font-semibold tracking-tight text-white">
+          {initials(first, last)}
+        </div>
+        <p className="text-2xl font-semibold leading-tight tracking-tight text-gray-900">{name}</p>
+        {p?.organization && <p className="text-[15px] text-gray-500">{p.organization}</p>}
+        {usedAt && <p className="mt-1 text-[13px] font-medium text-amber-700">Ingresó {usedAt}</p>}
+      </div>
+      {p && p.details.length > 0 && (
+        <dl className="grid gap-px border-t border-gray-100 bg-gray-100 sm:grid-cols-2">
+          {p.details.map(d => (
+            <div key={d.label} className="bg-white px-4 py-3">
+              <dt className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">{d.label}</dt>
+              <dd className="mt-0.5 break-words text-sm text-gray-900">{d.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </div>
+  )
+}
+
 /** "Escanear otro": el resultado queda en pantalla hasta que se toca (sin cuenta regresiva). */
 function NextButton({ onNext }: { onNext: () => void }) {
   return (
@@ -581,6 +637,9 @@ export function ScannerView({ eventId }: { eventId: string }) {
         {/* Confirming — pick which products are being handed over now */}
         {(state === 'confirming' || state === 'confirm_loading') && order && (
           <div className="flex flex-col gap-3">
+            {kind === 'accreditation' ? (
+              <AccreditationScanCard order={order} tone="neutral" status={copy.prompt} />
+            ) : (
             <div className="bg-white rounded-2xl border border-gray-100 p-4">
               <OrderIdentity order={order} />
               <StatusChip tone="neutral" icon={PackageCheck} normalCase={isSingleUse}>
@@ -641,6 +700,7 @@ export function ScannerView({ eventId }: { eventId: string }) {
                 })}
               </div>
             </div>
+            )}
             <div className="flex flex-col gap-3">
               <button
                 type="button"
@@ -670,7 +730,13 @@ export function ScannerView({ eventId }: { eventId: string }) {
         )}
 
         {/* Ready — order fully delivered */}
-        {state === 'ready' && order && (
+        {state === 'ready' && order && kind === 'accreditation' && (
+          <div className="flex flex-col gap-3">
+            <AccreditationScanCard order={order} tone="success" status={copy.verified} />
+            <NextButton onNext={next} />
+          </div>
+        )}
+        {state === 'ready' && order && kind !== 'accreditation' && (
           <div className="flex flex-col gap-3">
             <div className="bg-white rounded-2xl border border-green-100 p-4">
               <OrderIdentity order={order} />
@@ -735,7 +801,13 @@ export function ScannerView({ eventId }: { eventId: string }) {
         )}
 
         {/* Already scanned */}
-        {state === 'already_scanned' && (
+        {state === 'already_scanned' && order && kind === 'accreditation' && (
+          <div className="flex flex-col gap-3">
+            <AccreditationScanCard order={order} tone="warning" status={copy.alreadyDone} />
+            <NextButton onNext={next} />
+          </div>
+        )}
+        {state === 'already_scanned' && !(order && kind === 'accreditation') && (
           <div className="flex flex-col gap-3">
             <div className="bg-white rounded-2xl border border-amber-200 p-4">
               {order && <OrderIdentity order={order} />}

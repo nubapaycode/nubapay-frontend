@@ -100,6 +100,18 @@ export interface Order {
   isCourtesyBatch?: boolean
   /** Solo en el escáner: acreditación (un QR = una persona, se valida sola al escanear). */
   isAccreditation?: boolean
+  /** Solo en el escáner, en una acreditación: quién es la persona. */
+  accreditation?: AccreditationScanPerson | null
+}
+
+export type AccreditationScanPerson = {
+  firstName: string
+  lastName: string
+  organization: string | null
+  /** Respuestas visibles del formulario (sin email ni celular). */
+  details: { label: string; value: string }[]
+  /** Cuándo se usó el QR (null si todavía no). */
+  checkedInAt: string | null
 }
 
 /** Sección curada del catálogo: banner propio + productos/combos elegidos a mano por el organizador. */
