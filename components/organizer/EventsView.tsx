@@ -1,5 +1,6 @@
 'use client'
 
+import { ArrowLeft, Eye, EyeOff } from 'lucide-react'
 import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 
@@ -62,21 +63,27 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
   const [eventToDelete, setEventToDelete] = useState<OrganizerEventRow | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState('')
+  /** Lista de eventos ocultos (botón "Eventos ocultos") en vez de la normal. */
+  const [showHidden, setShowHidden] = useState(false)
+  const [hiddenCount, setHiddenCount] = useState(0)
+  const [togglingId, setTogglingId] = useState<string | null>(null)
 
   const loadEvents = useCallback(async () => {
     setListError('')
     try {
-      const res = await browserFetch(eventsPaths.list({ page: listPage, page_size: LIST_PAGE_SIZE }), {
+      const res = await browserFetch(eventsPaths.list({ page: listPage, page_size: LIST_PAGE_SIZE, hidden: showHidden }), {
         headers: authHeadersJson(),
       })
       const body = (await res.json()) as {
         events?: OrganizerEventRow[]
         pagination?: { page: number; page_size: number; total: number }
+        hidden_count?: number
         error?: string
       }
       if (!res.ok) { setListError(body.error ?? 'No se pudieron cargar los eventos'); return }
       const rows = body.events ?? []
       setEvents(rows)
+      setHiddenCount(body.hidden_count ?? 0)
       const p = body.pagination
       setListPagination(p && typeof p.total === 'number' ? p : { page: listPage, page_size: LIST_PAGE_SIZE, total: rows.length })
     } catch {
@@ -84,7 +91,7 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
     } finally {
       setLoading(false)
     }
-  }, [listPage, refreshNonce])
+  }, [listPage, refreshNonce, showHidden])
 
   useEffect(() => { setLoading(true); loadEvents() }, [loadEvents])
 
@@ -130,6 +137,36 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
     }
   }
 
+  const switchList = (hidden: boolean) => {
+    setShowHidden(hidden)
+    setListPage(1)
+  }
+
+  /** Oculta el evento de "Mis eventos" (o lo vuelve a mostrar). Solo cambia la lista de este usuario. */
+  const toggleHidden = async (event: OrganizerEventRow) => {
+    const hide = !showHidden
+    setTogglingId(event.id)
+    setListError('')
+    try {
+      const res = await browserFetch(eventsPaths.hidden(event.id), {
+        method: hide ? 'PUT' : 'DELETE',
+        headers: authHeadersJson(),
+      })
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string }
+        setListError(body.error ?? (hide ? 'No se pudo ocultar el evento' : 'No se pudo mostrar el evento'))
+        return
+      }
+      // Si era el último de la página, volvé a la anterior.
+      if (events.length === 1 && listPage > 1) setListPage(p => p - 1)
+      else setRefreshNonce(n => n + 1)
+    } catch {
+      setListError('Error de red. Verificá tu conexión.')
+    } finally {
+      setTogglingId(null)
+    }
+  }
+
   const closeDeleteModal = () => {
     if (deleting) return
     setEventToDelete(null)
@@ -155,6 +192,7 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
         .nb-event-card { animation: nb-card-in 280ms ease-out both; }
         .nb-event-card:hover { border-color: rgba(0,0,0,0.16) !important; box-shadow: 0 4px 16px rgba(0,0,0,0.04); transform: translateY(-1px); }
         .nb-event-card:hover .nb-event-arrow { transform: translateX(2px); }
+        .nb-event-hide:hover { background: rgba(0,0,0,0.05) !important; color: #0A0A0F !important; }
         .nb-event-delete:hover { background: rgba(239,68,68,0.08) !important; color: #DC2626 !important; }
         @keyframes nb-card-in {
           from { opacity: 0; transform: translateY(8px); }
@@ -180,10 +218,22 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
 
       {/* Header */}
       <OrganizerToolHeading
-        title="Mis eventos"
-        description="Cada evento tiene su propio panel: métricas, catálogo, pedidos y escáner."
+        title={showHidden ? 'Eventos ocultos' : 'Mis eventos'}
+        description={
+          showHidden
+            ? 'Los ocultaste de tu lista. Siguen funcionando igual; podés volver a mostrarlos cuando quieras.'
+            : 'Cada evento tiene su propio panel: métricas, catálogo, pedidos y escáner.'
+        }
         actions={
-          canCreateEvents && !loading && listPagination.total > 0 ? (
+          showHidden ? (
+            <button
+              type="button"
+              onClick={() => switchList(false)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white px-4 py-2 text-[13px] font-semibold text-[#0A0A0F] transition-colors hover:bg-gray-50"
+            >
+              <ArrowLeft size={14} aria-hidden /> Mis eventos
+            </button>
+          ) : canCreateEvents && !loading && (listPagination.total > 0 || hiddenCount > 0) ? (
           <button
             type="button"
             data-tour="new-event-btn"
@@ -212,6 +262,17 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
           {[1, 2, 3].map(i => (
             <div key={i} className="nb-skeleton" style={{ height: '76px', borderRadius: '16px' }} />
           ))}
+        </div>
+      ) : listPagination.total === 0 && (showHidden || hiddenCount > 0) ? (
+        <div style={{ background: '#FFFFFF', border: '1px solid rgba(0,0,0,0.07)', borderRadius: '20px', padding: '40px 32px', textAlign: 'center' }}>
+          <p style={{ fontSize: '15px', fontWeight: 600, color: '#0A0A0F', margin: '0 0 6px' }}>
+            {showHidden ? 'No tenés eventos ocultos' : 'Todos tus eventos están ocultos'}
+          </p>
+          <p style={{ fontSize: '13px', color: '#9A9AA8', margin: 0 }}>
+            {showHidden
+              ? 'Ocultá un evento desde Mis eventos para sacarlo de la lista.'
+              : 'Los encontrás en Eventos ocultos.'}
+          </p>
         </div>
       ) : listPagination.total === 0 ? (
         <div style={{ background: '#FFFFFF', border: '1px solid rgba(0,0,0,0.07)', borderRadius: '20px', padding: '48px 32px', textAlign: 'center' }}>
@@ -341,6 +402,17 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
                           <path d="M2 5.5h7M6 2.5l3 3-3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
                         </svg>
                       </span>
+                      <button
+                        type="button"
+                        disabled={togglingId === event.id}
+                        onClick={e => { e.preventDefault(); e.stopPropagation(); void toggleHidden(event) }}
+                        className="nb-event-hide"
+                        style={{ background: 'transparent', border: 'none', cursor: togglingId === event.id ? 'wait' : 'pointer', padding: '8px', color: '#B4B4BE', display: 'flex', alignItems: 'center', borderRadius: '8px', transition: 'background 0.15s, color 0.15s', opacity: togglingId === event.id ? 0.5 : 1 }}
+                        title={showHidden ? 'Mostrar en Mis eventos' : 'Ocultar de la lista'}
+                        aria-label={showHidden ? `Mostrar ${event.name} en Mis eventos` : `Ocultar ${event.name} de la lista`}
+                      >
+                        {showHidden ? <Eye size={15} strokeWidth={1.75} aria-hidden /> : <EyeOff size={15} strokeWidth={1.75} aria-hidden />}
+                      </button>
                       {event.membership !== 'staff' && (
                       <button
                         type="button"
@@ -364,6 +436,19 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
             <PaginationBar page={listPagination.page} pageSize={listPagination.page_size} total={listPagination.total} onPageChange={setListPage} />
           </div>
         </>
+      )}
+
+      {!loading && !showHidden && hiddenCount > 0 && (
+        <div style={{ display: 'flex', justifyContent: 'center', marginTop: '20px' }}>
+          <button
+            type="button"
+            onClick={() => switchList(true)}
+            className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold text-[#6B6B7A] transition-colors hover:bg-black/[0.04] hover:text-[#0A0A0F]"
+          >
+            <EyeOff size={14} strokeWidth={1.75} aria-hidden />
+            Eventos ocultos ({hiddenCount})
+          </button>
+        </div>
       )}
 
       {/* Backdrop */}

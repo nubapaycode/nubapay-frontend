@@ -15,6 +15,8 @@ export type OrganizerEventRow = {
   is_active: boolean
   notify_pickup_point: boolean
   show_category_shortcuts: boolean
+  /** En "Mis eventos": true si el usuario lo ocultó de su lista. */
+  hidden?: boolean
   /** Dueño del evento o integrante invitado (staff). */
   membership?: 'owner' | 'staff'
   /** Permisos del usuario como staff (en un evento hijo vienen del rol que tiene en el estacionamiento). */

@@ -262,3 +262,42 @@ export function socialHref(key: SocialKey, raw: string): string {
 export function fullName(a: { first_name: string; last_name: string }): string {
   return `${a.first_name} ${a.last_name}`.trim()
 }
+
+/** PDF A6 con el QR de una acreditación (mismo diseño que las cortesías), descargado en el navegador. */
+export async function downloadAccreditationPdf(data: {
+  orderId: string
+  eventName: string
+  personName: string
+  organization?: string | null
+  startsAt?: string | null
+  venue?: string | null
+}): Promise<void> {
+  const { courtesyPdf, downloadBlob, safeFileName } = await import('@/lib/courtesyQrPdf')
+  let when = ''
+  if (data.startsAt) {
+    const d = new Date(data.startsAt)
+    if (!isNaN(d.getTime())) {
+      const midnight = d.getHours() === 0 && d.getMinutes() === 0
+      when = new Intl.DateTimeFormat('es-AR', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        ...(midnight ? {} : { hour: '2-digit', minute: '2-digit' }),
+      }).format(d)
+    }
+  }
+  const pdf = await courtesyPdf({
+    qr: data.orderId,
+    kicker: 'ACREDITACIÓN',
+    eventName: data.eventName,
+    item: data.personName,
+    label: data.organization || null,
+    dateLine: [when, data.venue].filter(Boolean).join(' · ') || null,
+    note: 'Presentá este QR en la entrada. Es personal.',
+    footer: `#${data.orderId.slice(0, 8).toUpperCase()}`,
+  })
+  downloadBlob(
+    new Blob([pdf], { type: 'application/pdf' }),
+    `${safeFileName(`acreditacion ${data.personName}`)}.pdf`,
+  )
+}

@@ -4,6 +4,7 @@ import {
   ArrowRight,
   CalendarDays,
   Check,
+  Download,
   Loader2,
   Mail,
   MapPin,
@@ -19,11 +20,15 @@ import {
   SOCIAL_NETWORKS,
   qrImageUrl,
   socialHref,
+  downloadAccreditationPdf,
   submitAccreditation,
 } from '@/lib/accreditation'
 import { SocialIcon } from '@/components/ui/SocialIcon'
 import { BUYER_COLORS, BUYER_FONT } from '@/lib/buyerUi'
 import { cn } from '@/lib/utils'
+
+/** Lo que se muestra (y va al PDF) después de registrarse. */
+type Registered = { orderId: string | null; firstName: string; fullName: string; organization: string | null; email: string; whatsapp: boolean }
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 
@@ -58,7 +63,7 @@ function formatWhen(startsAt: string | null, endsAt: string | null): string {
 /** Página pública: portada, info del evento, redes y el formulario de acreditación. */
 export function AccreditationPublicView({ slug, info }: { slug: string; info: PublicAccreditation }) {
   const { event } = info
-  const [done, setDone] = useState<null | { orderId: string | null; firstName: string; email: string; whatsapp: boolean }>(null)
+  const [done, setDone] = useState<null | Registered>(null)
   const when = formatWhen(event.starts_at, event.ends_at)
   const socials = SOCIAL_NETWORKS.filter(n => event.socials?.[n.key])
 
@@ -126,7 +131,7 @@ export function AccreditationPublicView({ slug, info }: { slug: string; info: Pu
 
           <div className="border-t border-black/[0.06]">
             {done ? (
-              <Success done={done} message={event.success_message} />
+              <Success done={done} message={event.success_message} event={event} />
             ) : !info.accepting || info.full ? (
               <Closed full={info.full && info.accepting} />
             ) : (
@@ -161,10 +166,35 @@ function Closed({ full }: { full: boolean }) {
 function Success({
   done,
   message,
+  event,
 }: {
-  done: { orderId: string | null; firstName: string; email: string; whatsapp: boolean }
+  done: Registered
   message: string | null
+  event: PublicAccreditation['event']
 }) {
+  const [downloading, setDownloading] = useState(false)
+  const [pdfError, setPdfError] = useState('')
+
+  const downloadPdf = async () => {
+    if (!done.orderId) return
+    setDownloading(true)
+    setPdfError('')
+    try {
+      await downloadAccreditationPdf({
+        orderId: done.orderId,
+        eventName: event.name,
+        personName: done.fullName,
+        organization: done.organization,
+        startsAt: event.starts_at,
+        venue: event.venue,
+      })
+    } catch {
+      setPdfError('No se pudo armar el PDF. Probá de nuevo.')
+    } finally {
+      setDownloading(false)
+    }
+  }
+
   return (
     <div className="flex flex-col items-center px-6 py-10 text-center">
       <span className="flex size-12 items-center justify-center rounded-full" style={{ background: BUYER_COLORS.accent, color: BUYER_COLORS.accentText }}>
@@ -183,6 +213,19 @@ function Success({
           <p className="mt-2 font-mono text-[11px] tracking-[0.1em] text-[#A8A8B3]">#{done.orderId.slice(0, 8).toUpperCase()}</p>
         </div>
       )}
+      {done.orderId && (
+        <button
+          type="button"
+          onClick={() => void downloadPdf()}
+          disabled={downloading}
+          className="mt-4 inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-[14px] font-semibold transition-opacity disabled:opacity-60"
+          style={{ background: BUYER_COLORS.accent, color: BUYER_COLORS.accentText }}
+        >
+          {downloading ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Download size={16} aria-hidden />}
+          {downloading ? 'Armando PDF…' : 'Descargar PDF'}
+        </button>
+      )}
+      {pdfError && <p className="mt-2 text-[12px] font-medium text-red-600">{pdfError}</p>}
       <p className="mt-5 flex items-center gap-1.5 text-[13px] text-[#55555F]">
         <Mail size={14} aria-hidden /> También te lo mandamos a <strong className="font-semibold text-[#0A0A0F]">{done.email}</strong>
       </p>
@@ -219,7 +262,7 @@ function RegistrationForm({
   slug: string
   fields: FormField[]
   whatsappAvailable: boolean
-  onDone: (d: { orderId: string | null; firstName: string; email: string; whatsapp: boolean }) => void
+  onDone: (d: Registered) => void
 }) {
   const [answers, setAnswers] = useState<Record<string, AnswerValue>>(() => emptyAnswers(fields))
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -272,6 +315,8 @@ function RegistrationForm({
     onDone({
       orderId: reg?.order_id ?? null,
       firstName: reg?.first_name ?? String(answers.first_name ?? ''),
+      fullName: `${String(answers.first_name ?? '').trim()} ${String(answers.last_name ?? '').trim()}`.trim(),
+      organization: String(answers.organization ?? '').trim() || null,
       email: reg?.email ?? String(answers.email ?? ''),
       whatsapp: !!reg?.whatsapp,
     })

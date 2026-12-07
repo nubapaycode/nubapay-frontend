@@ -13,6 +13,7 @@ import {
   type AttendeesPage,
   type FormField,
   deleteAttendee,
+  downloadAccreditationPdf,
   downloadAttendeesCsv,
   fetchAttendees,
   fullName,
@@ -301,7 +302,8 @@ function AttendeeModal({
   onClose: () => void
   onRemoved: () => void
 }) {
-  const [busy, setBusy] = useState<'' | 'resend' | 'remove'>('')
+  const { event } = useAccreditationEvent()
+  const [busy, setBusy] = useState<'' | 'resend' | 'remove' | 'pdf'>('')
   const [note, setNote] = useState('')
 
   if (!attendee) return null
@@ -312,6 +314,24 @@ function AttendeeModal({
     const r = await resendAttendeeQr(eventId, attendee.id)
     setBusy('')
     setNote(r.ok ? `Reenviamos el QR a ${attendee.email}.` : r.error)
+  }
+
+  const downloadPdf = async () => {
+    setBusy('pdf')
+    try {
+      await downloadAccreditationPdf({
+        orderId: attendee.order_id,
+        eventName: event.name,
+        personName: fullName(attendee),
+        organization: attendee.organization,
+        startsAt: event.starts_at,
+        venue: event.config?.venue ?? null,
+      })
+    } catch {
+      setNote('No se pudo armar el PDF. Probá de nuevo.')
+    } finally {
+      setBusy('')
+    }
   }
 
   const remove = async () => {
@@ -355,9 +375,14 @@ function AttendeeModal({
           <Btn variant="danger" onClick={() => void remove()} loading={busy === 'remove'}>
             <UserX size={14} aria-hidden /> Dar de baja
           </Btn>
-          <Btn variant="secondary" onClick={() => void resend()} loading={busy === 'resend'}>
-            <Send size={14} aria-hidden /> Reenviar QR
-          </Btn>
+          <div className="flex flex-wrap gap-2">
+            <Btn variant="secondary" onClick={() => void downloadPdf()} loading={busy === 'pdf'}>
+              <Download size={14} aria-hidden /> PDF
+            </Btn>
+            <Btn variant="secondary" onClick={() => void resend()} loading={busy === 'resend'}>
+              <Send size={14} aria-hidden /> Reenviar QR
+            </Btn>
+          </div>
         </div>
       </div>
     </Modal>

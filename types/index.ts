@@ -98,6 +98,8 @@ export interface Order {
   paymentMethod?: 'mp' | 'cash' | 'transfer' | 'sipago' | 'mobbex'
   /** Solo en el escáner: cortesía de un lote (un QR = un ingreso, se valida sola al escanear). */
   isCourtesyBatch?: boolean
+  /** Solo en el escáner: acreditación (un QR = una persona, se valida sola al escanear). */
+  isAccreditation?: boolean
 }
 
 /** Sección curada del catálogo: banner propio + productos/combos elegidos a mano por el organizador. */

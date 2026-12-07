@@ -34,6 +34,10 @@ export function qrMatrix(value: string): QrMatrix {
 
 export type CourtesyPdfData = {
   qr: string
+  /** Rótulo de arriba (default "CORTESÍA"). */
+  kicker?: string
+  /** Texto chico sobre el pie (default: vale por un ingreso). */
+  note?: string
   eventName: string
   /** "Parking · Auto" / "Entrada · General" */
   item: string
@@ -46,7 +50,7 @@ export type CourtesyPdfData = {
 
 const PT_TO_MM = 25.4 / 72
 
-/** Un PDF A6 (105 × 148 mm) con los datos de la cortesía y su QR. */
+/** Un PDF A6 (105 × 148 mm) con los datos de la cortesía (o acreditación) y su QR. */
 export async function courtesyPdf(data: CourtesyPdfData): Promise<ArrayBuffer> {
   const { jsPDF } = await import('jspdf')
   const doc = new jsPDF({ unit: 'mm', format: 'a6', orientation: 'portrait' })
@@ -80,7 +84,7 @@ export async function courtesyPdf(data: CourtesyPdfData): Promise<ArrayBuffer> {
     y += gap
   }
 
-  write('CORTESÍA', 9, { bold: true, gray: 115, gap: 2.5 })
+  write(data.kicker ?? 'CORTESÍA', 9, { bold: true, gray: 115, gap: 2.5 })
   write(data.eventName, 16, { bold: true, gray: 18, maxLines: 2, gap: 2 })
   write(data.item, 11, { gray: 75 })
   if (data.lotName) write(data.lotName, 11, { bold: true, gray: 38 })
@@ -92,7 +96,7 @@ export async function courtesyPdf(data: CourtesyPdfData): Promise<ArrayBuffer> {
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(8.5)
   doc.setTextColor(100)
-  doc.text('Presentá este QR en la entrada. Vale por un ingreso.', M, H - M - 5)
+  doc.text(data.note ?? 'Presentá este QR en la entrada. Vale por un ingreso.', M, H - M - 5)
   doc.setFont('helvetica', 'bold')
   doc.setTextColor(64)
   doc.text(data.footer, M, H - M)

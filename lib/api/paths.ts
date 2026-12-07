@@ -190,16 +190,20 @@ export const eventRequestPaths = {
 }
 
 export const eventsPaths = {
-  list: (opts?: { page?: number; page_size?: number }) => {
+  /** `hidden: true` lista solo los eventos que el usuario ocultó de "Mis eventos". */
+  list: (opts?: { page?: number; page_size?: number; hidden?: boolean }) => {
     const base = apiUrl('/events')
-    if (opts?.page === undefined && opts?.page_size === undefined) return base
+    if (opts?.page === undefined && opts?.page_size === undefined && !opts?.hidden) return base
     const q = new URLSearchParams()
     if (opts.page !== undefined) q.set('page', String(opts.page))
     if (opts.page_size !== undefined) q.set('page_size', String(opts.page_size))
+    if (opts.hidden) q.set('hidden', '1')
     const s = q.toString()
     return s ? `${base}?${s}` : base
   },
   detail: (eventId: string) => apiUrl(`/events/${eventId}`),
+  /** PUT oculta el evento de la lista del usuario, DELETE lo vuelve a mostrar. */
+  hidden: (eventId: string) => apiUrl(`/events/${eventId}/hidden`),
   /** Subrecursos bajo `/api/events/:id/…` (panel organizador), ej. `orders`, `cover`. */
   workspace: (eventId: string, segment: string) => {
     const s = segment.startsWith('/') ? segment.slice(1) : segment

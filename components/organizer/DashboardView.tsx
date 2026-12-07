@@ -21,10 +21,11 @@ import {
   rangeForPreset,
   type Preset,
 } from '@/components/organizer/dashboard/PeriodPicker'
+import { ComparePicker } from '@/components/organizer/dashboard/ComparePicker'
 import { SalesChart, pointValue, type ChartMetric } from '@/components/organizer/dashboard/SalesChart'
 import { AR_TIME_ZONE } from '@/lib/dateTime'
-import type { DashboardPaymentKey, DashboardRange, DashboardSummary } from '@/lib/organizerWorkspace'
-import { fetchEventDashboard } from '@/lib/organizerWorkspace'
+import type { CompareOption, DashboardPaymentKey, DashboardRange, DashboardSummary } from '@/lib/organizerWorkspace'
+import { fetchDashboardCompareOptions, fetchEventDashboard } from '@/lib/organizerWorkspace'
 
 const HIDE_AMOUNTS_KEY = 'nubapay_hide_amounts'
 
@@ -41,6 +42,8 @@ type UrlState = {
   customTo: string
   payment: DashboardPaymentKey | null
   product: string | null
+  /** `''` = evento anterior, `none` = sin comparar, o el id de un evento. */
+  compare: string
 }
 
 function readUrlState(): Partial<UrlState> {
@@ -59,13 +62,16 @@ function readUrlState(): Partial<UrlState> {
   if (pago && PAYMENT_CONFIG.some(p => p.key === pago)) out.payment = pago as DashboardPaymentKey
   const producto = q.get('producto')
   if (producto) out.product = producto
+  const vs = q.get('vs')
+  if (vs === 'ninguno') out.compare = 'none'
+  else if (vs && /^[0-9a-f-]{36}$/i.test(vs)) out.compare = vs
   return out
 }
 
 function writeUrlState(s: UrlState) {
   if (typeof window === 'undefined') return
   const q = new URLSearchParams(window.location.search)
-  for (const k of ['periodo', 'desde', 'hasta', 'pago', 'producto']) q.delete(k)
+  for (const k of ['periodo', 'desde', 'hasta', 'pago', 'producto', 'vs']) q.delete(k)
   if (s.preset !== 'all') q.set('periodo', s.preset)
   if (s.preset === 'custom') {
     q.set('desde', s.customFrom)
@@ -73,6 +79,7 @@ function writeUrlState(s: UrlState) {
   }
   if (s.payment) q.set('pago', s.payment)
   if (s.product) q.set('producto', s.product)
+  if (s.compare) q.set('vs', s.compare === 'none' ? 'ninguno' : s.compare)
   const qs = q.toString()
   window.history.replaceState(window.history.state, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`)
 }
@@ -87,6 +94,7 @@ function periodPhrase(preset: Preset, range: DashboardRange | null) {
 
 /** Frase de encabezado con el dato que importa, en lugar de un título genérico. */
 function Headline({ summary, preset, range, hidden }: { summary: DashboardSummary; preset: Preset; range: DashboardRange | null; hidden: boolean }) {
+  const versus = summary.comparison?.event?.name ? `${summary.comparison.event.name} a esta altura` : 'el período anterior'
   if (summary.order_count === 0) {
     return <>Todavía no hay ventas {periodPhrase(preset, range)}.</>
   }
@@ -96,7 +104,7 @@ function Headline({ summary, preset, range, hidden }: { summary: DashboardSummar
       Recaudaste <Money value={summary.total_revenue} hidden={hidden} className="tabular-nums" /> {periodPhrase(preset, range)}
       {pct != null && Math.round(pct) !== 0 ? (
         <span className="text-gray-400">
-          , {Math.abs(Math.round(pct))}% {pct > 0 ? 'más' : 'menos'} que el período anterior.
+          , {Math.abs(Math.round(pct))}% {pct > 0 ? 'más' : 'menos'} que {versus}.
         </span>
       ) : (
         '.'
@@ -136,6 +144,8 @@ export function DashboardView({ eventId }: { eventId: string }) {
   const [range, setRange] = useState<DashboardRange | null>(null)
   const [payment, setPayment] = useState<DashboardPaymentKey | null>(null)
   const [product, setProduct] = useState<string | null>(null)
+  const [compare, setCompare] = useState('')
+  const [compareOptions, setCompareOptions] = useState<{ events: CompareOption[]; default_id: string | null } | null>(null)
 
   const [metric, setMetric] = useState<ChartMetric>('revenue')
   const [chartView, setChartView] = useState<'chart' | 'table'>('chart')
@@ -155,6 +165,7 @@ export function DashboardView({ eventId }: { eventId: string }) {
       setRange(rangeForPreset(p, from, to))
       setPayment(s.payment ?? null)
       setProduct(s.product ?? null)
+      setCompare(s.compare ?? '')
       try {
         setHidden(window.localStorage.getItem(HIDE_AMOUNTS_KEY) === '1')
       } catch {
@@ -167,8 +178,19 @@ export function DashboardView({ eventId }: { eventId: string }) {
 
   useEffect(() => {
     if (!hydrated) return
-    writeUrlState({ preset, customFrom, customTo, payment, product })
-  }, [hydrated, preset, customFrom, customTo, payment, product])
+    writeUrlState({ preset, customFrom, customTo, payment, product, compare })
+  }, [hydrated, preset, customFrom, customTo, payment, product, compare])
+
+  // Eventos para el selector "Comparar con" (una vez por evento).
+  useEffect(() => {
+    let cancelled = false
+    void fetchDashboardCompareOptions(eventId).then(r => {
+      if (!cancelled && r.ok) setCompareOptions(r.data)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [eventId])
 
   const choosePreset = useCallback(
     (p: Exclude<Preset, 'custom'>) => {
@@ -208,6 +230,7 @@ export function DashboardView({ eventId }: { eventId: string }) {
       const res = await fetchEventDashboard(eventId, rangeFrom && rangeTo ? { from: rangeFrom, to: rangeTo } : null, {
         payment,
         product,
+        compare,
       })
       if (!res.ok) {
         if (!silent) {
@@ -221,7 +244,7 @@ export function DashboardView({ eventId }: { eventId: string }) {
       setFetching(false)
       setLoading(false)
     },
-    [eventId, rangeFrom, rangeTo, payment, product],
+    [eventId, rangeFrom, rangeTo, payment, product, compare],
   )
 
   useEffect(() => {
@@ -341,15 +364,22 @@ export function DashboardView({ eventId }: { eventId: string }) {
           onPreset={choosePreset}
           onCustom={chooseCustom}
         />
-        {comparison && (comparison.range || comparison.event) && (
+        {/* Con rango se compara con el período anterior; sin rango, con otro evento del organizador (elegible). */}
+        {comparison?.range ? (
           <span className="text-[12px] text-gray-400">
-            {/* Con rango se compara con el período anterior; sin rango, con el evento anterior del organizador. */}
-            vs.{' '}
-            {comparison.range
-              ? `${formatDay(comparison.range.from)} – ${formatDay(comparison.range.to)}`
-              : comparison.event?.name}
+            vs. {formatDay(comparison.range.from)} – {formatDay(comparison.range.to)}
           </span>
-        )}
+        ) : !range && compareOptions && (compareOptions.events.length > 0 || compare === 'none') ? (
+          <ComparePicker
+            value={compare}
+            options={compareOptions.events}
+            defaultId={compareOptions.default_id}
+            currentName={comparison?.event?.name ?? null}
+            onChange={setCompare}
+          />
+        ) : comparison?.event ? (
+          <span className="text-[12px] text-gray-400">vs. {comparison.event.name}</span>
+        ) : null}
         {paymentLabel && <FilterChip label="Pago" value={paymentLabel} onClear={() => setPayment(null)} />}
         {product && <FilterChip label="Producto" value={product} onClear={() => setProduct(null)} />}
         <span className="ml-auto hidden text-[11px] text-gray-400 lg:inline">

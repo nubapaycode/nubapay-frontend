@@ -129,10 +129,12 @@ function saveScanMode(mode: ScanMode) {
   }
 }
 
-type ScanKind = 'tickets' | 'products' | 'mixed' | 'parking'
+type ScanKind = 'tickets' | 'products' | 'mixed' | 'parking' | 'accreditation'
 
 function scanKind(order: Order | null): ScanKind {
   const items = order?.items ?? []
+  // Acreditación: un QR por persona, sin cantidades que elegir.
+  if (order?.isAccreditation) return 'accreditation'
   // Parking: un lugar por persona, así que no hay cantidades que elegir.
   if (items.length > 0 && (items.some(i => i.kind === 'parking') || order?.vehiclePlate?.trim())) return 'parking'
   if (items.length > 0 && items.every(i => i.isTicket)) return 'tickets'
@@ -186,6 +188,15 @@ const SCAN_COPY: Record<ScanKind, {
     pendingNote: 'Queda parking sin usar. Podés volver a escanear este mismo QR más tarde.',
     alreadyDone: 'El parking ya fue usado',
   },
+  accreditation: {
+    prompt: 'Acreditación',
+    confirmAll: 'Aceptar',
+    confirmSome: () => 'Aceptar',
+    verified: 'Acreditación válida',
+    partial: 'Acreditación registrada',
+    pendingNote: '',
+    alreadyDone: 'Esta acreditación ya fue usada',
+  },
   mixed: {
     prompt: 'Entradas a usar y productos a entregar',
     confirmAll: 'Confirmar',
@@ -233,7 +244,8 @@ export function ScannerView({ eventId }: { eventId: string }) {
   const [cameraError, setCameraError] = useState('')
   const kind = scanKind(order)
   const copy = SCAN_COPY[kind]
-  const isParking = kind === 'parking'
+  // Parking y acreditaciones: un QR = un ingreso, sin cantidades que elegir.
+  const isSingleUse = kind === 'parking' || kind === 'accreditation'
 
   const incQty = useCallback((id: string, max: number) => {
     setSelectedQty(prev => {
@@ -301,7 +313,7 @@ export function ScannerView({ eventId }: { eventId: string }) {
       const awaitingCash = result.order.paymentMethod === 'cash' && result.order.paymentStatus !== 'approved'
       // Parking y cortesías por cantidad: no hay nada que elegir (un QR = un ingreso), así que se valida al
       // escanear y se muestra si es válido o no.
-      if (!awaitingCash && (scanKind(result.order) === 'parking' || result.order.isCourtesyBatch)) {
+      if (!awaitingCash && (scanKind(result.order) === 'parking' || result.order.isAccreditation || result.order.isCourtesyBatch)) {
         await redeem(orderId, pendingQuantities(result.order))
         return
       }
@@ -320,14 +332,14 @@ export function ScannerView({ eventId }: { eventId: string }) {
 
   const confirmScan = useCallback(async () => {
     // Parking (tras cobrar el efectivo): se acepta todo lo pendiente de una vez, sin elegir cantidades.
-    const source: Record<string, number> = isParking && order ? pendingQuantities(order) : selectedQty
+    const source: Record<string, number> = isSingleUse && order ? pendingQuantities(order) : selectedQty
     const itemQuantities = Object.fromEntries(
       Object.entries(source).filter(([, qty]) => qty > 0),
     )
     if (!pendingOrderId || Object.keys(itemQuantities).length === 0) return
     setState('confirm_loading')
     await redeem(pendingOrderId, itemQuantities)
-  }, [pendingOrderId, selectedQty, isParking, order, redeem])
+  }, [pendingOrderId, selectedQty, isSingleUse, order, redeem])
 
   const confirmCashReceived = useCallback(async () => {
     if (!pendingOrderId) return
@@ -571,7 +583,7 @@ export function ScannerView({ eventId }: { eventId: string }) {
           <div className="flex flex-col gap-3">
             <div className="bg-white rounded-2xl border border-gray-100 p-4">
               <OrderIdentity order={order} />
-              <StatusChip tone="neutral" icon={PackageCheck} normalCase={isParking}>
+              <StatusChip tone="neutral" icon={PackageCheck} normalCase={isSingleUse}>
                 {copy.prompt}
               </StatusChip>
               <div className="flex flex-col gap-1">
@@ -601,7 +613,7 @@ export function ScannerView({ eventId }: { eventId: string }) {
                       </span>
                       {fullyRedeemed ? (
                         <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wide">{itemWording(item).done}</span>
-                      ) : isParking ? null : (
+                      ) : isSingleUse ? null : (
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
@@ -633,13 +645,13 @@ export function ScannerView({ eventId }: { eventId: string }) {
               <button
                 type="button"
                 onClick={confirmScan}
-                disabled={state === 'confirm_loading' || (!isParking && selectedCount === 0)}
+                disabled={state === 'confirm_loading' || (!isSingleUse && selectedCount === 0)}
                 style={organizerAccentFilledButtonStyle()}
                 className="w-full rounded-full py-3.5 text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-40"
               >
                 {state === 'confirm_loading'
                   ? 'Confirmando…'
-                  : isParking
+                  : isSingleUse
                     ? copy.confirmAll
                     : selectedCount === 0
                     ? copy.confirmAll

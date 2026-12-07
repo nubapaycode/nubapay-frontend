@@ -59,6 +59,8 @@ export type DashboardSummary = {
     avg_ticket: number
     range: { from: string; to: string } | null
     event?: { id: string; name: string }
+    /** true si es el evento anterior elegido solo (no se pasó `compare`). */
+    is_default?: boolean
   } | null
   filters?: { payment: DashboardPaymentKey | null; product: string | null }
   payment_breakdown: { key: DashboardPaymentKey; count: number; revenue: number }[]
@@ -194,7 +196,12 @@ function readPagination(body: { pagination?: Partial<PaginationMeta> }, itemCoun
 export type DashboardRange = { from: string; to: string }
 
 /** Filtro cruzado del panel: por método de pago y/o por producto. */
-export type DashboardFilters = { payment?: DashboardPaymentKey | null; product?: string | null }
+export type DashboardFilters = {
+  payment?: DashboardPaymentKey | null
+  product?: string | null
+  /** Vista "Todo el evento": id del evento a comparar, `none` o vacío (el anterior). */
+  compare?: string | null
+}
 
 export async function fetchEventDashboard(
   eventId: string,
@@ -206,6 +213,7 @@ export async function fetchEventDashboard(
     to: range?.to,
     payment: filters?.payment ?? undefined,
     product: filters?.product ?? undefined,
+    compare: filters?.compare || undefined,
   }
   const res = await browserFetch(workspacePath(eventId, 'dashboard', query), {
     headers: authHeadersJson(),
@@ -213,6 +221,22 @@ export async function fetchEventDashboard(
   const body = (await res.json()) as DashboardSummary & { error?: string }
   if (!res.ok) return { ok: false, error: body.error ?? 'Error al cargar métricas' }
   return { ok: true, data: body as DashboardSummary }
+}
+
+/** Evento con el que se puede comparar el dashboard (mismo organizador, con fecha de inicio). */
+export type CompareOption = { id: string; name: string; starts_at: string | null }
+
+export async function fetchDashboardCompareOptions(
+  eventId: string,
+): Promise<{ ok: true; data: { events: CompareOption[]; default_id: string | null } } | { ok: false; error: string }> {
+  try {
+    const res = await browserFetch(workspacePath(eventId, 'dashboard/compare-options'), { headers: authHeadersJson() })
+    const body = (await res.json()) as { events?: CompareOption[]; default_id?: string | null; error?: string }
+    if (!res.ok) return { ok: false, error: body.error ?? 'No se pudieron cargar los eventos' }
+    return { ok: true, data: { events: body.events ?? [], default_id: body.default_id ?? null } }
+  } catch {
+    return { ok: false, error: 'No se pudieron cargar los eventos' }
+  }
 }
 
 /** Lo que el evento le debe a Nubapay (comisión 1% + costo de servicio). Pedidos cancelados no cuentan. */
