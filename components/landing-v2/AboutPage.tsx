@@ -24,9 +24,9 @@ const PLACES = [
 
 /** Manifiesto: cada palabra se enciende con el scroll; "las filas" se tacha al llegar. */
 const STATEMENT: { text: string; strike?: boolean }[] = [
-  { text: 'Nubapay nace para resolver uno de los mayores problemas de los eventos masivos:' },
+  { text: 'Nubapay nace para resolver el problema que más se repite en los eventos masivos:' },
   { text: 'las filas.', strike: true },
-  { text: 'Creamos una plataforma simple y escalable para pedir, pagar y retirar desde el celular, conectando asistentes, barras y organizadores en un mismo sistema.' },
+  { text: 'Armamos una plataforma para pedir, pagar y retirar desde el celular, y pusimos a asistentes, barras y organizadores en el mismo sistema.' },
 ]
 
 const STATS = [
@@ -36,7 +36,7 @@ const STATS = [
 ]
 
 const AUDIENCES = [
-  { icon: <Smartphone size={22} />, title: 'Para asistentes', text: 'Pedí, pagá y retirá desde el celular. Sin app, sin fila, sin efectivo.', stat: 'Sin descargar nada' },
+  { icon: <Smartphone size={22} />, title: 'Para asistentes', text: 'Pedí, pagá y retirá desde el celular, sin bajar ninguna app ni hacer fila.', stat: 'Sin descargar nada' },
   { icon: <LayoutDashboard size={22} />, title: 'Para organizadores', text: 'Panel de control con ventas, pedidos y rendimiento en tiempo real.', stat: 'Todo el evento en un panel' },
   { icon: <ScanLine size={22} />, title: 'Para el staff', text: 'Escáner de QR, validación de retiro y gestión de pedidos desde cualquier dispositivo.', stat: 'Sin hardware extra' },
 ]
@@ -46,7 +46,7 @@ const FOUNDERS = [
     name: 'Ángel Vaquero',
     role: 'Chief Executive Officer',
     short: 'CEO',
-    bio: 'Lidera la estrategia, la visión comercial y el crecimiento de Nubapay. Con foco en construir relaciones con organizadores, partners y el ecosistema de eventos masivos en Latinoamérica.',
+    bio: 'Lidera la estrategia, la parte comercial y el crecimiento de Nubapay. Se ocupa de la relación con organizadores, partners y el resto del circuito de eventos masivos en Latinoamérica.',
     photo: '/images/angelito.jpeg',
     linkedin: 'https://linkedin.com/in/angel-vaquero-7592a8194',
   },
@@ -54,7 +54,7 @@ const FOUNDERS = [
     name: 'Facundo Girardi',
     role: 'Chief Technology Officer',
     short: 'CTO',
-    bio: 'Lidera el desarrollo tecnológico, la arquitectura del sistema y la escalabilidad de la plataforma. Responsable de las decisiones técnicas que sostienen cada pedido, pago y retiro en tiempo real.',
+    bio: 'Lidera el desarrollo tecnológico, la arquitectura del sistema y la escalabilidad de la plataforma. Toma las decisiones técnicas detrás de cada pedido, pago y retiro en tiempo real.',
     photo: '/images/facu.png',
     linkedin: 'https://linkedin.com/in/facugirardi',
   },
@@ -70,8 +70,8 @@ const FOUNDERS = [
 
 const PRINCIPLES = [
   { title: 'Simplicidad ante todo', text: 'Cada decisión parte de la misma pregunta: ¿es más fácil para quien lo usa? Si no lo es, volvemos a empezar.' },
-  { title: 'Tecnología con propósito', text: 'Registramos cada ticket en blockchain porque vuelve imposible falsificarlo, no porque suene bien. Si no resuelve un problema real, no lo usamos.' },
-  { title: 'Operación sin fricción', text: 'El tiempo perdido en una fila es tiempo que el asistente no disfruta y el organizador no vende. Eso es lo que eliminamos.' },
+  { title: 'Tecnología con propósito', text: 'Registramos cada ticket en blockchain para que nadie pueda falsificarlo. Si una tecnología no resuelve un problema real, no la usamos.' },
+  { title: 'Operación sin fricción', text: 'Cada minuto en una fila es un minuto que el asistente no disfruta y el organizador no vende.' },
   { title: 'Confianza en cada retiro', text: 'Cada QR de retiro es único y de un solo uso. El asistente sabe que lo suyo es suyo.' },
 ]
 

@@ -34,7 +34,7 @@ const QR_CHECKS = [
 const LAYERS = [
   {
     icon: <Boxes size={22} />, title: 'Certificación blockchain',
-    text: 'Cada QR de retiro se certifica con unickeys, dejando una constancia inmutable en blockchain. Si alguien intenta falsificar un código, la verificación falla al instante.',
+    text: 'Cada QR de retiro se certifica con unickeys y queda registrado en blockchain, donde nadie puede modificarlo. Si alguien intenta falsificar un código, la verificación falla al instante.',
     items: ['Registro en blockchain de cada retiro', 'Hash único por transacción', 'Imposible de falsificar o clonar'],
   },
   {
@@ -49,7 +49,7 @@ const LAYERS = [
   },
   {
     icon: <ShieldAlert size={22} />, title: 'Detección de fraude en tiempo real',
-    text: 'El sistema monitorea cada intento de escaneo, detecta patrones anómalos y bloquea QRs comprometidos antes de que se concrete el retiro.',
+    text: 'El sistema revisa cada intento de escaneo y, si detecta algo raro, bloquea el QR antes de que se concrete el retiro.',
     items: ['Bloqueo de QR duplicados', 'Alertas al organizador', 'Registro de intentos fallidos', 'Detección de actividad inusual'],
     wide: true,
   },
@@ -133,7 +133,7 @@ function Layers() {
           <div>
             <h2 id="lv2-sec-layers-h" className="lv2-h2">Cinco capas<br />de <span className="lv2-mark">protección.</span></h2>
           </div>
-          <p className="lv2-lead">Cada pedido, pago y retiro pasa por múltiples capas de verificación. Sin atajos, sin trucos.</p>
+          <p className="lv2-lead">Cada pedido, pago y retiro pasa por estas cinco capas antes de llegar a manos del asistente.</p>
         </Reveal>
         <div className="lv2-sec-layers">
           {LAYERS.map((l, i) => (
@@ -226,7 +226,7 @@ export default function SecurityPage() {
           id="lv2-sec-h1"
           top={<DocTabs current="seguridad" />}
           lines={['Tu evento,', 'protegido de', <span key="m" className="lv2-mark lv2-mark--now">punta a punta.</span>]}
-          intro={<>Cada pedido, pago y retiro en Nubapay pasa por <strong>múltiples capas de verificación</strong>. Sin atajos, sin trucos. Así funciona.</>}
+          intro={<>Cada pedido, pago y retiro en Nubapay pasa por varias capas de verificación. Acá te contamos cuáles son y cómo funcionan.</>}
         >
           <div className="lv2-hero-cta">
             <a href={`mailto:${SECURITY_EMAIL}`} className="lv2-btn">

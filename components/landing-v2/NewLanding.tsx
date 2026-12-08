@@ -82,19 +82,19 @@ const PASSES = [
 ]
 
 const EVENTS = [
-  { icon: <Music size={22} />, title: 'Festivales y recitales', text: 'Control total de barras de bebidas, comidas y merchandising durante el show, sin colapsar el punto de venta.', stat: 'Miles de pedidos simultáneos' },
+  { icon: <Music size={22} />, title: 'Festivales y recitales', text: 'Barras de bebida, comida y merch vendiendo durante todo el show sin que se colapse el punto de venta.', stat: 'Miles de pedidos simultáneos' },
   { icon: <Wine size={22} />, title: 'Boliches y bares', text: 'Tragos y botellas sin interrumpir la fiesta. Pedís desde tu lugar con tu QR único.', stat: 'Retiro en segundos' },
-  { icon: <Building2 size={22} />, title: 'Fiestas privadas y corporativas', text: 'Menú personalizado y visibilidad en tiempo real de cada venta y retiro.', stat: 'Control por sectores' },
+  { icon: <Building2 size={22} />, title: 'Fiestas privadas y corporativas', text: 'Un menú armado para tu fiesta, y cada venta y retiro a la vista en el momento.', stat: 'Control por sectores' },
   { icon: <Store size={22} />, title: 'Ferias y mercados gastronómicos', text: 'Cada stand con su catálogo y su punto de retiro independiente, en un solo panel.', stat: 'Un panel, todos los puestos' },
   { icon: <Truck size={22} />, title: 'Food trucks y barras móviles', text: 'El staff opera desde cualquier dispositivo y el asistente retira sin esperar turno.', stat: 'Sin hardware adicional' },
 ]
 
 const FAQS = [
-  { q: '¿Qué es Nubapay?', a: 'Nubapay es una plataforma para eventos que permite a los asistentes comprar desde el celular, pagar online y retirar su pedido con un QR, reduciendo filas y agilizando la atención en barras o puntos de entrega.' },
-  { q: '¿Necesito descargar una app?', a: 'No. Nubapay funciona desde una web app responsive, por lo que los asistentes pueden acceder escaneando un QR o entrando desde un link, sin descargar nada.' },
+  { q: '¿Qué es Nubapay?', a: 'Nubapay es una plataforma para eventos que permite a los asistentes comprar desde el celular, pagar online y retirar su pedido con un QR. Así hay menos filas y las barras atienden más rápido.' },
+  { q: '¿Necesito descargar una app?', a: 'No. Nubapay funciona en el navegador del celular: los asistentes entran escaneando un QR o desde un link, sin descargar nada.' },
   { q: '¿Qué tipo de eventos pueden usar Nubapay?', a: 'Puede usarse en boliches, festivales, fiestas, recitales, eventos privados, ferias, estadios o cualquier evento con venta de productos y puntos de retiro.' },
-  { q: '¿El QR se puede usar más de una vez?', a: 'No. Cada QR es único y cuenta con validación antifraude para evitar que un mismo pedido sea retirado más de una vez.' },
-  { q: '¿Puedo tener varios puntos de retiro?', a: 'Sí. Podés configurar diferentes barras o sectores —por ejemplo Barra Principal, Barra VIP, Patio o Sector Norte— y asignar productos específicos a cada punto.' },
+  { q: '¿El QR se puede usar más de una vez?', a: 'No. Cada QR es único y pasa por una validación antifraude, así que un mismo pedido no se puede retirar dos veces.' },
+  { q: '¿Puedo tener varios puntos de retiro?', a: 'Sí. Podés configurar diferentes barras o sectores (por ejemplo Barra Principal, Barra VIP, Patio o Sector Norte) y asignar productos específicos a cada punto.' },
   { q: '¿Puedo vender entradas y parking con Nubapay?', a: 'Sí. Además de consumos, podés vender entradas, estacionamiento, merchandising y otros extras desde la misma página del evento. Cada compra genera su propio QR para validar el acceso o el retiro.' },
   { q: '¿Cuánto tarda en configurarse Nubapay para un evento?', a: 'Muy poco. Podés tener el menú, los puntos de retiro y los pagos listos en menos de 20 minutos. No necesitás hardware especial ni conocimientos técnicos.' },
 ]
@@ -204,7 +204,7 @@ function Hero() {
             <span className="sr-only"> Nubapay: entradas, parking, menú digital, pagos móviles y retiro con QR para eventos y festivales.</span>
           </h1>
           <p className="lv2-hero-sub lv2-fade-up">
-            <strong>Menú digital</strong>, pagos móviles y <strong>retiro con QR</strong> para eventos y festivales. Sin cajas. Sin caos.
+            Menú digital, pagos desde el celular y retiro con QR para eventos y festivales. Tu público no hace fila en la caja.
           </p>
           <div className="lv2-hero-cta lv2-fade-up">
             <ArrowBtn href="#contacto">Agendá una demo</ArrowBtn>
@@ -322,7 +322,7 @@ function Journey() {
           <div>
             <h2 id="lv2-journey-h" className="lv2-h2">Del escaneo<br />al <span className="lv2-mark">retiro.</span></h2>
           </div>
-          <p className="lv2-lead">Tu público pide, paga y retira sin perderse el evento. Cuatro pasos, cero filas.</p>
+          <p className="lv2-lead">Tu público pide y paga desde donde está, y solo se acerca a la barra para retirar.</p>
         </Reveal>
 
         <div className="lv2-journey">
@@ -386,7 +386,7 @@ function Panel() {
           <div>
             <h2 id="lv2-panel-h" className="lv2-h2">Todo tu evento,<br />en <span className="lv2-mark">un panel.</span></h2>
           </div>
-          <p className="lv2-lead">Mirá ventas, pedidos y retiros mientras pasan. Sin planillas, sin radios, sin sorpresas al cierre.</p>
+          <p className="lv2-lead">Mirá ventas, pedidos y retiros mientras pasan, sin armar planillas ni esperar al cierre para saber cuánto vendiste.</p>
         </Reveal>
 
         <div className="lv2-bento">
@@ -394,7 +394,7 @@ function Panel() {
             <div className="lv2-bento-main-top">
               <div className="lv2-card-ico"><LayoutDashboard size={22} /></div>
               <h3>Métricas en vivo</h3>
-              <p>Recaudación, pedidos activos, ventas por hora y ranking de productos. Todo actualizado en el momento.</p>
+              <p>Recaudación, pedidos activos, ventas por hora y ranking de productos, actualizados con cada venta.</p>
             </div>
             <div className="lv2-tilt">
               <div className="lv2-tilt-inner">
@@ -453,7 +453,7 @@ function CaseStudy() {
           <div>
             <h2 id="lv2-case-h" className="lv2-h2">Menos filas,<br /><span className="lv2-mark">más ventas.</span></h2>
           </div>
-          <p className="lv2-lead">Nubapay en un festival de Córdoba: la gente pidió desde el celular, pagó online y retiró su pedido mostrando el QR. Sin colas.</p>
+          <p className="lv2-lead">Así funcionó Nubapay en Landia, un festival de Córdoba: la gente pidió desde el celular, pagó online y retiró su pedido mostrando el QR.</p>
         </Reveal>
 
         {/* Tira tipo reels con material real del evento */}
@@ -538,7 +538,7 @@ function EventTypes() {
           <div>
             <h2 id="lv2-ev-h" className="lv2-h2">Para cada<br />tipo de <span className="lv2-mark">evento.</span></h2>
           </div>
-          <p className="lv2-lead">Todo lo que necesitás para vender en tu evento, listo en menos de 20 minutos. Sin hardware ni conocimientos técnicos.</p>
+          <p className="lv2-lead">Dejás la venta de tu evento configurada en menos de 20 minutos, sin hardware especial ni conocimientos técnicos.</p>
         </Reveal>
         <div className="lv2-events">
           {EVENTS.map((e, i) => (
