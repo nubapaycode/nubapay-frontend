@@ -115,6 +115,9 @@ export type CourtesyBatch = {
   label: string | null
   /** QR ya escaneados. */
   used: number
+  /** Vigencia de los QR (ISO con zona); null = sin límite de ese lado. Fuera de ella el escáner lo rechaza. */
+  valid_from: string | null
+  valid_until: string | null
   created_at: string | null
 }
 
@@ -124,6 +127,9 @@ export type CourtesyBatchPayload = {
   quantity: number
   parking_lot_id?: string
   label?: string
+  /** ISO con zona. Sin `valid_until` el lote no vence. */
+  valid_from?: string
+  valid_until?: string
 }
 
 export type CourtesyBatchCodes = {

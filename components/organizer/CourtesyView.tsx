@@ -38,12 +38,54 @@ const COURTESY_STATUS: Record<string, { label: string; className: string }> = {
 }
 
 /** "25 nov, 18:14": corto y en 24 h. */
-function shortDate(iso: string): string {
+function shortDate(iso: string, timeZone?: string): string {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
-  const date = d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }).replace('.', '')
-  const time = d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })
+  const date = d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short', timeZone }).replace('.', '')
+  const time = d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone })
   return `${date}, ${time}`
+}
+
+/** La vigencia de las cortesías es siempre en hora argentina, sin importar dónde esté el navegador. */
+const AR_TZ = 'America/Argentina/Buenos_Aires'
+/** Argentina no tiene horario de verano: UTC-3 todo el año. */
+const AR_OFFSET = '-03:00'
+
+/** "12/12/2026, 18:00" en 24 h, hora argentina. */
+function fullDate(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleString('es-AR', {
+    day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: AR_TZ,
+  })
+}
+
+/** Vigencia de un lote para el PDF: "Válida desde … hasta …". Null si no tiene. */
+function validityText(b: { valid_from: string | null; valid_until: string | null }): string | null {
+  const from = b.valid_from ? fullDate(b.valid_from) : ''
+  const until = b.valid_until ? fullDate(b.valid_until) : ''
+  if (from && until) return `Válida desde ${from} hasta ${until}`
+  if (until) return `Válida hasta ${until}`
+  if (from) return `Válida desde ${from}`
+  return null
+}
+
+/** Estado de la vigencia en la lista de lotes: "Vencido 12 dic, 18:00", "Vence …" o "Desde …". */
+function validityStatus(b: { valid_from: string | null; valid_until: string | null }, now = Date.now()): { text: string; expired: boolean } | null {
+  const until = b.valid_until ? new Date(b.valid_until).getTime() : NaN
+  const from = b.valid_from ? new Date(b.valid_from).getTime() : NaN
+  if (!Number.isNaN(until) && now > until) return { text: `Venció ${shortDate(b.valid_until as string, AR_TZ)}`, expired: true }
+  if (!Number.isNaN(from) && now < from) return { text: `Desde ${shortDate(b.valid_from as string, AR_TZ)}`, expired: false }
+  if (!Number.isNaN(until)) return { text: `Vence ${shortDate(b.valid_until as string, AR_TZ)}`, expired: false }
+  return null
+}
+
+/** `datetime-local` ("2026-12-12T18:00") es hora de Argentina → ISO en UTC, o undefined si está vacío. */
+function localInputToIso(value: string): string | undefined {
+  if (!value) return undefined
+  const withSeconds = value.length === 16 ? `${value}:00` : value
+  const d = new Date(`${withSeconds}${AR_OFFSET}`)
+  return Number.isNaN(d.getTime()) ? undefined : d.toISOString()
 }
 
 /** Campo con su etiqueta; el error (o la ayuda) va debajo, fuera del label para no ensuciar su nombre. */
@@ -94,6 +136,7 @@ async function downloadBatchZip(eventId: string, batchId: string): Promise<strin
           lotName: batch.parking_lot_name,
           label: batch.label,
           dateLine: dateLine ? dateLine.charAt(0).toUpperCase() + dateLine.slice(1) : null,
+          validityLine: validityText(batch),
           footer: `Cortesía ${i + 1} de ${codes.length}${c.order_number != null ? ` · #${c.order_number}` : ''}`,
         }),
       })
@@ -150,6 +193,8 @@ export function CourtesyView({
   const [person, setPerson] = useState(EMPTY_PERSON)
   const [batchQty, setBatchQty] = useState('10')
   const [batchLabel, setBatchLabel] = useState('')
+  const [batchFrom, setBatchFrom] = useState('')
+  const [batchUntil, setBatchUntil] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<{ message: string; field?: string } | null>(null)
   const [sent, setSent] = useState<Courtesy | null>(null)
@@ -284,6 +329,16 @@ export function CourtesyView({
       setError({ message: `La cantidad va de 1 a ${MAX_BATCH}`, field: 'quantity' })
       return
     }
+    const validFrom = localInputToIso(batchFrom)
+    const validUntil = localInputToIso(batchUntil)
+    if (validUntil && new Date(validUntil).getTime() <= Date.now()) {
+      setError({ message: 'El vencimiento tiene que ser una fecha futura', field: 'valid_until' })
+      return
+    }
+    if (validFrom && validUntil && new Date(validUntil).getTime() <= new Date(validFrom).getTime()) {
+      setError({ message: 'El vencimiento tiene que ser posterior al inicio', field: 'valid_until' })
+      return
+    }
     setSaving(true)
     clearFeedback()
     const r = await createCourtesyBatch(targetEventId, {
@@ -291,6 +346,8 @@ export function CourtesyView({
       ticket_id: ticketId,
       quantity,
       label: batchLabel.trim() || undefined,
+      ...(validFrom ? { valid_from: validFrom } : {}),
+      ...(validUntil ? { valid_until: validUntil } : {}),
       ...(showLots && lotId ? { parking_lot_id: lotId } : {}),
     })
     setSaving(false)
@@ -315,7 +372,7 @@ export function CourtesyView({
     ) : null
   const visibleFields =
     mode === 'batch'
-      ? ['quantity', 'label', ...(showLots ? ['parking_lot_id'] : [])]
+      ? ['quantity', 'label', 'valid_from', 'valid_until', ...(showLots ? ['parking_lot_id'] : [])]
       : [
           'quantity',
           'customer_name',
@@ -488,6 +545,7 @@ export function CourtesyView({
             </div>
 
             {mode === 'batch' ? (
+              <>
               <div className="grid gap-4 sm:grid-cols-[160px_minmax(0,1fr)]">
                 <Field label="Cantidad" below={fieldError('quantity')}>
                   <input
@@ -522,6 +580,45 @@ export function CourtesyView({
                   />
                 </Field>
               </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field
+                  label={
+                    <>
+                      Válida desde <span className="font-normal text-gray-400">(opcional)</span>
+                    </>
+                  }
+                  below={fieldError('valid_from') ?? <span className="text-[12px] text-gray-400">Hora de Argentina. Antes de esta hora el QR no entra.</span>}
+                >
+                  <input
+                    className={cn(inputClass, invalid('valid_from') && 'border-red-300')}
+                    type="datetime-local"
+                    value={batchFrom}
+                    onChange={e => {
+                      setBatchFrom(e.target.value)
+                      clearFeedback()
+                    }}
+                  />
+                </Field>
+                <Field
+                  label={
+                    <>
+                      Válida hasta <span className="font-normal text-gray-400">(opcional)</span>
+                    </>
+                  }
+                  below={fieldError('valid_until') ?? <span className="text-[12px] text-gray-400">Hora de Argentina. Pasada esta hora el escáner dice «vencido».</span>}
+                >
+                  <input
+                    className={cn(inputClass, invalid('valid_until') && 'border-red-300')}
+                    type="datetime-local"
+                    value={batchUntil}
+                    onChange={e => {
+                      setBatchUntil(e.target.value)
+                      clearFeedback()
+                    }}
+                  />
+                </Field>
+              </div>
+              </>
             ) : isParking ? (
               <Field label="Patente" below={fieldError('vehicle_plate')}>
                 <input
@@ -669,7 +766,9 @@ export function CourtesyView({
               </p>
             ) : (
               <ul className="divide-y divide-gray-100 rounded-2xl border border-gray-200/80 bg-white">
-                {batches.map(b => (
+                {batches.map(b => {
+                  const validity = validityStatus(b)
+                  return (
                   <li key={b.id} className="flex items-center gap-3 px-4 py-3.5">
                     <div className="min-w-0 flex-1">
                       <p className="flex items-baseline gap-2 text-[14px]">
@@ -683,6 +782,11 @@ export function CourtesyView({
                           .filter(Boolean)
                           .join(' · ')}
                       </p>
+                      {validity && (
+                        <p className={cn('mt-0.5 truncate text-[12px] font-semibold', validity.expired ? 'text-red-600' : 'text-gray-500')}>
+                          {validity.text}
+                        </p>
+                      )}
                     </div>
                     <button
                       type="button"
@@ -695,7 +799,8 @@ export function CourtesyView({
                       {downloading === b.id ? 'Armando…' : 'PDFs'}
                     </button>
                   </li>
-                ))}
+                  )
+                })}
               </ul>
             )}
             {batchTotal > PAGE_SIZE && (

@@ -46,6 +46,8 @@ export type CourtesyPdfData = {
   /** "Cortesía 3 de 20 · #154" */
   footer: string
   dateLine?: string | null
+  /** "Válida hasta 12/12/2026, 18:00": hasta cuándo sirve el QR (si el lote tiene vigencia). */
+  validityLine?: string | null
 }
 
 const PT_TO_MM = 25.4 / 72
@@ -90,6 +92,7 @@ export async function courtesyPdf(data: CourtesyPdfData): Promise<ArrayBuffer> {
   if (data.lotName) write(data.lotName, 11, { bold: true, gray: 38 })
   if (data.label) write(data.label, 10, { gray: 75 })
   if (data.dateLine) write(data.dateLine, 10, { gray: 75 })
+  if (data.validityLine) write(data.validityLine, 10, { bold: true, gray: 38, maxLines: 2 })
 
   // Pie
   const footerTop = H - M - 9
