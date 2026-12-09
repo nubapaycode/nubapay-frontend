@@ -1,6 +1,7 @@
 import { authHeadersJson } from '@/lib/authSession'
 import { eventsPaths } from '@/lib/api'
 import { browserFetch } from '@/lib/browserFetch'
+import type { PaginationMeta } from '@/lib/organizerWorkspace'
 
 export type CourtesyKind = 'parking' | 'ticket'
 
@@ -38,6 +39,24 @@ export type CourtesyPayload = {
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: string; field?: string }
 
+export type CourtesyListOptions = { page?: number; pageSize?: number }
+
+/** Query de paginación; sin opciones el backend devuelve la primera página de 50. */
+function pageQuery(opts?: CourtesyListOptions): string {
+  if (!opts || (opts.page == null && opts.pageSize == null)) return ''
+  const q = new URLSearchParams()
+  if (opts.page != null) q.set('page', String(opts.page))
+  if (opts.pageSize != null) q.set('page_size', String(opts.pageSize))
+  return `?${q.toString()}`
+}
+
+function readPagination(p: Partial<PaginationMeta> | undefined, itemCount: number): PaginationMeta {
+  if (p && typeof p.page === 'number' && typeof p.page_size === 'number' && typeof p.total === 'number') {
+    return { page: p.page, page_size: p.page_size, total: p.total }
+  }
+  return { page: 1, page_size: Math.max(itemCount, 1), total: itemCount }
+}
+
 /** Genera una cortesía: pedido pagado a $0 a nombre de esa persona, con el QR por mail. */
 export async function createCourtesy(eventId: string, payload: CourtesyPayload): Promise<Result<Courtesy>> {
   try {
@@ -54,19 +73,30 @@ export async function createCourtesy(eventId: string, payload: CourtesyPayload):
   }
 }
 
-export type CourtesyList = { courtesies: Courtesy[]; whatsappEnabled: boolean }
+export type CourtesyList = { courtesies: Courtesy[]; whatsappEnabled: boolean; pagination: PaginationMeta }
 
-/** Últimas cortesías (sobre el estacionamiento, las de todos sus eventos) y si el organizador tiene WhatsApp activo. */
-export async function fetchCourtesies(eventId: string): Promise<Result<CourtesyList>> {
+/** Una página de cortesías (sobre el estacionamiento, las de todos sus eventos) y si el organizador tiene WhatsApp activo. */
+export async function fetchCourtesies(eventId: string, opts?: CourtesyListOptions): Promise<Result<CourtesyList>> {
   try {
-    const res = await browserFetch(eventsPaths.workspace(eventId, 'courtesies'), { headers: authHeadersJson() })
+    const res = await browserFetch(eventsPaths.workspace(eventId, `courtesies${pageQuery(opts)}`), {
+      headers: authHeadersJson(),
+    })
     const body = (await res.json().catch(() => ({}))) as {
       courtesies?: Courtesy[]
       whatsapp_enabled?: boolean
+      pagination?: Partial<PaginationMeta>
       error?: string
     }
     if (!res.ok) return { ok: false, error: body.error ?? 'No se pudieron cargar las cortesías' }
-    return { ok: true, data: { courtesies: body.courtesies ?? [], whatsappEnabled: Boolean(body.whatsapp_enabled) } }
+    const courtesies = body.courtesies ?? []
+    return {
+      ok: true,
+      data: {
+        courtesies,
+        whatsappEnabled: Boolean(body.whatsapp_enabled),
+        pagination: readPagination(body.pagination, courtesies.length),
+      },
+    }
   } catch {
     return { ok: false, error: 'No se pudo conectar con el servidor. Revisá tu conexión.' }
   }
@@ -120,13 +150,22 @@ export async function createCourtesyBatch(eventId: string, payload: CourtesyBatc
   }
 }
 
-/** Últimos lotes (sobre el estacionamiento, los de todos sus eventos). */
-export async function fetchCourtesyBatches(eventId: string): Promise<Result<CourtesyBatch[]>> {
+export type CourtesyBatchList = { batches: CourtesyBatch[]; pagination: PaginationMeta }
+
+/** Una página de lotes (sobre el estacionamiento, los de todos sus eventos). */
+export async function fetchCourtesyBatches(eventId: string, opts?: CourtesyListOptions): Promise<Result<CourtesyBatchList>> {
   try {
-    const res = await browserFetch(eventsPaths.workspace(eventId, 'courtesies/batches'), { headers: authHeadersJson() })
-    const body = (await res.json().catch(() => ({}))) as { batches?: CourtesyBatch[]; error?: string }
+    const res = await browserFetch(eventsPaths.workspace(eventId, `courtesies/batches${pageQuery(opts)}`), {
+      headers: authHeadersJson(),
+    })
+    const body = (await res.json().catch(() => ({}))) as {
+      batches?: CourtesyBatch[]
+      pagination?: Partial<PaginationMeta>
+      error?: string
+    }
     if (!res.ok) return { ok: false, error: body.error ?? 'No se pudieron cargar los lotes' }
-    return { ok: true, data: body.batches ?? [] }
+    const batches = body.batches ?? []
+    return { ok: true, data: { batches, pagination: readPagination(body.pagination, batches.length) } }
   } catch {
     return { ok: false, error: OFFLINE }
   }

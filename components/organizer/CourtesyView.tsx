@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeading'
 import { Button } from '@/components/ui/Button'
+import { PaginationBar } from '@/components/ui/PaginationBar'
 import {
   type Courtesy,
   type CourtesyBatch,
@@ -26,6 +27,7 @@ const inputClass =
 const labelClass = 'text-[13px] font-semibold text-gray-700'
 
 const MAX_BATCH = 500
+const PAGE_SIZE = 10
 
 /** Estado de la cortesía en la lista: si ya se usó el QR. */
 const COURTESY_STATUS: Record<string, { label: string; className: string }> = {
@@ -158,6 +160,10 @@ export function CourtesyView({
   const [downloadError, setDownloadError] = useState('')
   const [whatsappEnabled, setWhatsappEnabled] = useState(false)
   const [reloadToken, setReloadToken] = useState(0)
+  const [recentPage, setRecentPage] = useState(1)
+  const [recentTotal, setRecentTotal] = useState(0)
+  const [batchPage, setBatchPage] = useState(1)
+  const [batchTotal, setBatchTotal] = useState(0)
 
   // Tipos del evento elegido (en parking incluye los heredados del estacionamiento).
   useEffect(() => {
@@ -192,18 +198,37 @@ export function CourtesyView({
 
   useEffect(() => {
     let cancelled = false
-    void fetchCourtesies(eventId).then(r => {
+    void fetchCourtesies(eventId, { page: recentPage, pageSize: PAGE_SIZE }).then(r => {
       if (cancelled || !r.ok) return
+      // Si la página quedó vacía (se achicó la lista), se vuelve a la última que tenga algo.
+      if (r.data.courtesies.length === 0 && recentPage > 1) {
+        setRecentPage(Math.max(1, Math.ceil(r.data.pagination.total / PAGE_SIZE)))
+        return
+      }
       setRecent(r.data.courtesies)
+      setRecentTotal(r.data.pagination.total)
       setWhatsappEnabled(r.data.whatsappEnabled)
-    })
-    void fetchCourtesyBatches(eventId).then(r => {
-      if (!cancelled && r.ok) setBatches(r.data)
     })
     return () => {
       cancelled = true
     }
-  }, [eventId, reloadToken])
+  }, [eventId, reloadToken, recentPage])
+
+  useEffect(() => {
+    let cancelled = false
+    void fetchCourtesyBatches(eventId, { page: batchPage, pageSize: PAGE_SIZE }).then(r => {
+      if (cancelled || !r.ok) return
+      if (r.data.batches.length === 0 && batchPage > 1) {
+        setBatchPage(Math.max(1, Math.ceil(r.data.pagination.total / PAGE_SIZE)))
+        return
+      }
+      setBatches(r.data.batches)
+      setBatchTotal(r.data.pagination.total)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [eventId, reloadToken, batchPage])
 
   const isParking = kind === 'parking'
   const showLots = isParking && lots.length > 0
@@ -248,6 +273,7 @@ export function CourtesyView({
     }
     setSent(r.data)
     setPerson(EMPTY_PERSON)
+    setRecentPage(1)
     setReloadToken(n => n + 1)
   }
 
@@ -274,6 +300,7 @@ export function CourtesyView({
     }
     setSentBatch(r.data)
     setBatchLabel('')
+    setBatchPage(1)
     setReloadToken(n => n + 1)
     // Las cortesías ya quedaron creadas: se descargan solas (y se pueden volver a bajar desde la lista).
     void download(r.data.id)
@@ -629,7 +656,7 @@ export function CourtesyView({
         {mode === 'batch' ? (
           <section aria-labelledby="recent-batches" className="min-w-0">
             <h2 id="recent-batches" className="mb-3 text-[14px] font-semibold text-gray-900">
-              Últimos lotes
+              Lotes
             </h2>
             {downloadError && (
               <p role="alert" className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-[13px] text-red-700">
@@ -671,11 +698,16 @@ export function CourtesyView({
                 ))}
               </ul>
             )}
+            {batchTotal > PAGE_SIZE && (
+              <div className="mt-4 flex justify-center">
+                <PaginationBar page={batchPage} pageSize={PAGE_SIZE} total={batchTotal} onPageChange={setBatchPage} />
+              </div>
+            )}
           </section>
         ) : (
           <section aria-labelledby="recent-courtesies" className="min-w-0">
             <h2 id="recent-courtesies" className="mb-3 text-[14px] font-semibold text-gray-900">
-              Últimas cortesías a nombre
+              Cortesías a nombre
             </h2>
             {recent.length === 0 ? (
               <p className="rounded-2xl border border-dashed border-gray-200 bg-white px-5 py-10 text-center text-[13px] text-gray-400">
@@ -717,6 +749,11 @@ export function CourtesyView({
                   )
                 })}
               </ul>
+            )}
+            {recentTotal > PAGE_SIZE && (
+              <div className="mt-4 flex justify-center">
+                <PaginationBar page={recentPage} pageSize={PAGE_SIZE} total={recentTotal} onPageChange={setRecentPage} />
+              </div>
             )}
           </section>
         )}
