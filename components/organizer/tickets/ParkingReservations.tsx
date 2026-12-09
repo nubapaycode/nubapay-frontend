@@ -4,6 +4,7 @@ import { Check, RefreshCw, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { formatCount } from '@/components/organizer/dashboard/AnimatedNumber'
+import { PaginationBar } from '@/components/ui/PaginationBar'
 import {
   fetchParkingReservations,
   type ParkingReservation,
@@ -19,6 +20,8 @@ const STATUS_TABS: { key: ParkingReservationStatus; label: string }[] = [
 ]
 
 const EMPTY_COUNTS: Record<ParkingReservationStatus, number> = { all: 0, pending: 0, in: 0 }
+
+const PAGE_SIZE = 20
 
 /** Patente con estilo de chapa, para reconocerla de un vistazo en la entrada. */
 function Plate({ value }: { value: string | null }) {
@@ -68,9 +71,13 @@ export function ParkingReservations({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
+  const [page, setPage] = useState(1)
 
   useEffect(() => {
-    const id = setTimeout(() => setDebounced(query), 300)
+    const id = setTimeout(() => {
+      setDebounced(query)
+      setPage(1)
+    }, 300)
     return () => clearTimeout(id)
   }, [query])
 
@@ -94,6 +101,11 @@ export function ParkingReservations({
   }, [eventId, debounced, status, reloadKey, onCounts])
 
   const searching = debounced.trim() !== ''
+  // La lista llega completa del backend; se parte en páginas acá. Si el listado se achica (actualizar, otro evento),
+  // la página se ajusta a la última disponible.
+  const totalPages = Math.max(1, Math.ceil(reservations.length / PAGE_SIZE))
+  const currentPage = Math.min(page, totalPages)
+  const pageItems = reservations.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
 
   return (
     <div className="nb-rise">
@@ -119,7 +131,10 @@ export function ParkingReservations({
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => setStatus(tab.key)}
+                  onClick={() => {
+                    setStatus(tab.key)
+                    setPage(1)
+                  }}
                   className={cn(
                     'flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[12px] transition-colors',
                     active ? 'bg-white font-semibold text-gray-900 shadow-[0_1px_2px_rgba(16,24,40,0.08)]' : 'text-gray-500 hover:text-gray-900',
@@ -180,7 +195,7 @@ export function ParkingReservations({
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {reservations.map(r => (
+              {pageItems.map(r => (
                 <tr key={r.orderId} className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 px-4 py-3 md:table-row md:p-0">
                   <td className="md:px-4 md:py-3">
                     <Plate value={r.vehiclePlate} />
@@ -212,6 +227,12 @@ export function ParkingReservations({
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {!loading && reservations.length > PAGE_SIZE && (
+        <div className="mt-5 flex justify-center">
+          <PaginationBar page={currentPage} pageSize={PAGE_SIZE} total={reservations.length} onPageChange={setPage} />
         </div>
       )}
     </div>
