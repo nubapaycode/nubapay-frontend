@@ -34,6 +34,7 @@ export const WORKSPACE_SECTIONS: Record<WorkspaceSectionKey, WorkspaceSectionTab
   cobros: [
     { segment: 'pagos', label: 'Pagos', tool: 'payments' },
     { segment: 'metodos-pago', label: 'Métodos de pago', ownerOnly: true },
+    { segment: 'cuentas-cobro', label: 'Cuentas y topes', ownerOnly: true },
     { segment: 'comision', label: 'Comisión', ownerOnly: true },
   ],
 }

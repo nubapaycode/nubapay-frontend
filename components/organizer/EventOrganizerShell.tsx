@@ -191,7 +191,7 @@ export function EventOrganizerShell({
       pagos: 'payments',
     }
 
-    const ownerOnlySegments = ['equipo', 'configuracion', 'metodos-pago', 'comision']
+    const ownerOnlySegments = ['equipo', 'configuracion', 'metodos-pago', 'cuentas-cobro', 'comision']
     if (ownerOnlySegments.includes(segment) && eventMeta.membership === 'staff') {
       router.replace(`${base}/${firstAllowedWorkspaceSegment(toolsNow, eventMeta.modules)}`)
       return

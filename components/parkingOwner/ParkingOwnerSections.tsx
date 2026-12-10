@@ -7,6 +7,7 @@ import { MercadoPagoSetupView } from '@/components/organizer/MercadoPagoSetupVie
 import { MobbexSetupView } from '@/components/organizer/MobbexSetupView'
 import { OrdersView } from '@/components/organizer/OrdersView'
 import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeading'
+import { PaymentAccountsView } from '@/components/organizer/PaymentAccountsView'
 import { PaymentMethodsView } from '@/components/organizer/PaymentMethodsView'
 import { PaymentsView } from '@/components/organizer/PaymentsView'
 import { ProductsView } from '@/components/organizer/ProductsView'
@@ -74,6 +75,12 @@ export function TeamSection() {
 export function PaymentsSection() {
   const { account } = useParkingOwnerAccount()
   return <PaymentMethodsView eventId={account.base_event_id} basePath={PARKING_PAYMENTS_PATH} />
+}
+
+/** Varias cuentas de MP / Sipago con tope, sobre la config del estacionamiento (el evento base). */
+export function PaymentAccountsSection() {
+  const { account } = useParkingOwnerAccount()
+  return <PaymentAccountsView eventId={account.base_event_id} methodsHref={PARKING_PAYMENTS_PATH} />
 }
 
 export function MercadoPagoSection() {

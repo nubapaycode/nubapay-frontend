@@ -1,6 +1,6 @@
 'use client'
 
-import { BadgePercent, ChevronRight, CreditCard, Landmark } from 'lucide-react'
+import { BadgePercent, ChevronRight, CreditCard, Landmark, Layers } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useState, type ReactNode } from 'react'
 
@@ -17,6 +17,10 @@ const CARD_DETAILS: Record<string, { description: string; icon: ReactNode }> = {
   'metodos-pago': {
     description: 'Conectá las pasarelas de pago que vas a usar para cobrar este evento.',
     icon: <Landmark size={18} strokeWidth={1.75} aria-hidden />,
+  },
+  'cuentas-cobro': {
+    description: 'Varias cuentas de Mercado Pago o Sipago con tope: cuando una se llena, se cobra con la siguiente.',
+    icon: <Layers size={18} strokeWidth={1.75} aria-hidden />,
   },
   comision: {
     description: 'Total a pagar a Nubapay por las ventas de tu evento, sin contar órdenes canceladas.',
