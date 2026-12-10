@@ -2,7 +2,7 @@
 
 import { buyBlockedMessage } from '@/lib/buyerAvailability'
 import type { ReactNode } from 'react'
-import { useLayoutEffect, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import { buyerFlowPath, parkingPath, regretPath, ticketsPath } from '@/lib/buyerRoutes'
 import { BUYER_COLORS, BUYER_FONT } from '@/lib/buyerUi'
@@ -65,29 +65,26 @@ function EmptyState({ title, subtitle, icon }: { title: string; subtitle: string
   )
 }
 
-/** Una vez elegida una categoría (o "ver todo"), no volver a mostrar el gate
- * en este tab/sesión — evita que reaparezca al remontar CatalogView (volver
- * del detalle de producto, etc.), que no siempre preserva el estado en memoria. */
-function gateDismissedKey(eventId: string) {
-  return `nubapay:category-gate-dismissed:${eventId}`
+/**
+ * La categoría elegida vive en la URL (`?categoria=Bebidas`, `?categoria=todo` para "ver todos"), así:
+ * - elegir una categoría en la presentación agrega una entrada al historial y el "atrás" del navegador vuelve
+ *   a la presentación en lugar de salir del catálogo;
+ * - al volver del detalle de un producto (`router.back()`) se restaura la misma categoría.
+ * Sin parámetro se muestra la presentación de categorías (si el evento la tiene activada).
+ */
+const CATEGORY_PARAM = 'categoria'
+const ALL_PARAM_VALUE = 'todo'
+
+function categoryFromUrl(): string | null {
+  if (typeof window === 'undefined') return null
+  return new URLSearchParams(window.location.search).get(CATEGORY_PARAM)
 }
 
-function wasGateDismissed(eventId: string): boolean {
-  if (typeof window === 'undefined') return false
-  try {
-    return window.sessionStorage.getItem(gateDismissedKey(eventId)) === '1'
-  } catch {
-    return false
-  }
-}
-
-function dismissGate(eventId: string): void {
-  try {
-    window.sessionStorage.setItem(gateDismissedKey(eventId), '1')
-  } catch {
-    // sessionStorage no disponible (Safari privado, etc.) — el gate puede
-    // reaparecer en ese caso, no es crítico.
-  }
+function urlWithCategory(category: string | null): string {
+  const url = new URL(window.location.href)
+  if (category === null) url.searchParams.delete(CATEGORY_PARAM)
+  else url.searchParams.set(CATEGORY_PARAM, category === 'all' ? ALL_PARAM_VALUE : category)
+  return `${url.pathname}${url.search}${url.hash}`
 }
 
 export function CatalogView({ event, catalogSlug }: CatalogViewProps) {
@@ -95,13 +92,10 @@ export function CatalogView({ event, catalogSlug }: CatalogViewProps) {
   const [sortOrder, setSortOrder] = useState<SortOrder>('default')
   const [sheetOpen, setSheetOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
-  const [gateOpen, setGateOpen] = useState(event.showCategoryShortcuts && event.categories.length > 0)
-  // Corrige después de montar (sessionStorage no existe en el render de servidor,
-  // así que leerlo acá evita un mismatch de hidratación).
-  useLayoutEffect(() => {
-    if (gateOpen && wasGateDismissed(event.id)) setGateOpen(false)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [event.id])
+  const hasGate = event.showCategoryShortcuts && event.categories.length > 0
+  const [gateOpen, setGateOpen] = useState(hasGate)
+  /** Esta vista agregó la entrada del historial de la categoría actual: "Categorías" puede volver con back(). */
+  const pushedRef = useRef(false)
   const { items, addItem, updateQuantity, total, count } = useCart()
   const paymentsEnabled = event.paymentsEnabled
   const purchaseClosed = event.purchaseClosed ?? false
@@ -154,8 +148,58 @@ export function CatalogView({ event, catalogSlug }: CatalogViewProps) {
   }
 
   const clearFilters = () => {
-    setActiveCategory('all')
+    changeCategory('all')
     setSortOrder('default')
+    setSearchQuery('')
+  }
+
+  // Sincroniza con la URL al montar (en el servidor no hay `window`, por eso no va en el estado inicial) y
+  // cada vez que el comprador usa atrás / adelante.
+  useLayoutEffect(() => {
+    if (!hasGate) return
+    const valid = new Set(['all', 'descuentos', 'combos', ...categories])
+    const sync = () => {
+      const fromUrl = categoryFromUrl()
+      if (fromUrl === null) {
+        pushedRef.current = false
+        setGateOpen(true)
+        setActiveCategory('all')
+        setSearchQuery('')
+        return
+      }
+      const cat = fromUrl === ALL_PARAM_VALUE ? 'all' : fromUrl
+      setGateOpen(false)
+      setActiveCategory(valid.has(cat) ? cat : 'all')
+    }
+    sync()
+    window.addEventListener('popstate', sync)
+    return () => window.removeEventListener('popstate', sync)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasGate, event.id])
+
+  /** Desde la presentación: entra al listado con una entrada nueva en el historial. */
+  const enterCatalog = (category: string) => {
+    setActiveCategory(category)
+    setGateOpen(false)
+    window.history.pushState(null, '', urlWithCategory(category))
+    pushedRef.current = true
+  }
+
+  /** Cambiar de categoría dentro del listado no agrega entradas: solo deja la URL al día. */
+  const changeCategory = (category: string) => {
+    setActiveCategory(category)
+    if (hasGate) window.history.replaceState(null, '', urlWithCategory(category))
+  }
+
+  /** Vuelve a la presentación de categorías (igual que el "atrás" si veníamos de ahí). */
+  const backToCategories = () => {
+    if (pushedRef.current) {
+      window.history.back()
+      return
+    }
+    window.history.replaceState(null, '', urlWithCategory(null))
+    setGateOpen(true)
+    setActiveCategory('all')
     setSearchQuery('')
   }
 
@@ -195,8 +239,8 @@ export function CatalogView({ event, catalogSlug }: CatalogViewProps) {
       {gateOpen ? (
         <CategoryShortcuts
           categories={event.categories}
-          onSelect={cat => { setActiveCategory(cat); dismissGate(event.id); setGateOpen(false) }}
-          onViewAll={() => { dismissGate(event.id); setGateOpen(false) }}
+          onSelect={enterCatalog}
+          onViewAll={() => enterCatalog('all')}
         />
       ) : (
       <>
@@ -247,6 +291,26 @@ export function CatalogView({ event, catalogSlug }: CatalogViewProps) {
 
           {/* Fila 2: categoría + sort */}
           <div className="flex items-center gap-3 pb-3">
+            {/* Volver a la presentación de categorías */}
+            {hasGate && (
+              <button
+                type="button"
+                onClick={backToCategories}
+                className="flex flex-shrink-0 items-center gap-1 rounded-full py-2 pl-2 pr-3 text-xs font-semibold transition-opacity active:opacity-70"
+                style={{
+                  background: BUYER_COLORS.chipInactiveBg,
+                  border: `1px solid ${BUYER_COLORS.chipInactiveBorder}`,
+                  color: BUYER_COLORS.text,
+                }}
+                aria-label="Volver a categorías"
+              >
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
+                  <path d="M10 3.5L5 8l5 4.5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                Categorías
+              </button>
+            )}
+
             {/* Botón categorías */}
             <CategoryFilter
               active={activeCategory}
@@ -505,7 +569,7 @@ export function CatalogView({ event, catalogSlug }: CatalogViewProps) {
         onClose={() => setSheetOpen(false)}
         categories={categories}
         active={activeCategory}
-        onChange={setActiveCategory}
+        onChange={changeCategory}
         counts={counts}
       />
     </div>
