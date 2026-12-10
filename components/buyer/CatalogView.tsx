@@ -291,26 +291,6 @@ export function CatalogView({ event, catalogSlug }: CatalogViewProps) {
 
           {/* Fila 2: categoría + sort */}
           <div className="flex items-center gap-3 pb-3">
-            {/* Volver a la presentación de categorías */}
-            {hasGate && (
-              <button
-                type="button"
-                onClick={backToCategories}
-                className="flex flex-shrink-0 items-center gap-1 rounded-full py-2 pl-2 pr-3 text-xs font-semibold transition-opacity active:opacity-70"
-                style={{
-                  background: BUYER_COLORS.chipInactiveBg,
-                  border: `1px solid ${BUYER_COLORS.chipInactiveBorder}`,
-                  color: BUYER_COLORS.text,
-                }}
-                aria-label="Volver a categorías"
-              >
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
-                  <path d="M10 3.5L5 8l5 4.5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-                Categorías
-              </button>
-            )}
-
             {/* Botón categorías */}
             <CategoryFilter
               active={activeCategory}
@@ -392,6 +372,21 @@ export function CatalogView({ event, catalogSlug }: CatalogViewProps) {
 
       {/* Productos */}
       <div className="mx-auto max-w-5xl px-4 pb-10 pt-5 md:px-6">
+        {/* Volver a la presentación de categorías: link discreto, fuera de la barra de filtros */}
+        {hasGate && (
+          <button
+            type="button"
+            onClick={backToCategories}
+            className="-ml-0.5 mb-4 inline-flex items-center gap-1 text-[13px] font-semibold transition-opacity active:opacity-60"
+            style={{ color: BUYER_COLORS.muted }}
+            aria-label="Volver a categorías"
+          >
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
+              <path d="M10 3.5L5 8l5 4.5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            Ver categorías
+          </button>
+        )}
         {event.tickets.length > 0 && (
           <a
             href={ticketsPath(slug)}
