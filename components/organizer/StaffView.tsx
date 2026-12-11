@@ -108,25 +108,27 @@ type ToolOpt = {
   key: keyof OrganizerStaffTools
   label: string
   short: string
+  /** Qué incluye, al pasar el mouse. */
+  hint?: string
   Icon: React.FC<IconProps>
 }
 
 const ALL_TOOL_OPTS: ToolOpt[] = [
-  { key: 'dashboard',     label: 'Dashboard / métricas', short: 'Dashboard',  Icon: IcDashboard     },
+  { key: 'dashboard',     label: 'Dashboard',            short: 'Dashboard',  Icon: IcDashboard     },
   // Tienda, datos del evento, portada y cuentas de cobro (backend: can_manage_event).
-  { key: 'storefront',    label: 'Administración (tienda y datos del evento)', short: 'Administración', Icon: IcStorefront },
-  { key: 'products',      label: 'Catálogo y promos',     short: 'Catálogo',   Icon: IcProducts      },
-  { key: 'scanner',       label: 'Escáner QR',            short: 'Escáner',    Icon: IcScanner       },
+  { key: 'storefront',    label: 'Administración', short: 'Administración', hint: 'Tienda, datos del evento y cuentas de cobro', Icon: IcStorefront },
+  { key: 'products',      label: 'Catálogo',             short: 'Catálogo',   Icon: IcProducts      },
+  { key: 'scanner',       label: 'Escáner',              short: 'Escáner',    Icon: IcScanner       },
   { key: 'orders',        label: 'Pedidos',               short: 'Pedidos',    Icon: IcOrders        },
   { key: 'pickup_points', label: 'Puntos de retiro',      short: 'Retiro',     Icon: IcPickupPoints  },
   // Ya no se ofrece: Arrepentimientos va con Pagos. Se deja para mostrar a quien ya lo tenía.
   { key: 'regrets',       label: 'Arrepentimientos',      short: 'Arrepent.',  Icon: IcOrders        },
-  { key: 'payments',      label: 'Pagos (cobros, clientes y arrepentimientos)', short: 'Pagos', Icon: IcPayments },
+  { key: 'payments',      label: 'Pagos', short: 'Pagos', hint: 'Cobros, clientes y arrepentimientos', Icon: IcPayments },
   { key: 'courtesies',    label: 'Cortesías',             short: 'Cortesías',  Icon: Gift            },
   // Solo en eventos de acreditación.
-  { key: 'attendees',           label: 'Listado de asistentes', short: 'Asistentes', Icon: UsersRound },
+  { key: 'attendees',           label: 'Asistentes',           short: 'Asistentes', Icon: UsersRound },
   { key: 'access_control',      label: 'Control de acceso',     short: 'Control',    Icon: ShieldCheck },
-  { key: 'accreditation_admin', label: 'Administración (formulario, evento y equipo)', short: 'Administración', Icon: ClipboardList },
+  { key: 'accreditation_admin', label: 'Administración', short: 'Administración', hint: 'Formulario, evento y equipo', Icon: ClipboardList },
   { key: 'roster',              label: 'Personal y vehículos',  short: 'Personal',   Icon: HardHat },
 ]
 
@@ -233,6 +235,7 @@ function ToolToggle({
   const { Icon } = tool
   return (
     <label
+      title={tool.hint}
       className={cn(
         'flex items-center gap-2.5 rounded-xl cursor-pointer select-none transition-all text-sm font-semibold',
         compact ? 'px-2.5 py-2' : 'px-3 py-2.5',
