@@ -66,9 +66,17 @@ describe('CommandPalette', () => {
     renderPalette()
     openPalette()
     await userEvent.type(await screen.findByRole('combobox'), 'configuracion')
-    expect(screen.getByRole('option', { name: /Configuración/ })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /^Configuración/ })).toBeInTheDocument()
     fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' })
     expect(push).toHaveBeenCalledWith('/eventos/ev/configuracion')
+  })
+
+  it('las pestañas de una sección también son destinos (Tickets dentro de Catálogo)', async () => {
+    renderPalette()
+    openPalette()
+    await userEvent.type(await screen.findByRole('combobox'), 'tickets')
+    fireEvent.click(screen.getByRole('option', { name: /^Tickets/ }))
+    expect(push).toHaveBeenCalledWith('/eventos/ev/tickets')
   })
 
   it('no muestra herramientas sin permiso', async () => {

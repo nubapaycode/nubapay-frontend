@@ -21,6 +21,16 @@ import {
   mockTickets,
   mockUser,
 } from './data'
+import {
+  mockAnnouncementDefaults,
+  mockAnnouncementPreviewHtml,
+  mockAnnouncements,
+  mockCommission,
+  mockCustomers,
+  mockOtherEvents,
+  mockParkingReservations,
+  mockRegrets,
+} from './toolsData'
 
 /** Para responder con un error HTTP desde un handler (validaciones, 404…). */
 export class MockHttpError extends Error {
@@ -67,10 +77,12 @@ const routes: MockRoute[] = [
   {
     method: 'GET',
     match: (s) => s[0] === 'events' && !s[1],
-    handler: () => ({
-      events: [mockEvent],
-      pagination: { page: 1, page_size: 20, total: 1 },
-    }),
+    handler: (_s, _m, _b, q) => {
+      const all = [{ ...mockEvent, order_count: 557, total_revenue: 2500700 }, ...mockOtherEvents]
+      // Lista de ocultos vacía; la normal, todos.
+      const events = q?.get('hidden') ? [] : all
+      return { events, pagination: { page: 1, page_size: 8, total: events.length }, hidden_count: 0 }
+    },
   },
   {
     method: 'GET',
@@ -82,33 +94,30 @@ const routes: MockRoute[] = [
   {
     method: 'GET',
     match: (s) => s[0] === 'events' && !!s[1] && s[2] === 'staff',
-    handler: () => ({
-      staff: [
-        {
-          id: 'staff-1',
-          user_id: 'user-001',
-          email: 'organizador@demo.com',
-          name: 'Demo Organizador',
-          role: 'admin',
-          tools: {
-            dashboard: true,
-            storefront: true,
-            products: true,
-            scanner: true,
-            orders: true,
-            pickup_points: true,
-            regrets: true,
-            payments: true,
-          },
-        },
-      ],
-    }),
+    handler: () => {
+      const t = (o: Record<string, boolean>) => ({
+        dashboard: false, storefront: false, products: false, scanner: false, orders: false,
+        pickup_points: false, regrets: false, payments: false, ...o,
+      })
+      return {
+        staff: [
+          { id: 'staff-1', user_id: 'u-2', email: 'paula.acosta@ejemplo.com', name: 'Paula Acosta', role: 'Producción',
+            tools: t({ dashboard: true, products: true, orders: true, regrets: true, payments: true, storefront: true }) },
+          { id: 'staff-2', user_id: 'u-3', email: 'nico.barra@ejemplo.com', name: 'Nicolás Ferreira', role: 'Barra',
+            tools: t({ scanner: true, orders: true }) },
+          { id: 'staff-3', user_id: 'u-4', email: 'agus.barra@ejemplo.com', name: 'Agustina Méndez', role: 'Barra',
+            tools: t({ scanner: true, orders: true }) },
+          { id: 'staff-4', user_id: 'u-5', email: 'puerta@ejemplo.com', name: 'Diego Castro', role: 'Acreditación',
+            tools: t({ scanner: true }) },
+        ],
+      }
+    },
   },
 
   // ── Dashboard ─────────────────────────────────────────────────────────────
   {
     method: 'GET',
-    match: (s) => s[0] === 'events' && s[2] === 'dashboard',
+    match: (s) => s[0] === 'events' && s[2] === 'dashboard' && !s[3],
     handler: () => mockDashboard,
   },
 
@@ -120,7 +129,7 @@ const routes: MockRoute[] = [
       orders: mockOrders,
       pagination: { page: 1, page_size: 40, total: mockOrders.length },
       status_counts: {
-        unredeemed: mockOrders.filter((o) => ['pending', 'paid', 'preparing', 'ready'].includes(o.status)).length,
+        unredeemed: mockOrders.filter((o) => o.status === 'paid').length,
         partially_delivered: mockOrders.filter((o) => (o.status as string) === 'partially_delivered').length,
         delivered: mockOrders.filter((o) => o.status === 'delivered').length,
         cancelled: mockOrders.filter((o) => (o.status as string) === 'cancelled').length,
@@ -470,6 +479,100 @@ const routes: MockRoute[] = [
         theme: null,
       },
     }),
+  },
+
+  // ── Herramientas nuevas (datos de toolsData) ─────────────────────────────
+  {
+    method: 'GET',
+    match: (s) => s[0] === 'events' && s[2] === 'dashboard' && s[3] === 'compare-options',
+    handler: () => ({
+      events: mockOtherEvents.filter(e => e.status === 'closed').map(e => ({ id: e.id, name: e.name, starts_at: e.starts_at })),
+      default_id: null,
+    }),
+  },
+  {
+    method: 'GET',
+    match: (s) => s[0] === 'events' && s[2] === 'regrets' && !s[3],
+    handler: (_s, _m, _b, q) => {
+      const status = q?.get('status')
+      const regrets = status ? mockRegrets.filter(r => r.status === status) : mockRegrets
+      return {
+        regrets,
+        pagination: { page: 1, page_size: 30, total: regrets.length },
+        pending_count: mockRegrets.filter(r => r.status === 'pending').length,
+      }
+    },
+  },
+  {
+    method: 'GET',
+    match: (s) => s[0] === 'events' && s[2] === 'regrets' && !!s[3],
+    handler: (s) => {
+      const regret = mockRegrets.find(r => r.id === s[3])
+      if (!regret) throw new MockHttpError(404, { error: 'Solicitud no encontrada' })
+      const orders = mockOrders.filter(o => o.customerEmail === regret.email)
+      return { regret, orders }
+    },
+  },
+  {
+    method: 'PATCH',
+    match: (s) => s[0] === 'events' && s[2] === 'regrets' && !!s[3],
+    handler: (s, _m, body) => {
+      const regret = mockRegrets.find(r => r.id === s[3])
+      if (!regret) throw new MockHttpError(404, { error: 'Solicitud no encontrada' })
+      regret.status = (body as { status: string }).status
+      return { regret }
+    },
+  },
+  {
+    method: 'GET',
+    match: (s) => s[0] === 'events' && s[2] === 'customers' && !s[3],
+    handler: (_s, _m, _b, q) => {
+      const term = (q?.get('q') ?? '').toLowerCase()
+      const customers = term
+        ? mockCustomers.filter(c => `${c.name} ${c.email} ${c.phone} ${c.dni}`.toLowerCase().includes(term))
+        : mockCustomers
+      return { customers, pagination: { page: 1, page_size: 50, total: customers.length } }
+    },
+  },
+  {
+    method: 'GET',
+    match: (s) => s[0] === 'events' && s[2] === 'announcements' && !s[3],
+    handler: () => ({ announcements: mockAnnouncements, defaults: mockAnnouncementDefaults }),
+  },
+  {
+    method: 'POST',
+    match: (s) => s[0] === 'events' && s[2] === 'announcements' && s[3] === 'audience',
+    handler: (_s, _m, body) => {
+      const type = (body as { audience?: { type?: string } })?.audience?.type
+      return { count: type === 'all' || !type ? 1840 : 731 }
+    },
+  },
+  {
+    method: 'POST',
+    match: (s) => s[0] === 'events' && s[2] === 'announcements' && s[3] === 'preview',
+    handler: () => ({ html: mockAnnouncementPreviewHtml }),
+  },
+  {
+    method: 'GET',
+    match: (s) => s[0] === 'events' && s[2] === 'commission',
+    handler: () => mockCommission,
+  },
+  {
+    method: 'GET',
+    match: (s) => s[0] === 'events' && s[2] === 'parking' && s[3] === 'reservations',
+    handler: (_s, _m, _b, q) => {
+      const status = q?.get('status') ?? 'all'
+      const term = (q?.get('q') ?? '').toLowerCase()
+      let reservations = mockParkingReservations
+      if (status === 'in') reservations = reservations.filter(r => r.entered)
+      if (status === 'pending') reservations = reservations.filter(r => !r.entered)
+      if (term) reservations = reservations.filter(r => `${r.customerName} ${r.vehiclePlate} ${r.customerDni}`.toLowerCase().includes(term))
+      const entered = mockParkingReservations.filter(r => r.entered).length
+      return {
+        reservations,
+        counts: { all: mockParkingReservations.length, in: entered, pending: mockParkingReservations.length - entered },
+      }
+    },
   },
 
   // ── Health ────────────────────────────────────────────────────────────────

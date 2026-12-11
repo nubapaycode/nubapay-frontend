@@ -96,7 +96,7 @@ export function CartItemRow({ item, onUpdateQuantity }: CartItemRowProps) {
         {/* Info */}
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <p
-            className="truncate text-[15px] font-semibold leading-tight"
+            className="truncate text-[15px] font-medium leading-tight"
             style={{ color: BUYER_COLORS.text }}
           >
             {item.name}
@@ -104,7 +104,7 @@ export function CartItemRow({ item, onUpdateQuantity }: CartItemRowProps) {
           <p className="text-[13px]" style={{ color: BUYER_COLORS.muted }}>
             {formatPrice(item.price)} c/u
           </p>
-          <p className="text-[15px] font-semibold" style={{ color: BUYER_COLORS.text }}>
+          <p className="text-[15px] font-medium" style={{ color: BUYER_COLORS.text }}>
             {formatPrice(item.price * item.quantity)}
           </p>
         </div>
@@ -132,7 +132,7 @@ export function CartItemRow({ item, onUpdateQuantity }: CartItemRowProps) {
             )}
           </button>
           <span
-            className="min-w-[20px] text-center text-[15px] font-semibold"
+            className="min-w-[20px] text-center text-[15px] font-medium"
             style={{ color: BUYER_COLORS.text }}
           >
             {item.quantity}

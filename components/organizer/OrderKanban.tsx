@@ -50,12 +50,12 @@ export function OrderKanban({ orders, onMarkReady, onMarkDelivered }: OrderKanba
                 background: col.accent,
                 flexShrink: 0,
               }} />
-              <span style={{ fontSize: '12px', fontWeight: 600, color: '#0A0A0F', flex: 1 }}>
+              <span style={{ fontSize: '12px', fontWeight: 500, color: '#0A0A0F', flex: 1 }}>
                 {col.label}
               </span>
               <span style={{
                 fontSize: '11px',
-                fontWeight: 600,
+                fontWeight: 500,
                 color: col.key === 'ready' ? ORGANIZER_ACCENT_FOREGROUND : col.accent,
                 background:
                   col.key === 'ready'

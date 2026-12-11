@@ -6,15 +6,16 @@ import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 
 import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeading'
-import { Spinner } from '@/components/ui/Spinner'
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useToast } from '@/components/ui/Toast'
 import { fetchOrganizerEventDetail, patchOrganizerEvent } from '@/lib/organizerEvents'
 import type { OrganizerEventDetail } from '@/lib/types/organizer'
+import { SkeletonRegion } from '@/components/organizer/skeletons'
 
 /** Estado "ya conectada" de una pasarela, bien visible en la fila. */
 function ConnectedBadge() {
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-green-200 bg-green-50 px-2.5 py-1 text-[11px] font-semibold text-green-700">
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-green-200 bg-green-50 px-2.5 py-1 text-[11px] font-medium text-green-700">
       <CheckCircle2 size={13} aria-hidden />
       Conectada
     </span>
@@ -82,10 +83,21 @@ export function PaymentMethodsView({
 
   if (loading) {
     return (
-      <div className="flex w-full flex-col items-center justify-center gap-3 py-24">
-        <Spinner size="lg" className="text-gray-900" />
-        <p className="text-sm text-gray-400">Cargando…</p>
-      </div>
+      <SkeletonRegion label="Cargando métodos de pago" className="space-y-8">
+        <Skeleton className="h-3.5 w-[min(420px,85%)]" />
+        <div className="space-y-3">
+          {['w-28', 'w-16', 'w-20', 'w-16'].map((w, i) => (
+            <div key={i} className="flex items-center gap-3 rounded-2xl border border-line bg-white px-5 py-4 shadow-card">
+              <Skeleton className="size-8 shrink-0 rounded-lg" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <Skeleton className={`h-3.5 ${w}`} />
+                <Skeleton className="h-3 w-[min(300px,70%)]" />
+              </div>
+              {i === 3 ? <Skeleton className="h-6 w-11 rounded-full" /> : <Skeleton className="h-4 w-4 rounded" />}
+            </div>
+          ))}
+        </div>
+      </SkeletonRegion>
     )
   }
 
@@ -104,8 +116,8 @@ export function PaymentMethodsView({
           title="Métodos de pago"
           description="Este evento cobra con los medios de pago de tu estacionamiento."
         />
-        <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-          <p className="text-sm font-semibold text-gray-900">
+        <section className="rounded-2xl border border-line bg-white p-5 shadow-card">
+          <p className="text-sm font-medium text-gray-900">
             {connected.length > 0 ? `Medios activos: ${connected.join(', ')}` : 'Todavía no hay medios de pago conectados'}
           </p>
           <p className="mt-1 text-sm text-gray-500">
@@ -113,7 +125,7 @@ export function PaymentMethodsView({
           </p>
           <Link
             href="/estacionamiento/cobros/metodos-pago"
-            className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-xl bg-gray-900 px-4 text-[13px] font-semibold text-white transition-colors hover:bg-gray-800"
+            className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-xl bg-gray-900 px-4 text-[13px] font-medium text-white transition-colors hover:bg-gray-800"
           >
             Ir a los cobros del estacionamiento
             <ChevronRight size={14} aria-hidden />
@@ -134,7 +146,7 @@ export function PaymentMethodsView({
 
       <div className="space-y-3">
       {/* ── Mercado Pago ── */}
-      <section className="rounded-2xl border border-gray-100 bg-white overflow-hidden shadow-sm">
+      <section className="rounded-2xl border border-line bg-white overflow-hidden shadow-card">
         <Link
           href={mpHref}
           className="flex items-center gap-3 px-5 py-4 hover:bg-gray-50 transition-colors"
@@ -149,7 +161,7 @@ export function PaymentMethodsView({
             </svg>
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-gray-900">Mercado Pago</p>
+            <p className="text-sm font-medium text-gray-900">Mercado Pago</p>
             {!event?.has_mp_token && (
               <p className="text-xs text-gray-400 mt-0.5">Conectá tu cuenta para recibir pagos</p>
             )}
@@ -163,7 +175,7 @@ export function PaymentMethodsView({
       </section>
 
       {/* ── Sipago ── */}
-      <section className="rounded-2xl border border-gray-100 bg-white overflow-hidden shadow-sm">
+      <section className="rounded-2xl border border-line bg-white overflow-hidden shadow-card">
         <Link
           href={sipagoHref}
           className="flex items-center gap-3 px-5 py-4 hover:bg-gray-50 transition-colors"
@@ -172,7 +184,7 @@ export function PaymentMethodsView({
             <Image src="/images/sipagologo.png" alt="Sipago" width={32} height={32} className="h-full w-full object-cover" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-gray-900">Sipago</p>
+            <p className="text-sm font-medium text-gray-900">Sipago</p>
             {!event?.has_sipago_credentials && (
               <p className="text-xs text-gray-400 mt-0.5">Conectá tu cuenta para recibir pagos</p>
             )}
@@ -183,7 +195,7 @@ export function PaymentMethodsView({
       </section>
 
       {/* ── Mobbex (tarjetas guardadas) ── */}
-      <section className="rounded-2xl border border-gray-100 bg-white overflow-hidden shadow-sm">
+      <section className="rounded-2xl border border-line bg-white overflow-hidden shadow-card">
         <Link
           href={mobbexHref}
           className="flex items-center gap-3 px-5 py-4 hover:bg-gray-50 transition-colors"
@@ -192,7 +204,7 @@ export function PaymentMethodsView({
             <Image src="/images/mobbex.png" alt="Mobbex" width={32} height={32} className="h-full w-full object-cover" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-gray-900">Mobbex</p>
+            <p className="text-sm font-medium text-gray-900">Mobbex</p>
             {!event?.has_mobbex_credentials && (
               <p className="text-xs text-gray-400 mt-0.5">Conectá tu cuenta para cobrar con tarjeta</p>
             )}
@@ -203,13 +215,13 @@ export function PaymentMethodsView({
       </section>
 
       {/* ── Efectivo ── */}
-      <section className="rounded-2xl border border-gray-100 bg-white overflow-hidden shadow-sm">
+      <section className="rounded-2xl border border-line bg-white overflow-hidden shadow-card">
         <div className="flex items-center gap-3 px-5 py-4">
           <div className="w-8 h-8 rounded-lg bg-green-50 flex items-center justify-center shrink-0">
             <Banknote size={18} className="text-green-700" aria-hidden />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-gray-900">Efectivo</p>
+            <p className="text-sm font-medium text-gray-900">Efectivo</p>
             <p className="text-xs text-gray-400 mt-0.5">
               El comprador paga al retirar; el staff confirma el cobro al escanear su QR
             </p>

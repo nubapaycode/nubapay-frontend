@@ -140,7 +140,7 @@ export function AccreditationEventSettingsView() {
               href={`/acreditacion/${event.slug}`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-black/10 px-3.5 py-2 text-[13px] font-semibold text-[#0A0A0F] hover:bg-gray-50"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-black/10 px-3.5 py-2 text-[13px] font-medium text-[#0A0A0F] hover:bg-gray-50"
             >
               <ExternalLink size={14} aria-hidden /> Ver
             </a>

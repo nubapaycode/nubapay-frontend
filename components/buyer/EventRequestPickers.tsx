@@ -275,7 +275,7 @@ export function DatePickerField({
             >
               <ChevronLeft size={16} aria-hidden />
             </button>
-            <p id={titleId} className="text-[14px] font-semibold text-[#0A0A0F]">
+            <p id={titleId} className="text-[14px] font-medium text-[#0A0A0F]">
               {capitalize(MONTH_FMT.format(first))}
             </p>
             <button
@@ -320,7 +320,7 @@ export function DatePickerField({
                     !disabled && !isSelected && 'text-[#0A0A0F] hover:bg-black/5',
                     inRange && !isSelected && 'bg-black/[0.04]',
                     isRangeStart && !isSelected && 'ring-1 ring-inset ring-black/20',
-                    isSelected && 'bg-[#0A0A0F] font-semibold text-white',
+                    isSelected && 'bg-[#0A0A0F] font-medium text-white',
                   )}
                 >
                   {day}
@@ -494,7 +494,7 @@ export function TimePickerField({
                 onMouseEnter={() => setActive(i)}
                 className={cn(
                   'flex cursor-pointer items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-[14px] tabular-nums',
-                  isSelected ? 'bg-[#0A0A0F] font-semibold text-white' : i === active ? 'bg-black/5 text-[#0A0A0F]' : 'text-[#0A0A0F]',
+                  isSelected ? 'bg-[#0A0A0F] font-medium text-white' : i === active ? 'bg-black/5 text-[#0A0A0F]' : 'text-[#0A0A0F]',
                 )}
               >
                 {t}

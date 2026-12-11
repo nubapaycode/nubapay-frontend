@@ -90,7 +90,7 @@ export function RegisterRequestForm() {
           Mensaje <Mark on={ownBrand}>enviado</Mark>
         </h1>
         <p className="nba-sub">
-          Gracias {firstName.trim()}. Te respondemos a <strong style={{ color: '#0A0A0F', fontWeight: 600 }}>{email.trim()}</strong> dentro de las próximas 24 horas hábiles.
+          Gracias {firstName.trim()}. Te respondemos a <strong style={{ color: '#0A0A0F', fontWeight: 500 }}>{email.trim()}</strong> dentro de las próximas 24 horas hábiles.
         </p>
         <div className="nba-foot" style={{ marginTop: 0, borderTop: 'none', paddingTop: 0, textAlign: 'left' }}>
           <Link href="/" className="nba-foot-link">

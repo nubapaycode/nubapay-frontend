@@ -56,7 +56,7 @@ export function PaymentsStrip({ onChanged, onState }: { onChanged?: () => void; 
     <>
       <div className="rounded-md border border-white/[0.07] bg-white/[0.02] p-2.5">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-semibold text-white/85">Pagos y compras</p>
+          <p className="text-xs font-medium text-white/85">Pagos y compras</p>
           <Toggle
             label="Pagos y compras"
             checked={!!enabled}
@@ -78,7 +78,7 @@ export function PaymentsStrip({ onChanged, onState }: { onChanged?: () => void; 
         <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
           <div className="admin-fade absolute inset-0 bg-black/70" onClick={() => setConfirming(false)} aria-hidden />
           <div role="alertdialog" aria-modal="true" className="admin-pop relative w-full max-w-md rounded-lg border border-white/10 bg-admin-raised p-5 shadow-2xl">
-            <h3 className="text-base font-semibold text-white">Inhabilitar pagos en toda la plataforma</h3>
+            <h3 className="text-base font-medium text-white">Inhabilitar pagos en toda la plataforma</h3>
             <p className="mt-2 text-sm text-white/60">
               Ningún comprador va a poder agregar al carrito ni crear órdenes en <b className="text-white/80">ningún evento</b> hasta que lo
               vuelvas a habilitar. Las órdenes ya creadas no se tocan.

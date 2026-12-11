@@ -5,6 +5,7 @@ import { fetchEventDashboard } from '@/lib/organizerWorkspace'
 
 jest.mock('@/lib/organizerWorkspace', () => ({
   fetchEventDashboard: jest.fn(),
+  fetchDashboardCompareOptions: jest.fn().mockResolvedValue({ ok: true, data: { events: [], default_id: null } }),
 }))
 
 const dashboardPayload = {

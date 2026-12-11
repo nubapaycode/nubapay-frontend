@@ -11,6 +11,7 @@ import {
 } from '@/lib/organizerWorkspace'
 import { ParkingIcon } from '@/lib/parkingIcons'
 import { cn } from '@/lib/utils'
+import { SkeletonRegion, TableSkeleton } from '@/components/organizer/skeletons'
 
 const STATUS_TABS: { key: ParkingReservationStatus; label: string }[] = [
   { key: 'all', label: 'Todas' },
@@ -24,7 +25,7 @@ const EMPTY_COUNTS: Record<ParkingReservationStatus, number> = { all: 0, pending
 function Plate({ value }: { value: string | null }) {
   if (!value) return <span className="text-[12px] text-gray-300">Sin patente</span>
   return (
-    <span className="inline-flex rounded-md border border-gray-300 bg-white px-2 py-0.5 font-mono text-[13px] font-semibold tracking-widest text-gray-900 shadow-[inset_0_-1px_0_rgba(0,0,0,0.06)]">
+    <span className="inline-flex rounded-md border border-gray-300 bg-white px-2 py-0.5 font-mono text-[13px] font-medium tracking-widest text-gray-900 shadow-[inset_0_-1px_0_rgba(0,0,0,0.06)]">
       {value}
     </span>
   )
@@ -32,7 +33,7 @@ function Plate({ value }: { value: string | null }) {
 
 function EnteredPill({ r }: { r: ParkingReservation }) {
   if (!r.entered) {
-    return <span className="whitespace-nowrap rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600">Por ingresar</span>
+    return <span className="whitespace-nowrap rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600">Por ingresar</span>
   }
   const time = r.enteredAt
     ? new Date(r.enteredAt.endsWith('Z') ? r.enteredAt : `${r.enteredAt}Z`).toLocaleTimeString('es-AR', {
@@ -41,7 +42,7 @@ function EnteredPill({ r }: { r: ParkingReservation }) {
       })
     : null
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
       <Check size={12} strokeWidth={2.25} aria-hidden />
       Ingresó{time ? ` ${time}` : ''}
     </span>
@@ -122,7 +123,7 @@ export function ParkingReservations({
                   onClick={() => setStatus(tab.key)}
                   className={cn(
                     'flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[12px] transition-colors',
-                    active ? 'bg-white font-semibold text-gray-900 shadow-[0_1px_2px_rgba(16,24,40,0.08)]' : 'text-gray-500 hover:text-gray-900',
+                    active ? 'bg-white font-medium text-gray-900 shadow-[0_1px_2px_rgba(16,24,40,0.08)]' : 'text-gray-500 hover:text-gray-900',
                   )}
                 >
                   {tab.label}
@@ -150,15 +151,23 @@ export function ParkingReservations({
       )}
 
       {loading ? (
-        <div aria-busy="true" className="flex flex-col gap-2">
-          <p className="sr-only">Cargando reservas…</p>
-          {[0, 1, 2].map(i => (
-            <div key={i} className="h-14 animate-pulse rounded-xl bg-gray-100" />
-          ))}
-        </div>
+        <SkeletonRegion label="Cargando reservas">
+          <TableSkeleton
+            grid="md:grid-cols-[120px_minmax(120px,1fr)_minmax(180px,1.4fr)_100px_120px] md:gap-x-5"
+            rows={6}
+            header={['w-12', 'w-14', 'w-12', 'w-12', 'w-12']}
+            cells={[
+              { type: 'pill', w: 'w-20' },
+              { type: 'text', w: ['w-20', 'w-24', 'w-16'] },
+              { type: 'stack', w: ['w-28', 'w-24', 'w-32'], w2: ['w-36', 'w-28'] },
+              { type: 'text', w: 'w-10' },
+              { type: 'pill', w: 'w-20', align: 'right' },
+            ]}
+          />
+        </SkeletonRegion>
       ) : reservations.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-12 text-center">
-          <p className="text-[15px] font-semibold text-gray-900">
+          <p className="text-[15px] font-medium text-gray-900">
             {searching ? 'No hay reservas que coincidan' : status === 'all' ? 'Todavía no hay reservas' : 'No hay reservas en este estado'}
           </p>
           <p className="mx-auto mt-1 max-w-sm text-[13px] text-gray-500">
@@ -168,15 +177,15 @@ export function ParkingReservations({
           </p>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+        <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-card">
           <table className="w-full text-left text-[13px]">
-            <thead className="hidden border-b border-gray-100 bg-gray-50/60 text-[11px] font-semibold uppercase tracking-wider text-gray-400 md:table-header-group">
+            <thead className="hidden border-b border-gray-100 bg-gray-50/60 text-[11px] font-medium uppercase tracking-wider text-gray-400 md:table-header-group">
               <tr>
-                <th className="px-4 py-2.5 font-semibold">Patente</th>
-                <th className="px-4 py-2.5 font-semibold">Vehículo</th>
-                <th className="px-4 py-2.5 font-semibold">Titular</th>
-                <th className="px-4 py-2.5 font-semibold">Pedido</th>
-                <th className="px-4 py-2.5 text-right font-semibold">Ingreso</th>
+                <th className="px-4 py-2.5 font-medium">Patente</th>
+                <th className="px-4 py-2.5 font-medium">Vehículo</th>
+                <th className="px-4 py-2.5 font-medium">Titular</th>
+                <th className="px-4 py-2.5 font-medium">Pedido</th>
+                <th className="px-4 py-2.5 text-right font-medium">Ingreso</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -195,8 +204,8 @@ export function ParkingReservations({
                     </span>
                   </td>
                   <td className="col-span-2 min-w-0 md:px-4 md:py-3">
-                    <p className="truncate font-semibold text-gray-900">{r.customerName || 'Sin nombre'}</p>
-                    {r.eventName && <p className="truncate text-[11px] font-semibold text-gray-500">{r.eventName}</p>}
+                    <p className="truncate font-medium text-gray-900">{r.customerName || 'Sin nombre'}</p>
+                    {r.eventName && <p className="truncate text-[11px] font-medium text-gray-500">{r.eventName}</p>}
                     <p className="truncate text-[12px] text-gray-500">
                       {r.customerDni ? `DNI ${r.customerDni}` : 'Sin DNI'}
                       {r.customerEmail ? ` · ${r.customerEmail}` : ''}

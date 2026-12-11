@@ -71,7 +71,7 @@ function InfoRow({ label, children }: { label: string; children: React.ReactNode
   return (
     <div className="flex items-center justify-between py-3">
       <span className="text-[13px]" style={{ color: BUYER_COLORS.muted }}>{label}</span>
-      <span className="text-[13px] font-semibold" style={{ color: BUYER_COLORS.text }}>{children}</span>
+      <span className="text-[13px] font-medium" style={{ color: BUYER_COLORS.text }}>{children}</span>
     </div>
   )
 }
@@ -458,7 +458,7 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
           </button>
         )}
         <span
-          className="absolute left-1/2 -translate-x-1/2 text-[16px] font-semibold tracking-tight"
+          className="absolute left-1/2 -translate-x-1/2 text-[16px] font-medium tracking-tight"
           style={{ color: BUYER_COLORS.text, letterSpacing: '-0.02em' }}
         >
           {order?.order_number ? `Pedido #${order.order_number}` : 'Tu pedido'}
@@ -498,7 +498,7 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
             </div>
 
             <div className="flex flex-col items-center gap-1 text-center">
-              <p className="text-[15px] font-semibold" style={{ color: BUYER_COLORS.text }}>Preparando el pago…</p>
+              <p className="text-[15px] font-medium" style={{ color: BUYER_COLORS.text }}>Preparando el pago…</p>
               <p className="text-[12px]" style={{ color: BUYER_COLORS.muted }}>Te vamos a redirigir a {paymentMethodLabel} en un momento.</p>
             </div>
 
@@ -565,7 +565,7 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
             </div>
 
             <div className="flex flex-col items-center gap-1 text-center">
-              <p className="text-[15px] font-semibold" style={{ color: BUYER_COLORS.text }}>Cargando tu pedido…</p>
+              <p className="text-[15px] font-medium" style={{ color: BUYER_COLORS.text }}>Cargando tu pedido…</p>
               <p className="text-[12px]" style={{ color: BUYER_COLORS.muted }}>Esto puede llegar a tardar unos minutos, no abandones la página.</p>
             </div>
 
@@ -601,7 +601,7 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
               </svg>
             </div>
             <div>
-              <p className="text-[14px] font-semibold" style={{ color: BUYER_COLORS.text }}>No pudimos cargar tu pedido</p>
+              <p className="text-[14px] font-medium" style={{ color: BUYER_COLORS.text }}>No pudimos cargar tu pedido</p>
               <p className="mt-0.5 text-[13px]" style={{ color: BUYER_COLORS.muted }}>Revisá tu conexión e intentá de nuevo.</p>
             </div>
           </div>
@@ -622,7 +622,7 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
                 style={{ borderColor: 'rgba(255,255,255,0.35)', borderTopColor: '#fff', animation: 'spin 0.75s linear infinite' }}
               />
             </div>
-            <p className="text-[13px] font-semibold" style={{ color: '#15803D' }}>
+            <p className="text-[13px] font-medium" style={{ color: '#15803D' }}>
               Recibimos tu pago — estamos confirmándolo, en unos segundos vas a ver tu QR.
             </p>
           </div>
@@ -634,7 +634,7 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
                 <path d="M7 4v4m0 2.5h.01" stroke="#fff" strokeWidth="1.75" strokeLinecap="round" />
               </svg>
             </div>
-            <p className="text-[13px] font-semibold" style={{ color: '#92400E' }}>Tu pago está siendo procesado por {paymentMethodLabel}.</p>
+            <p className="text-[13px] font-medium" style={{ color: '#92400E' }}>Tu pago está siendo procesado por {paymentMethodLabel}.</p>
           </div>
         )}
         {!isPaid && paymentResult === 'failure' && (
@@ -644,7 +644,7 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
                 <path d="M3 3l6 6M9 3L3 9" stroke="#fff" strokeWidth="1.75" strokeLinecap="round" />
               </svg>
             </div>
-            <p className="text-[13px] font-semibold" style={{ color: '#991B1B' }}>El pago no pudo procesarse. Podés intentar de nuevo.</p>
+            <p className="text-[13px] font-medium" style={{ color: '#991B1B' }}>El pago no pudo procesarse. Podés intentar de nuevo.</p>
           </div>
         )}
 
@@ -670,7 +670,7 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
               )}
             </div>
             <div className="min-w-0">
-              <p className="text-[15px] font-semibold leading-snug" style={{ color: hero.titleColor }}>{hero.title}</p>
+              <p className="text-[15px] font-medium leading-snug" style={{ color: hero.titleColor }}>{hero.title}</p>
               <p className="mt-0.5 text-[12px] leading-snug" style={{ color: hero.subtitleColor }}>{hero.subtitle}</p>
             </div>
           </div>
@@ -683,7 +683,7 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
             style={{ background: '#fff', border: `1px solid #BBF7D0` }}
           >
             <div className="flex flex-col items-center gap-1 text-center">
-              <p className="text-[16px] font-semibold tracking-tight" style={{ color: BUYER_COLORS.text, letterSpacing: '-0.02em' }}>
+              <p className="text-[16px] font-medium tracking-tight" style={{ color: BUYER_COLORS.text, letterSpacing: '-0.02em' }}>
                 Presentá este QR para pagar {formatPrice(order.total_amount)}
               </p>
               <p className="text-[12px]" style={{ color: BUYER_COLORS.muted }}>
@@ -698,7 +698,7 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
             </div>
             {order.order_number && (
               <span
-                className="rounded-full px-4 py-1.5 font-mono text-[13px] font-semibold"
+                className="rounded-full px-4 py-1.5 font-mono text-[13px] font-medium"
                 style={{ background: BUYER_COLORS.subtleFill, color: BUYER_COLORS.text }}
               >
                 Pedido #{order.order_number}
@@ -725,7 +725,7 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
                 </svg>
               </div>
               <div>
-                <p className="text-[15px] font-semibold leading-tight" style={{ color: BUYER_COLORS.text }}>
+                <p className="text-[15px] font-medium leading-tight" style={{ color: BUYER_COLORS.text }}>
                   {order?.order_number ? `Pedido #${order.order_number} reservado` : 'Estamos procesando tu orden'}
                 </p>
                 <p className="text-[12px] mt-0.5" style={{ color: BUYER_COLORS.muted }}>
@@ -747,7 +747,7 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
                   "Pagar con X" de nuevo — mostramos un estado de confirmación. */}
               {paymentResult === 'success' ? (
                 <div
-                  className="flex h-[52px] w-full items-center justify-center gap-2.5 rounded-full text-[15px] font-semibold"
+                  className="flex h-[52px] w-full items-center justify-center gap-2.5 rounded-full text-[15px] font-medium"
                   style={{ background: BUYER_COLORS.subtleFill, color: BUYER_COLORS.text }}
                 >
                   <Spinner size="sm" />
@@ -775,7 +775,7 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
                 />
               ) : cardInReview ? (
                 <div
-                  className="flex h-[52px] w-full items-center justify-center gap-2.5 rounded-full text-[15px] font-semibold"
+                  className="flex h-[52px] w-full items-center justify-center gap-2.5 rounded-full text-[15px] font-medium"
                   style={{ background: BUYER_COLORS.subtleFill, color: BUYER_COLORS.text }}
                 >
                   <Spinner size="sm" />
@@ -786,7 +786,7 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
                 type="button"
                 disabled={!mpCheckoutReady}
                 onClick={() => { if (order?.checkout_url) goToCheckout(order.checkout_url) }}
-                className="flex h-[52px] w-full items-center justify-center gap-2.5 rounded-full text-[15px] font-semibold transition-opacity disabled:opacity-70"
+                className="flex h-[52px] w-full items-center justify-center gap-2.5 rounded-full text-[15px] font-medium transition-opacity disabled:opacity-70"
                 style={{
                   background: activeMethod?.bg ?? BUYER_COLORS.subtleFill,
                   color: activeMethod?.color ?? BUYER_COLORS.text,
@@ -837,7 +837,7 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
                         <path d="M7 4v4m0 2.5h.01" stroke="#fff" strokeWidth="1.75" strokeLinecap="round" />
                       </svg>
                     </div>
-                    <p className="text-[12px] font-semibold" style={{ color: '#92400E' }}>
+                    <p className="text-[12px] font-medium" style={{ color: '#92400E' }}>
                       Hay mucha gente ahora mismo, aguardá un instante — tu pedido está reservado y no pierde su lugar
                       {queueDepth > 20 ? ` (~${queueDepth} pedidos en proceso)` : ''}.
                     </p>
@@ -865,7 +865,7 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
             style={{ background: '#fff', border: `1px solid ${BUYER_COLORS.border}` }}
           >
             <div className="flex flex-col items-center gap-1 text-center">
-              <p className="text-[16px] font-semibold tracking-tight" style={{ color: BUYER_COLORS.text, letterSpacing: '-0.02em' }}>
+              <p className="text-[16px] font-medium tracking-tight" style={{ color: BUYER_COLORS.text, letterSpacing: '-0.02em' }}>
                 Presentá este QR en el punto indicado
               </p>
               <p className="text-[12px]" style={{ color: BUYER_COLORS.muted }}>
@@ -883,7 +883,7 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
             </div>
             {order.order_number && (
               <span
-                className="rounded-full px-4 py-1.5 font-mono text-[13px] font-semibold"
+                className="rounded-full px-4 py-1.5 font-mono text-[13px] font-medium"
                 style={{ background: BUYER_COLORS.subtleFill, color: BUYER_COLORS.text }}
               >
                 Pedido #{order.order_number}
@@ -892,7 +892,7 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
             <button
               type="button"
               onClick={() => window.print()}
-              className="flex items-center gap-2 rounded-full px-5 py-2.5 text-[13px] font-semibold transition-opacity active:opacity-70"
+              className="flex items-center gap-2 rounded-full px-5 py-2.5 text-[13px] font-medium transition-opacity active:opacity-70"
               style={{ border: `1px solid ${BUYER_COLORS.border}`, color: BUYER_COLORS.muted, background: BUYER_COLORS.subtleFill }}
             >
               <Download size={13} />
@@ -906,7 +906,7 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
           <button
             type="button"
             onClick={() => router.push(backPath)}
-            className="flex h-[50px] w-full items-center justify-center rounded-full text-[15px] font-semibold transition-opacity active:opacity-80"
+            className="flex h-[50px] w-full items-center justify-center rounded-full text-[15px] font-medium transition-opacity active:opacity-80"
             style={{ background: '#16A34A', color: '#fff' }}
           >
             {isTicketOrder ? 'Volver a las entradas' : 'Volver a pedir'}
@@ -920,7 +920,7 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
             style={{ background: '#fff', border: `1px solid ${BUYER_COLORS.border}` }}
           >
             <div className="px-4 pt-4 pb-2">
-              <p className="text-[13px] font-semibold tracking-wide" style={{ color: BUYER_COLORS.muted, letterSpacing: '0.06em' }}>
+              <p className="text-[13px] font-medium tracking-wide" style={{ color: BUYER_COLORS.muted, letterSpacing: '0.06em' }}>
                 Productos
               </p>
             </div>
@@ -931,16 +931,16 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
                   <div className="flex items-center justify-between px-4 py-3">
                     <div className="flex items-center gap-3 min-w-0">
                       <span
-                        className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-[6px] text-[12px] font-semibold"
+                        className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-[6px] text-[12px] font-medium"
                         style={{ background: BUYER_COLORS.subtleFill, color: BUYER_COLORS.text }}
                       >
                         {item.quantity}
                       </span>
-                      <span className="truncate text-[14px] font-semibold" style={{ color: BUYER_COLORS.text }}>
+                      <span className="truncate text-[14px] font-medium" style={{ color: BUYER_COLORS.text }}>
                         {item.product_name}
                       </span>
                     </div>
-                    <span className="ml-3 flex-shrink-0 text-[13px] font-semibold" style={{ color: BUYER_COLORS.text }}>
+                    <span className="ml-3 flex-shrink-0 text-[13px] font-medium" style={{ color: BUYER_COLORS.text }}>
                       {formatPrice(item.subtotal)}
                     </span>
                   </div>
@@ -952,8 +952,8 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
                 className="flex items-center justify-between px-4 py-3 mt-1"
                 style={{ borderTop: `1px solid ${BUYER_COLORS.border}` }}
               >
-                <span className="text-[14px] font-semibold" style={{ color: BUYER_COLORS.muted }}>Costo de servicio</span>
-                <span className="text-[13px] font-semibold" style={{ color: BUYER_COLORS.text }}>
+                <span className="text-[14px] font-medium" style={{ color: BUYER_COLORS.muted }}>Costo de servicio</span>
+                <span className="text-[13px] font-medium" style={{ color: BUYER_COLORS.text }}>
                   {formatPrice(order.service_fee ?? 0)}
                 </span>
               </div>
@@ -962,8 +962,8 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
               className="flex items-center justify-between px-4 py-3 mt-1"
               style={{ borderTop: `1px solid ${BUYER_COLORS.border}` }}
             >
-              <span className="text-[14px] font-semibold" style={{ color: BUYER_COLORS.text }}>Total</span>
-              <span className="text-[18px] font-semibold tracking-tight" style={{ color: BUYER_COLORS.text, letterSpacing: '-0.03em' }}>
+              <span className="text-[14px] font-medium" style={{ color: BUYER_COLORS.text }}>Total</span>
+              <span className="text-[18px] font-medium tracking-tight" style={{ color: BUYER_COLORS.text, letterSpacing: '-0.03em' }}>
                 {formatPrice(order.total_amount)}
               </span>
             </div>
@@ -977,7 +977,7 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
             style={{ background: '#fff', border: `1px solid ${BUYER_COLORS.border}` }}
           >
             <div className="px-4 pt-4 pb-0">
-              <p className="text-[13px] font-semibold tracking-wide" style={{ color: BUYER_COLORS.muted, letterSpacing: '0.06em' }}>
+              <p className="text-[13px] font-medium tracking-wide" style={{ color: BUYER_COLORS.muted, letterSpacing: '0.06em' }}>
                 Información
               </p>
             </div>
@@ -1000,7 +1000,7 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
               )}
               <InfoRow label="Estado">
                 <span
-                  className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                  className="rounded-full px-2.5 py-0.5 text-[11px] font-medium"
                   style={{
                     background: isDelivered ? '#F0FDF4' : isPartiallyDelivered ? '#FAF5FF' : isPaid ? '#EFF6FF' : (isRejected || isCancelled) ? '#FEF2F2' : isRefunded ? '#FAF5FF' : '#FFFBEB',
                     color: isDelivered ? '#16A34A' : isPartiallyDelivered ? '#9333EA' : isPaid ? '#2563EB' : (isRejected || isCancelled) ? '#DC2626' : isRefunded ? '#9333EA' : '#D97706',

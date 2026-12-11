@@ -51,28 +51,28 @@ beforeEach(() => {
 const lastOpts = () => (fetchWorkspacePayments as jest.Mock).mock.calls.at(-1)?.[1]
 
 describe('PaymentsView', () => {
-  it('muestra spinner mientras carga', () => {
+  it('muestra el skeleton mientras carga', () => {
     ;(fetchWorkspacePayments as jest.Mock).mockReturnValue(new Promise(() => {}))
     render(<PaymentsView eventId={eventId} />)
-    expect(screen.getByText('Cargando pagos…')).toBeInTheDocument()
+    expect(screen.getByRole('status', { name: 'Cargando pagos' })).toBeInTheDocument()
   })
 
   it('muestra los pagos al cargar exitosamente', async () => {
     render(<PaymentsView eventId={eventId} />)
-    await waitFor(() => expect(screen.queryByText('Cargando pagos…')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('status', { name: 'Cargando pagos' })).not.toBeInTheDocument())
     expect(screen.getByText('Aprobado')).toBeInTheDocument()
     expect(screen.getAllByText('Pendiente').length).toBeGreaterThan(0)
   })
 
   it('muestra el monto formateado', async () => {
     render(<PaymentsView eventId={eventId} />)
-    await waitFor(() => expect(screen.queryByText('Cargando pagos…')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('status', { name: 'Cargando pagos' })).not.toBeInTheDocument())
     expect(screen.getAllByText(/3\.500/).length).toBeGreaterThan(0)
   })
 
   it('muestra el canal de pago', async () => {
     render(<PaymentsView eventId={eventId} />)
-    await waitFor(() => expect(screen.queryByText('Cargando pagos…')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('status', { name: 'Cargando pagos' })).not.toBeInTheDocument())
     expect(screen.getByText('Mercado Pago')).toBeInTheDocument()
     expect(screen.getByText('Efectivo')).toBeInTheDocument()
   })
@@ -89,7 +89,7 @@ describe('PaymentsView', () => {
 
   it('busca en el servidor por nº de pedido o cliente', async () => {
     render(<PaymentsView eventId={eventId} />)
-    await waitFor(() => expect(screen.queryByText('Cargando pagos…')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('status', { name: 'Cargando pagos' })).not.toBeInTheDocument())
     await userEvent.type(screen.getByPlaceholderText(/Buscar por nº de pedido o cliente/), '567')
     await waitFor(() => expect(lastOpts()).toEqual(expect.objectContaining({ q: '567', page: 1 })))
   })
@@ -104,11 +104,12 @@ describe('PaymentsView', () => {
 
   it('filtra por medio y ordena en el servidor', async () => {
     render(<PaymentsView eventId={eventId} />)
-    await waitFor(() => expect(screen.queryByText('Cargando pagos…')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('status', { name: 'Cargando pagos' })).not.toBeInTheDocument())
     await userEvent.click(screen.getByRole('button', { name: /^Medio/ }))
     await userEvent.click(screen.getByRole('option', { name: /Efectivo/ }))
     await waitFor(() => expect(lastOpts()).toEqual(expect.objectContaining({ channels: ['cash'] })))
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Ordenar' }), 'amount_desc')
+    await userEvent.click(screen.getByRole('button', { name: 'Ordenar: Más recientes' }))
+    await userEvent.click(screen.getByRole('option', { name: 'Monto mayor' }))
     await waitFor(() => expect(lastOpts()).toEqual(expect.objectContaining({ sort: 'amount_desc' })))
   })
 
@@ -121,7 +122,7 @@ describe('PaymentsView', () => {
 
   it('muestra la cabecera de la tabla', async () => {
     render(<PaymentsView eventId={eventId} />)
-    await waitFor(() => expect(screen.queryByText('Cargando pagos…')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('status', { name: 'Cargando pagos' })).not.toBeInTheDocument())
     // Varios elementos pueden tener el mismo texto (dropdown + cabecera de tabla)
     expect(screen.getAllByText('Estado').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Medio').length).toBeGreaterThan(0)

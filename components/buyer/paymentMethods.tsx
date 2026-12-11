@@ -39,7 +39,7 @@ export function CardLogos({ methodId }: { methodId: string }) {
       ))}
       {hidden > 0 && (
         <span
-          className="flex h-5 shrink-0 items-center rounded-full px-1.5 text-[11px] font-semibold md:hidden"
+          className="flex h-5 shrink-0 items-center rounded-full px-1.5 text-[11px] font-medium md:hidden"
           style={{ background: BUYER_COLORS.subtleFill, color: BUYER_COLORS.muted }}
           aria-label={`y ${hidden} marcas más`}
         >
@@ -48,7 +48,7 @@ export function CardLogos({ methodId }: { methodId: string }) {
       )}
       {!onSite && (
         <span
-          className="hidden h-5 items-center text-[12px] font-semibold md:flex"
+          className="hidden h-5 items-center text-[12px] font-medium md:flex"
           style={{ color: BUYER_COLORS.muted }}
         >
           y más

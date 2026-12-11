@@ -214,18 +214,18 @@ describe('TicketsView · parking', () => {
     render(<TicketsView eventId={eventId} kind="parking" />)
     expect(await screen.findByText('Auto')).toBeInTheDocument()
     expect(fetchTickets).toHaveBeenCalledWith(eventId, 'parking')
-    expect(screen.getByRole('heading', { name: 'Parking' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Vehículos' })).toBeInTheDocument()
   })
 
-  it('muestra el link de venta /parking y el mapa del estacionamiento', async () => {
+  it('Configuración muestra el link de venta /parking y el mapa del estacionamiento', async () => {
     ;(fetchTickets as jest.Mock).mockResolvedValue({ ok: true, tickets: [] })
-    render(<TicketsView eventId={eventId} kind="parking" />)
+    render(<TicketsView eventId={eventId} kind="parking" parkingView="settings" />)
     expect(await screen.findByText('org.nubapay.app/parking/mi-fiesta')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Abrir$/ })).toHaveAttribute('href', 'https://org.nubapay.app/parking/mi-fiesta')
     // Con un link guardado el mapa queda compacto: el formulario aparece al tocar "Cambiar".
     expect(screen.getByRole('link', { name: 'Abrir en Google Maps' })).toHaveAttribute('href', 'https://maps.app.goo.gl/abc')
     expect(screen.queryByLabelText('Link de Google Maps')).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Cambiar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Cambiar ubicación' }))
     expect(screen.getByLabelText('Link de Google Maps')).toHaveValue('https://maps.app.goo.gl/abc')
     await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
     expect(screen.queryByLabelText('Link de Google Maps')).not.toBeInTheDocument()
@@ -237,8 +237,16 @@ describe('TicketsView · parking', () => {
       event: { slug: 'mi-fiesta', cover_image_url: 'https://x/y.jpg', parking_maps_url: null },
     })
     ;(fetchTickets as jest.Mock).mockResolvedValue({ ok: true, tickets: [] })
-    render(<TicketsView eventId={eventId} kind="parking" />)
+    render(<TicketsView eventId={eventId} kind="parking" parkingView="settings" />)
     expect(await screen.findByLabelText('Link de Google Maps')).toHaveValue('')
+  })
+
+  it('Vehículos no muestra el link ni el mapa (están en Configuración)', async () => {
+    ;(fetchTickets as jest.Mock).mockResolvedValue({ ok: true, tickets: [auto] })
+    render(<TicketsView eventId={eventId} kind="parking" />)
+    await screen.findByText('Auto')
+    expect(screen.queryByText('org.nubapay.app/parking/mi-fiesta')).not.toBeInTheDocument()
+    expect(screen.queryByText('Ubicación del estacionamiento')).not.toBeInTheDocument()
   })
 
   it('muestra la ocupación arriba de los vehículos', async () => {
@@ -265,13 +273,32 @@ describe('TicketsView · parking', () => {
     expect(screen.getByPlaceholderText('Sin límite')).toHaveFocus()
   })
 
+  it('el aviso de lugares sin límite se cierra y "No volver a mostrar" lo oculta para siempre', async () => {
+    window.localStorage.removeItem('nubapay_hide_unlimited_parking')
+    ;(fetchTickets as jest.Mock).mockResolvedValue({ ok: true, tickets: [auto] })
+    const { unmount } = render(<TicketsView eventId={eventId} kind="parking" />)
+    await screen.findByText(/Auto no tiene límite de lugares/)
+    await userEvent.click(screen.getByRole('button', { name: 'Cerrar aviso' }))
+    expect(screen.queryByText(/no tiene límite de lugares/)).not.toBeInTheDocument()
+    unmount()
+    // La cruz no lo guarda: vuelve a aparecer.
+    const second = render(<TicketsView eventId={eventId} kind="parking" />)
+    await userEvent.click(await screen.findByRole('button', { name: 'No volver a mostrar' }))
+    expect(screen.queryByText(/no tiene límite de lugares/)).not.toBeInTheDocument()
+    second.unmount()
+    render(<TicketsView eventId={eventId} kind="parking" />)
+    await screen.findByText(/Cada vehículo puede reservar un solo lugar/)
+    expect(screen.queryByText(/no tiene límite de lugares/)).not.toBeInTheDocument()
+    window.localStorage.removeItem('nubapay_hide_unlimited_parking')
+  })
+
   it('explica la regla de un lugar por vehículo', async () => {
     ;(fetchTickets as jest.Mock).mockResolvedValue({ ok: true, tickets: [auto] })
     render(<TicketsView eventId={eventId} kind="parking" />)
     expect(await screen.findByText(/Cada vehículo puede reservar un solo lugar/)).toBeInTheDocument()
   })
 
-  it('la pestaña Reservas lista patente, DNI y si ingresó', async () => {
+  it('Reservas lista patente, DNI y si ingresó', async () => {
     ;(fetchTickets as jest.Mock).mockResolvedValue({ ok: true, tickets: [auto] })
     ;(fetchParkingReservations as jest.Mock).mockResolvedValue({
       ok: true,
@@ -287,12 +314,10 @@ describe('TicketsView · parking', () => {
         },
       ],
     })
-    render(<TicketsView eventId={eventId} kind="parking" />)
-    await userEvent.click(await screen.findByRole('tab', { name: 'Reservas' }))
+    render(<TicketsView eventId={eventId} kind="parking" parkingView="reservations" />)
     expect(await screen.findByText('AB123CD')).toBeInTheDocument()
     expect(screen.getByText(/DNI 30123456/)).toBeInTheDocument()
     expect(screen.getAllByText('Por ingresar').length).toBeGreaterThan(0)
-    expect(screen.getByRole('tab', { name: /Reservas/ })).toHaveTextContent('2')
 
     await userEvent.type(screen.getByPlaceholderText(/Buscar por patente/), 'ab 123')
     await waitFor(() =>
@@ -315,14 +340,14 @@ describe('TicketsView · parking', () => {
       },
     })
     ;(fetchTickets as jest.Mock).mockResolvedValue({ ok: true, tickets: [] })
-    render(<TicketsView eventId={eventId} kind="parking" />)
+    render(<TicketsView eventId={eventId} kind="parking" parkingView="settings" />)
     const preview = await screen.findByTitle('Mapa del estacionamiento')
     expect(preview).toHaveAttribute('src', 'https://www.google.com/maps?q=-31.377768%2C-64.245147&output=embed')
   })
 
   it('con un link corto sin resolver no hay vista previa, pero el link queda guardado', async () => {
     ;(fetchTickets as jest.Mock).mockResolvedValue({ ok: true, tickets: [] })
-    render(<TicketsView eventId={eventId} kind="parking" />)
+    render(<TicketsView eventId={eventId} kind="parking" parkingView="settings" />)
     expect(await screen.findByRole('link', { name: 'Abrir en Google Maps' })).toHaveAttribute('href', 'https://maps.app.goo.gl/abc')
     expect(screen.queryByTitle('Mapa del estacionamiento')).not.toBeInTheDocument()
   })

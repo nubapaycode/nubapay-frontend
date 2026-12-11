@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 
-import { Spinner } from '@/components/ui/Spinner'
+import { NubapayLoader } from '@/components/ui/NubapayLoader'
 import { authPaths } from '@/lib/api'
 import {
   authHeadersJson,
@@ -80,8 +80,8 @@ export function OrganizerGuard({ children }: { children: React.ReactNode }) {
 
   if (state === 'loading' && !hasStoredSession) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gray-100">
-        <Spinner size="lg" className="text-gray-900" />
+      <div className="flex min-h-screen items-center justify-center bg-white">
+        <NubapayLoader />
       </div>
     )
   }

@@ -94,7 +94,7 @@ export default function SiteFooter() {
           <div className="nb-footer-links-grid">
             {NAV.map(({ title, links }) => (
               <div key={title}>
-                <p style={{ fontSize: '11px', fontWeight: 600, color: '#FFFFFF', letterSpacing: '0.1em', textTransform: 'uppercase', margin: '0 0 20px 0' }}>{title}</p>
+                <p style={{ fontSize: '11px', fontWeight: 500, color: '#FFFFFF', letterSpacing: '0.1em', textTransform: 'uppercase', margin: '0 0 20px 0' }}>{title}</p>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                   {links.map(({ label, href }) => (
                     <a
@@ -156,7 +156,7 @@ export default function SiteFooter() {
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Instagram de Nubapay (@nubapay.app)"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'rgba(255,255,255,0.45)', textDecoration: 'none', fontSize: '13px', fontWeight: 600, transition: 'color 0.15s' }}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'rgba(255,255,255,0.45)', textDecoration: 'none', fontSize: '13px', fontWeight: 500, transition: 'color 0.15s' }}
               onMouseEnter={e => (e.currentTarget.style.color = '#FFFFFF')}
               onMouseLeave={e => (e.currentTarget.style.color = 'rgba(255,255,255,0.45)')}
             >

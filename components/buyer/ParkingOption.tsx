@@ -71,7 +71,7 @@ export function ParkingOption({
       </span>
 
       <span className={cn('min-w-0 flex-1', soldOut && 'opacity-55')}>
-        <span className="block truncate text-[15px] font-semibold tracking-tight md:text-base" style={{ color: BUYER_COLORS.text }}>
+        <span className="block truncate text-[15px] font-medium tracking-tight md:text-base" style={{ color: BUYER_COLORS.text }}>
           {ticket.name}
         </span>
         {ticket.description.trim() && (
@@ -82,7 +82,7 @@ export function ParkingOption({
         {availability && (
           <span
             className="mt-0.5 block text-[13px]"
-            style={{ color: availability.low ? LOW_STOCK : MUTED, fontWeight: availability.low ? 600 : 400 }}
+            style={{ color: availability.low ? LOW_STOCK : MUTED, fontWeight: availability.low ? 500 : 400 }}
           >
             {availability.text}
           </span>
@@ -90,7 +90,7 @@ export function ParkingOption({
       </span>
 
       <span
-        className={cn('flex-shrink-0 text-base font-semibold tabular-nums tracking-tight md:text-lg', soldOut && 'line-through opacity-55')}
+        className={cn('flex-shrink-0 text-base font-medium tabular-nums tracking-tight md:text-lg', soldOut && 'line-through opacity-55')}
         style={{ color: BUYER_COLORS.text }}
       >
         {formatPriceOrFree(ticket.price)}

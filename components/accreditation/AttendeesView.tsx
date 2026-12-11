@@ -7,7 +7,6 @@ import { useAccreditationEvent } from '@/components/accreditation/AccreditationE
 import { Btn, ErrorNote, formatDate, inputClass } from '@/components/accreditation/ui'
 import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeading'
 import { Modal } from '@/components/ui/Modal'
-import { Spinner } from '@/components/ui/Spinner'
 import {
   type Attendee,
   type AttendeesPage,
@@ -20,6 +19,7 @@ import {
   resendAttendeeQr,
 } from '@/lib/accreditation'
 import { cn } from '@/lib/utils'
+import { SkeletonRegion, TableSkeleton } from '@/components/organizer/skeletons'
 
 const PAGE_SIZE = 50
 type StatusFilter = '' | 'checked_in' | 'pending'
@@ -200,7 +200,7 @@ export function AttendeesView() {
       <div className="overflow-hidden rounded-2xl border border-black/[0.07] bg-white">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-[13px]">
-            <thead className="border-b border-black/[0.06] bg-gray-50/60 text-[11px] font-semibold uppercase tracking-wide text-[#8A8A96]">
+            <thead className="border-b border-black/[0.06] bg-gray-50/60 text-[11px] font-medium uppercase tracking-wide text-[#8A8A96]">
               <tr>
                 <th className="px-4 py-3">Asistente</th>
                 <th className="px-4 py-3">Organización</th>
@@ -226,11 +226,11 @@ export function AttendeesView() {
                   <td className="whitespace-nowrap px-4 py-3 text-[#8A8A96]">{formatDate(a.created_at)}</td>
                   <td className="px-4 py-3">
                     {a.checked_in ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-semibold text-green-700">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700">
                         <Check size={12} aria-hidden /> Acreditado
                       </span>
                     ) : (
-                      <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600">Sin acreditar</span>
+                      <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600">Sin acreditar</span>
                     )}
                   </td>
                   <td className="px-2 py-3 text-[#9A9AA8]">
@@ -242,9 +242,20 @@ export function AttendeesView() {
           </table>
         </div>
         {!data && !error && (
-          <div className="flex justify-center py-12">
-            <Spinner size="lg" className="text-gray-900" />
-          </div>
+          <SkeletonRegion label="Cargando asistentes">
+            <TableSkeleton
+              bare
+              grid="md:grid-cols-[minmax(200px,1.4fr)_minmax(120px,1fr)_140px_110px_24px] md:gap-x-6"
+              rows={6}
+              cells={[
+                { type: 'stack', w: ['w-28', 'w-36', 'w-24'], w2: ['w-40', 'w-32', 'w-44'] },
+                { type: 'text', w: ['w-24', 'w-16', 'w-28'] },
+                { type: 'text', w: 'w-24' },
+                { type: 'pill', w: ['w-20', 'w-16'] },
+                { type: 'dots' },
+              ]}
+            />
+          </SkeletonRegion>
         )}
         {data && data.attendees.length === 0 && (
           <p className="px-4 py-12 text-center text-[13px] text-[#8A8A96]">
@@ -284,7 +295,7 @@ function Stat({ label, value }: { label: string; value: number | string }) {
   return (
     <div className="rounded-2xl border border-black/[0.07] bg-white px-4 py-3">
       <p className="text-[12px] text-[#8A8A96]">{label}</p>
-      <p className="mt-0.5 text-[22px] font-semibold tracking-tight text-[#0A0A0F]">{value}</p>
+      <p className="mt-0.5 text-[22px] font-medium tracking-tight text-[#0A0A0F]">{value}</p>
     </div>
   )
 }
@@ -348,11 +359,11 @@ function AttendeeModal({
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2 text-[12px]">
           {attendee.checked_in ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2 py-0.5 font-semibold text-green-700">
+            <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2 py-0.5 font-medium text-green-700">
               <Check size={12} aria-hidden /> Acreditado {attendee.checked_in_at ? `· ${formatDate(attendee.checked_in_at)}` : ''}
             </span>
           ) : (
-            <span className="rounded-full bg-gray-100 px-2 py-0.5 font-semibold text-gray-600">Sin acreditar</span>
+            <span className="rounded-full bg-gray-100 px-2 py-0.5 font-medium text-gray-600">Sin acreditar</span>
           )}
           {attendee.order_number != null && <span className="text-[#8A8A96]">Nº {attendee.order_number}</span>}
           {attendee.whatsapp && (

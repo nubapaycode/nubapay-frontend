@@ -12,8 +12,8 @@ import { formatPrice } from '@/lib/utils'
 function Total({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
     <div className="admin-panel p-5">
-      <p className="text-xs font-semibold text-white/60">{label}</p>
-      <p className={cx('mt-2 font-semibold tracking-tight tabular-nums', strong ? 'text-[28px] text-admin-accent' : 'text-[22px] text-white')}>{value}</p>
+      <p className="text-xs font-medium text-white/60">{label}</p>
+      <p className={cx('mt-2 font-medium tracking-tight tabular-nums', strong ? 'text-[28px] text-admin-accent' : 'text-[22px] text-white')}>{value}</p>
     </div>
   )
 }
@@ -35,7 +35,7 @@ function SettlementSectionView({
   return (
     <section className="space-y-4">
       <div>
-        <h2 className="text-base font-semibold text-white">{title}</h2>
+        <h2 className="text-base font-medium text-white">{title}</h2>
         <p className="mt-0.5 text-xs text-white/55">{subtitle}</p>
       </div>
 
@@ -63,13 +63,13 @@ function SettlementSectionView({
               {section.organizers.map((o) => (
                 <tr key={o.organizer_email} className="hover:bg-white/[0.02]">
                   <Td>
-                    <p className="font-semibold text-white">{o.organizer_name}</p>
+                    <p className="font-medium text-white">{o.organizer_name}</p>
                     <p className="text-xs text-white/55">{o.organizer_email}</p>
                   </Td>
                   <Td align="right">{fmtInt(o.events)}</Td>
                   <Td align="right">{fmtInt(o.paid_orders)}</Td>
                   <Td align="right">{formatPrice(o.revenue)}</Td>
-                  <Td align="right" className="!font-semibold !text-admin-accent">
+                  <Td align="right" className="!font-medium !text-admin-accent">
                     {formatPrice(o.amount)}
                   </Td>
                 </tr>
@@ -97,12 +97,12 @@ function SettlementSectionView({
             <tbody className="divide-y divide-white/[0.05]">
               {section.events.map((e) => (
                 <tr key={e.event_id} className="hover:bg-white/[0.02]">
-                  <Td className="font-semibold text-white">{e.event_name}</Td>
+                  <Td className="font-medium text-white">{e.event_name}</Td>
                   <Td muted>{e.organizer_email}</Td>
                   <Td align="right">{fmtInt(e.paid_orders)}</Td>
                   <Td align="right">{formatPrice(e.revenue)}</Td>
                   {showRate && <Td align="right">{(e.commission_rate * 100).toLocaleString('es-AR')}%</Td>}
-                  <Td align="right" className="!font-semibold !text-white">
+                  <Td align="right" className="!font-medium !text-white">
                     {formatPrice(e.amount)}
                   </Td>
                 </tr>

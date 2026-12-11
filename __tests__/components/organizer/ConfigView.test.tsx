@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { ConfigView } from '@/components/organizer/ConfigView'
-import { fetchOrganizerEventDetail } from '@/lib/organizerEvents'
+import { fetchOrganizerEventDetail, patchOrganizerEvent } from '@/lib/organizerEvents'
 
 jest.mock('@/lib/organizerEvents', () => ({
   fetchOrganizerEventDetail: jest.fn(),
@@ -48,5 +48,40 @@ describe('ConfigView · cierre de compra', () => {
     render(<ConfigView eventId="e1" />)
     await userEvent.click(await screen.findByRole('switch', { name: 'Cerrar la compra antes del evento' }))
     expect(screen.getByText(SUMMARY)).toBeInTheDocument()
+  })
+})
+
+describe('ConfigView · guardar', () => {
+  it('la barra de guardado aparece solo con cambios y descartar los revierte', async () => {
+    mockEvent()
+    render(<ConfigView eventId="e1" />)
+    const name = await screen.findByLabelText('Nombre del evento')
+    expect(screen.getByRole('button', { name: 'Guardar cambios', hidden: true })).toBeDisabled()
+    await userEvent.type(name, ' 2026')
+    expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeEnabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Descartar' }))
+    expect(name).toHaveValue('Fiesta')
+  })
+
+  it('sin nombre no guarda y lo marca en el campo', async () => {
+    mockEvent()
+    render(<ConfigView eventId="e1" />)
+    await userEvent.clear(await screen.findByLabelText('Nombre del evento'))
+    expect(screen.getByText('El evento necesita un nombre.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    expect(patchOrganizerEvent).not.toHaveBeenCalled()
+  })
+
+  it('pausar el evento manda is_active en false', async () => {
+    mockEvent()
+    ;(patchOrganizerEvent as jest.Mock).mockResolvedValue({
+      ok: true,
+      event: { id: 'e1', name: 'Fiesta', description: null, starts_at: '2026-12-01T20:00:00', ends_at: null, is_active: false, notify_pickup_point: false, purchase_cutoff_hours: null },
+    })
+    render(<ConfigView eventId="e1" />)
+    await userEvent.click(await screen.findByRole('switch', { name: 'Evento activo' }))
+    expect(screen.getByText(/Pausado: la tienda se ve/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    expect(patchOrganizerEvent).toHaveBeenCalledWith('e1', expect.objectContaining({ is_active: false, name: 'Fiesta' }))
   })
 })

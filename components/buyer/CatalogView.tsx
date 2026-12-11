@@ -1,5 +1,6 @@
 'use client'
 
+import { ArrowDown, ArrowUp } from 'lucide-react'
 import { buyBlockedMessage } from '@/lib/buyerAvailability'
 import type { ReactNode } from 'react'
 import { useLayoutEffect, useState } from 'react'
@@ -37,8 +38,8 @@ function sortItems<T extends { price: number; available?: boolean }>(items: T[],
 }
 
 function SortIcon({ order }: { order: SortOrder }) {
-  if (order === 'asc') return <span>↑</span>
-  if (order === 'desc') return <span>↓</span>
+  if (order === 'asc') return <ArrowUp size={13} aria-hidden />
+  if (order === 'desc') return <ArrowDown size={13} aria-hidden />
   return (
     <svg width="13" height="13" viewBox="0 0 13 13" fill="none" aria-hidden>
       <path d="M6.5 2v9M3.5 4.5l3-3 3 3M3.5 8.5l3 3 3-3" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
@@ -55,7 +56,7 @@ function EmptyState({ title, subtitle, icon }: { title: string; subtitle: string
       >
         {icon}
       </div>
-      <p className="mb-1 text-[17px] font-semibold tracking-tight text-[#0A0A0F]" style={{ letterSpacing: '-0.02em' }}>
+      <p className="mb-1 text-[17px] font-medium tracking-tight text-[#0A0A0F]" style={{ letterSpacing: '-0.02em' }}>
         {title}
       </p>
       <p className="text-sm" style={{ color: BUYER_COLORS.muted }}>
@@ -179,7 +180,7 @@ export function CatalogView({ event, catalogSlug }: CatalogViewProps) {
         <div className="absolute inset-0 bg-black/45" />
         <div className="relative mx-auto flex h-full max-w-5xl flex-col justify-end px-4 pb-6 pt-4 md:px-8 md:pb-8">
           <h1
-            className="text-2xl font-semibold leading-tight text-white md:text-4xl"
+            className="text-2xl font-medium leading-tight text-white md:text-4xl"
             style={{ letterSpacing: '-0.03em' }}
           >
             {event.name}
@@ -257,7 +258,7 @@ export function CatalogView({ event, catalogSlug }: CatalogViewProps) {
             <button
               type="button"
               onClick={cycleSortOrder}
-              className="flex flex-shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-colors"
+              className="flex flex-shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium transition-colors"
               style={
                 sortOrder !== 'default'
                   ? { background: BUYER_COLORS.accent, color: BUYER_COLORS.accentText, border: 'none' }
@@ -276,7 +277,7 @@ export function CatalogView({ event, catalogSlug }: CatalogViewProps) {
             {count > 0 && (
               <a
                 href={buyerFlowPath(event.id, { catalogSlug, path: 'cart' })}
-                className="ml-auto flex flex-shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-opacity active:opacity-80"
+                className="ml-auto flex flex-shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium transition-opacity active:opacity-80"
                 style={{ background: BUYER_COLORS.accent, color: BUYER_COLORS.accentText }}
               >
                 <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
@@ -304,7 +305,7 @@ export function CatalogView({ event, catalogSlug }: CatalogViewProps) {
               <button
                 type="button"
                 onClick={clearFilters}
-                className="text-xs font-semibold underline underline-offset-2"
+                className="text-xs font-medium underline underline-offset-2"
                 style={{ color: BUYER_COLORS.text }}
               >
                 Limpiar
@@ -318,7 +319,7 @@ export function CatalogView({ event, catalogSlug }: CatalogViewProps) {
       {!paymentsEnabled && (
         <div className="mx-auto max-w-5xl px-4 pt-4 md:px-6">
           <div
-            className="rounded-[14px] px-4 py-3 text-center text-[13px] font-semibold"
+            className="rounded-[14px] px-4 py-3 text-center text-[13px] font-medium"
             style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', color: '#DC2626' }}
           >
             {buyBlockedMessage(purchaseClosed, 'addOrPay')}
@@ -335,7 +336,7 @@ export function CatalogView({ event, catalogSlug }: CatalogViewProps) {
             style={{ borderColor: BUYER_COLORS.border, color: BUYER_COLORS.text }}
           >
             <span className="min-w-0">
-              <span className="block text-[15px] font-semibold tracking-tight">Tickets</span>
+              <span className="block text-[15px] font-medium tracking-tight">Tickets</span>
               <span className="block text-[13px]" style={{ color: '#6B6B78' }}>
                 Comprá tus entradas
               </span>
@@ -353,7 +354,7 @@ export function CatalogView({ event, catalogSlug }: CatalogViewProps) {
             style={{ borderColor: BUYER_COLORS.border, color: BUYER_COLORS.text }}
           >
             <span className="min-w-0">
-              <span className="block text-[15px] font-semibold tracking-tight">Parking</span>
+              <span className="block text-[15px] font-medium tracking-tight">Parking</span>
               <span className="block text-[13px]" style={{ color: '#6B6B78' }}>
                 Reservá tu lugar de estacionamiento
               </span>
@@ -480,7 +481,7 @@ export function CatalogView({ event, catalogSlug }: CatalogViewProps) {
           </p>
           <a
             href={regretPath(slug)}
-            className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-colors active:opacity-70"
+            className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium transition-colors active:opacity-70"
             style={{
               background: BUYER_COLORS.chipInactiveBg,
               border: `1px solid ${BUYER_COLORS.chipInactiveBorder}`,

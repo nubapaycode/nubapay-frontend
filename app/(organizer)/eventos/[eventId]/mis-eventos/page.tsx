@@ -10,7 +10,7 @@ export const metadata: Metadata = pageMeta({
 
 export default function EventsListInsideShellPage() {
   return (
-    <main className="w-full max-w-3xl mx-auto px-6 pt-10 pb-24">
+    <main className="mx-auto w-full max-w-5xl px-6 pb-24 pt-10">
       <EventsView embedded />
     </main>
   )

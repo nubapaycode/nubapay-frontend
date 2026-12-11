@@ -9,10 +9,11 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { ConnectionApprovedOverlay } from '@/components/organizer/ConnectionApprovedOverlay'
 import { Modal } from '@/components/ui/Modal'
-import { Spinner } from '@/components/ui/Spinner'
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useToast } from '@/components/ui/Toast'
 import { fetchOrganizerEventDetail, patchOrganizerEvent } from '@/lib/organizerEvents'
 import type { OrganizerEventDetail } from '@/lib/types/organizer'
+import { FormCardSkeleton, GatewayHeaderSkeleton, SkeletonRegion } from '@/components/organizer/skeletons'
 
 const inputClass =
   'w-full rounded-xl border border-gray-200 px-3.5 py-3 text-sm text-gray-900 placeholder:text-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent transition font-mono'
@@ -41,7 +42,7 @@ const SIPAGO_STEPS: Step[] = [
           href="https://docs.sipago.coop/docs/"
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 text-blue-600 hover:underline font-semibold"
+          className="inline-flex items-center gap-1 text-blue-600 hover:underline font-medium"
         >
           documentación de Sipago
           <ExternalLink size={11} aria-hidden />
@@ -90,11 +91,11 @@ function SipagoStepper({
 
       <div className="rounded-2xl border border-gray-100 overflow-hidden">
         <div className="px-5 pt-5 pb-4 min-h-[132px] flex flex-col gap-3">
-          <p className="text-xs font-semibold text-gray-400">Paso {current + 1} de {total}</p>
+          <p className="text-xs font-medium text-gray-400">Paso {current + 1} de {total}</p>
 
           {isLast ? (
             <div className="space-y-1">
-              <p className="text-sm font-semibold text-gray-900">Pegá tus credenciales acá</p>
+              <p className="text-sm font-medium text-gray-900">Pegá tus credenciales acá</p>
               <p className="text-xs text-gray-400">Sipago las muestra una sola vez al generarlas: copialas antes de salir del portal.</p>
             </div>
           ) : (
@@ -103,7 +104,7 @@ function SipagoStepper({
                 {SIPAGO_STEPS[current].icon}
               </div>
               <div className="space-y-1.5 pt-0.5">
-                <p className="text-sm font-semibold text-gray-900">{SIPAGO_STEPS[current].title}</p>
+                <p className="text-sm font-medium text-gray-900">{SIPAGO_STEPS[current].title}</p>
                 {SIPAGO_STEPS[current].body}
               </div>
             </div>
@@ -120,19 +121,19 @@ function SipagoStepper({
         <div className="px-5 pb-5 flex items-center gap-2">
           {current > 0 && (
             <button type="button" onClick={() => setCurrent(v => v - 1)}
-              className="inline-flex items-center gap-1 rounded-full border border-gray-200 px-4 py-2.5 text-xs font-semibold text-gray-600 hover:bg-gray-50 transition-colors">
+              className="inline-flex items-center gap-1 rounded-full border border-gray-200 px-4 py-2.5 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-colors">
               <ChevronLeft size={13} aria-hidden />Anterior
             </button>
           )}
           <div className="flex-1" />
           {isLast ? (
             <button type="button" onClick={onSave} disabled={saving || !clientIdDraft.trim() || !clientSecretDraft.trim()}
-              className="rounded-full bg-gray-900 text-white text-xs font-semibold px-5 py-2.5 hover:bg-gray-800 disabled:opacity-40 disabled:pointer-events-none transition-colors">
+              className="rounded-full bg-gray-900 text-white text-xs font-medium px-5 py-2.5 hover:bg-gray-800 disabled:opacity-40 disabled:pointer-events-none transition-colors">
               {saving ? 'Guardando…' : 'Conectar cuenta'}
             </button>
           ) : (
             <button type="button" onClick={() => setCurrent(v => v + 1)}
-              className="inline-flex items-center gap-1 rounded-full bg-gray-900 text-white px-4 py-2.5 text-xs font-semibold hover:bg-gray-800 transition-colors">
+              className="inline-flex items-center gap-1 rounded-full bg-gray-900 text-white px-4 py-2.5 text-xs font-medium hover:bg-gray-800 transition-colors">
               Siguiente<ChevronRight size={13} aria-hidden />
             </button>
           )}
@@ -152,7 +153,7 @@ function CredentialsForm({
   return (
     <div className="space-y-3">
       <div className="space-y-1.5">
-        <label className="block text-xs font-semibold text-gray-500">Client ID</label>
+        <label className="block text-xs font-medium text-gray-500">Client ID</label>
         <input
           className={inputClass}
           type="text"
@@ -168,7 +169,7 @@ function CredentialsForm({
         />
       </div>
       <div className="space-y-1.5">
-        <label className="block text-xs font-semibold text-gray-500">Client Secret</label>
+        <label className="block text-xs font-medium text-gray-500">Client Secret</label>
         <div className="relative">
           <input
             className={`${inputClass} ${error ? 'border-red-300 focus:ring-red-400' : ''}`}
@@ -273,10 +274,11 @@ export function SipagoSetupView({
 
   if (loading) {
     return (
-      <div className="w-full flex flex-col items-center justify-center py-24 gap-3">
-        <Spinner size="lg" className="text-gray-900" />
-        <p className="text-sm text-gray-400">Cargando…</p>
-      </div>
+      <SkeletonRegion label="Cargando Sipago" className="space-y-6">
+        <GatewayHeaderSkeleton />
+        <Skeleton className="h-[60px] w-full rounded-2xl" />
+        <FormCardSkeleton header={false} fields={2} />
+      </SkeletonRegion>
     )
   }
 
@@ -307,7 +309,7 @@ export function SipagoSetupView({
 
       <Link
         href={backHref}
-        className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900 transition-colors"
+        className="inline-flex md:hidden items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900 transition-colors"
       >
         <ChevronLeft size={15} aria-hidden />
         Volver a Métodos de pago
@@ -318,7 +320,7 @@ export function SipagoSetupView({
           <Image src="/images/sipagologo.png" alt="Sipago" width={36} height={36} className="h-full w-full object-cover" />
         </div>
         <div>
-          <h1 className="text-lg font-semibold text-gray-900 tracking-tight">Conectá tu Sipago</h1>
+          <h1 className="text-lg font-medium text-gray-900 tracking-tight">Conectá tu Sipago</h1>
           <p className="text-xs text-gray-400 mt-0.5">Los cobros van directo a tu cuenta de Sipago</p>
         </div>
       </div>
@@ -329,19 +331,19 @@ export function SipagoSetupView({
             <div className="flex items-center gap-2.5">
               <CheckCircle2 size={16} className="text-green-600 shrink-0" aria-hidden />
               <div>
-                <p className="text-sm font-semibold text-green-800">Cuenta conectada</p>
+                <p className="text-sm font-medium text-green-800">Cuenta conectada</p>
                 <p className="text-xs text-green-600 mt-0.5">Los pagos van a tu cuenta de Sipago</p>
               </div>
             </div>
             <button type="button" onClick={() => setConfirmDisconnect(true)} disabled={saving}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-400 hover:text-red-600 disabled:opacity-40 shrink-0 transition-colors">
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-red-400 hover:text-red-600 disabled:opacity-40 shrink-0 transition-colors">
               <Trash2 size={13} aria-hidden />Desconectar
             </button>
           </div>
 
-          <div className="rounded-2xl border border-gray-100 bg-white overflow-hidden shadow-sm">
+          <div className="rounded-2xl border border-line bg-white overflow-hidden shadow-card">
             <button type="button" onClick={() => setReplaceOpen(v => !v)}
-              className="w-full flex items-center justify-between gap-2 px-5 py-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors">
+              className="w-full flex items-center justify-between gap-2 px-5 py-4 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
               <span>Reemplazar credenciales</span>
               <ChevronDown size={15} className={`text-gray-400 transition-transform duration-200 ${replaceOpen ? 'rotate-180' : ''}`} aria-hidden />
             </button>
@@ -354,7 +356,7 @@ export function SipagoSetupView({
                   onToggleShowSecret={() => setShowSecret(v => !v)}
                 />
                 <button type="button" onClick={() => void handleSave()} disabled={saving || !clientIdDraft.trim() || !clientSecretDraft.trim()}
-                  className="w-full rounded-full bg-gray-900 text-white text-sm font-semibold py-3 hover:bg-gray-800 disabled:opacity-40 disabled:pointer-events-none transition-colors">
+                  className="w-full rounded-full bg-gray-900 text-white text-sm font-medium py-3 hover:bg-gray-800 disabled:opacity-40 disabled:pointer-events-none transition-colors">
                   {saving ? 'Guardando…' : 'Reemplazar credenciales'}
                 </button>
                 <p className="text-xs text-gray-400 leading-relaxed">Las credenciales se guardan de forma segura y nunca se muestran nuevamente.</p>
@@ -378,11 +380,11 @@ export function SipagoSetupView({
         </p>
         <div className="flex flex-col-reverse sm:flex-row gap-3">
           <button type="button" onClick={() => setConfirmDisconnect(false)}
-            className="flex-1 rounded-full border border-gray-200 text-sm font-semibold py-3 text-gray-700 hover:bg-gray-50 transition-colors">
+            className="flex-1 rounded-full border border-gray-200 text-sm font-medium py-3 text-gray-700 hover:bg-gray-50 transition-colors">
             Cancelar
           </button>
           <button type="button" onClick={() => void handleRemove()}
-            className="flex-1 rounded-full bg-red-500 text-white text-sm font-semibold py-3 hover:bg-red-600 transition-colors">
+            className="flex-1 rounded-full bg-red-500 text-white text-sm font-medium py-3 hover:bg-red-600 transition-colors">
             Desconectar
           </button>
         </div>

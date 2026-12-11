@@ -77,12 +77,12 @@ export function AccreditationPublicView({ slug, info }: { slug: string; info: Pu
           )}
           <header className="px-5 pb-6 pt-6 sm:px-8">
             <span
-              className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide"
+              className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-wide"
               style={{ background: BUYER_COLORS.accent, color: BUYER_COLORS.accentText }}
             >
               Acreditación
             </span>
-            <h1 className="mt-3 text-[26px] font-semibold leading-tight tracking-tight text-[#0A0A0F] sm:text-[30px]">{event.name}</h1>
+            <h1 className="mt-3 text-[26px] font-medium leading-tight tracking-tight text-[#0A0A0F] sm:text-[30px]">{event.name}</h1>
             <div className="mt-4 space-y-2 text-[14px] text-[#55555F]">
               {when && (
                 <p className="flex items-start gap-2.5">
@@ -155,7 +155,7 @@ function Closed({ full }: { full: boolean }) {
       <span className="flex size-12 items-center justify-center rounded-2xl bg-gray-100 text-[#0A0A0F]">
         <PauseCircle size={22} strokeWidth={1.75} aria-hidden />
       </span>
-      <h2 className="mt-4 text-[18px] font-semibold text-[#0A0A0F]">{full ? 'Cupo completo' : 'Registro cerrado'}</h2>
+      <h2 className="mt-4 text-[18px] font-medium text-[#0A0A0F]">{full ? 'Cupo completo' : 'Registro cerrado'}</h2>
       <p className="mt-1 max-w-sm text-[14px] text-[#6B6B78]">
         {full ? 'Ya no quedan lugares para este evento.' : 'Este evento no está recibiendo registros en este momento.'}
       </p>
@@ -200,7 +200,7 @@ function Success({
       <span className="flex size-12 items-center justify-center rounded-full" style={{ background: BUYER_COLORS.accent, color: BUYER_COLORS.accentText }}>
         <Check size={24} strokeWidth={2.25} aria-hidden />
       </span>
-      <h2 className="mt-4 text-[22px] font-semibold tracking-tight text-[#0A0A0F]">
+      <h2 className="mt-4 text-[22px] font-medium tracking-tight text-[#0A0A0F]">
         ¡Listo{done.firstName ? `, ${done.firstName}` : ''}!
       </h2>
       <p className="mt-1 max-w-sm text-[14px] text-[#6B6B78]">
@@ -218,7 +218,7 @@ function Success({
           type="button"
           onClick={() => void downloadPdf()}
           disabled={downloading}
-          className="mt-4 inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-[14px] font-semibold transition-opacity disabled:opacity-60"
+          className="mt-4 inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-[14px] font-medium transition-opacity disabled:opacity-60"
           style={{ background: BUYER_COLORS.accent, color: BUYER_COLORS.accentText }}
         >
           {downloading ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Download size={16} aria-hidden />}
@@ -227,7 +227,7 @@ function Success({
       )}
       {pdfError && <p className="mt-2 text-[12px] font-medium text-red-600">{pdfError}</p>}
       <p className="mt-5 flex items-center gap-1.5 text-[13px] text-[#55555F]">
-        <Mail size={14} aria-hidden /> También te lo mandamos a <strong className="font-semibold text-[#0A0A0F]">{done.email}</strong>
+        <Mail size={14} aria-hidden /> También te lo mandamos a <strong className="font-medium text-[#0A0A0F]">{done.email}</strong>
       </p>
       {done.whatsapp && (
         <p className="mt-1.5 flex items-center gap-1.5 text-[13px] text-[#55555F]">
@@ -326,7 +326,7 @@ function RegistrationForm({
   // Nombre y apellido en una fila cuando van seguidos.
   return (
     <form onSubmit={submit} noValidate className="px-5 py-6 sm:px-8 sm:py-8">
-      <h2 className="text-[18px] font-semibold tracking-tight text-[#0A0A0F]">Acreditate</h2>
+      <h2 className="text-[18px] font-medium tracking-tight text-[#0A0A0F]">Acreditate</h2>
       <p className="mt-0.5 text-[13px] text-[#8A8A96]">Completá tus datos y te mandamos el QR para entrar.</p>
 
       <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -362,7 +362,7 @@ function RegistrationForm({
       <button
         type="submit"
         disabled={submitting}
-        className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-[15px] font-semibold transition-opacity disabled:opacity-60"
+        className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-[15px] font-medium transition-opacity disabled:opacity-60"
         style={{ background: BUYER_COLORS.accent, color: BUYER_COLORS.accentText }}
       >
         {submitting ? <Loader2 size={17} className="animate-spin" aria-hidden /> : null}

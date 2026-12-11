@@ -1,75 +1,459 @@
 'use client'
 
-import { ArrowLeft, Eye, EyeOff } from 'lucide-react'
+import { CalendarDays, Eye, EyeOff, MoreHorizontal, Plus, Trash2 } from 'lucide-react'
+import Image from 'next/image'
 import Link from 'next/link'
-import { useCallback, useEffect, useState } from 'react'
+import { useParams } from 'next/navigation'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
+import { DrawerField, fieldClass } from '@/components/organizer/catalog/CatalogDrawerParts'
+import { DateTimeField } from '@/components/organizer/DateTimeField'
+import { FormDrawer, drawerCancelClass, drawerPrimaryClass } from '@/components/organizer/FormDrawer'
+import { ORGANIZER_MOTION_CSS } from '@/components/organizer/motionStyles'
+import { OrganizerHubBar } from '@/components/organizer/OrganizerHubBar'
+import { usePageTitleClass } from '@/components/organizer/PageTitleContext'
+import { SkeletonRegion } from '@/components/organizer/skeletons'
+import { Modal } from '@/components/ui/Modal'
+import { PaginationBar } from '@/components/ui/PaginationBar'
+import { Skeleton } from '@/components/ui/Skeleton'
 import { eventsPaths } from '@/lib/api'
 import { authHeadersJson, getAuthUser } from '@/lib/authSession'
 import { browserFetch } from '@/lib/browserFetch'
+import { parseApiDate } from '@/lib/dateTime'
+import { organizerAccentFilledButtonStyle } from '@/lib/organizerAccentCss'
 import { firstAllowedWorkspaceSegment, workspaceToolsForEvent } from '@/lib/organizerStaffTools'
 import type { OrganizerEventRow } from '@/lib/types/organizer'
-import { formatDate, formatPrice } from '@/lib/utils'
-import { organizerAccentFilledButtonStyle } from '@/lib/organizerAccentCss'
-
-import { OrganizerHubBar } from '@/components/organizer/OrganizerHubBar'
-import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeading'
-import { PaginationBar } from '@/components/ui/PaginationBar'
-import { Modal } from '@/components/ui/Modal'
+import { cn, formatPrice } from '@/lib/utils'
 
 const LIST_PAGE_SIZE = 8
 
-const inputStyle: React.CSSProperties = {
-  width: '100%',
-  borderRadius: '12px',
-  border: '1px solid rgba(0,0,0,0.1)',
-  padding: '12px 14px',
-  fontSize: '14px',
-  color: '#0A0A0F',
-  background: '#FAFAFA',
-  outline: 'none',
-  boxSizing: 'border-box',
+const STATUS: Record<string, { label: string; dot: string }> = {
+  active: { label: 'Activo', dot: 'bg-emerald-500' },
+  closed: { label: 'Cerrado', dot: 'bg-red-400' },
+  archived: { label: 'Archivado', dot: 'bg-gray-300' },
 }
 
-const STATUS_LABEL: Record<string, string> = {
-  draft: 'Borrador',
-  active: 'Activo',
-  closed: 'Cerrado',
-  archived: 'Archivado',
+const WHEN_FMT = new Intl.DateTimeFormat('es-AR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+
+function eventWhen(row: OrganizerEventRow): string {
+  if (!row.starts_at) return 'Sin fecha'
+  const d = parseApiDate(row.starts_at)
+  return isNaN(d.getTime()) ? 'Sin fecha' : WHEN_FMT.format(d)
 }
 
-const STATUS_COLOR: Record<string, { bg: string; color: string }> = {
-  draft:    { bg: 'rgba(0,0,0,0.05)',          color: '#9A9AA8' },
-  active:   { bg: 'rgba(34,197,94,0.1)',       color: '#16A34A' },
-  closed:   { bg: 'rgba(239,68,68,0.08)',      color: '#DC2626' },
-  archived: { bg: 'rgba(0,0,0,0.05)',          color: '#9A9AA8' },
+/** La descripción se guarda como "Lugar\n\nDescripción": el primer bloque es el lugar. */
+function eventVenue(row: OrganizerEventRow): string {
+  return (row.description ?? '').split('\n\n')[0]?.trim() ?? ''
+}
+
+/** Portada o, si no tiene, un fondo con la inicial del evento. */
+function EventCover({ event }: { event: OrganizerEventRow }) {
+  if (event.cover_image_url) {
+    return <Image src={event.cover_image_url} alt="" fill unoptimized className="object-cover" />
+  }
+  return (
+    <div className="flex size-full items-center justify-center bg-[radial-gradient(120%_120%_at_0%_0%,#F4F4F5_0%,#E4E4E7_100%)]">
+      <span className="text-[15px] font-medium tracking-tight text-gray-400">{event.name.trim().charAt(0).toUpperCase() || '·'}</span>
+    </div>
+  )
+}
+
+/** Menú ··· de la fila: ocultar/mostrar y eliminar. */
+function CardMenu({
+  event,
+  hiddenList,
+  busy,
+  onToggleHidden,
+  onDelete,
+}: {
+  event: OrganizerEventRow
+  hiddenList: boolean
+  busy: boolean
+  onToggleHidden: () => void
+  onDelete: () => void
+}) {
+  /** Posición del menú en la pantalla (null = cerrado). Va en un portal para quedar encima de las demás filas. */
+  const [pos, setPos] = useState<{ top: number; right: number; up: boolean } | null>(null)
+  const open = pos !== null
+  const ref = useRef<HTMLDivElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  const toggle = () => {
+    if (open) return setPos(null)
+    const r = ref.current?.getBoundingClientRect()
+    if (!r) return
+    // Si no entra abajo, abre hacia arriba.
+    const up = window.innerHeight - r.bottom < 120
+    setPos({ top: up ? r.top - 6 : r.bottom + 6, right: window.innerWidth - r.right, up })
+  }
+
+  useEffect(() => {
+    if (!open) return
+    const close = () => setPos(null)
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Node
+      if (!ref.current?.contains(t) && !menuRef.current?.contains(t)) close()
+    }
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('resize', close)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('resize', close)
+    }
+  }, [open])
+
+  const setOpen = (v: boolean) => !v && setPos(null)
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-label={`Opciones de ${event.name}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        disabled={busy}
+        onClick={toggle}
+        className="flex size-8 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-900 aria-expanded:bg-gray-100 aria-expanded:text-gray-900 disabled:opacity-50"
+      >
+        <MoreHorizontal size={16} aria-hidden />
+      </button>
+      {pos &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="menu"
+            style={{ top: pos.top, right: pos.right, transform: pos.up ? 'translateY(-100%)' : undefined }}
+            className="nb-pop fixed z-[80] w-52 rounded-xl border border-gray-200 bg-white p-1 shadow-[0_12px_32px_-8px_rgba(16,24,40,0.18)]"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false)
+                onToggleHidden()
+              }}
+              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-gray-700 hover:bg-gray-50 hover:text-gray-900"
+            >
+              {hiddenList ? <Eye size={14} aria-hidden /> : <EyeOff size={14} aria-hidden />}
+              {hiddenList ? 'Mostrar en Mis eventos' : 'Ocultar de la lista'}
+            </button>
+            {event.membership !== 'staff' && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false)
+                  onDelete()
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-red-600 hover:bg-red-50"
+              >
+                <Trash2 size={14} aria-hidden />
+                Eliminar
+              </button>
+            )}
+          </div>,
+          document.body,
+        )}
+    </div>
+  )
+}
+
+/** Columnas de la tabla: evento · fecha · lugar · recaudado · pedidos · menú. */
+const EVENTS_GRID = 'md:grid-cols-[minmax(0,1fr)_150px_minmax(0,160px)_110px_80px_32px]'
+
+function EventRow({
+  event,
+  index,
+  href,
+  current,
+  hiddenList,
+  busy,
+  onToggleHidden,
+  onDelete,
+}: {
+  event: OrganizerEventRow
+  index: number
+  href: string
+  current: boolean
+  hiddenList: boolean
+  busy: boolean
+  onToggleHidden: () => void
+  onDelete: () => void
+}) {
+  const status = STATUS[event.status]
+  const venue = eventVenue(event)
+  return (
+    <li className={cn('nb-row relative', busy && 'opacity-60')} style={{ animationDelay: `${Math.min(index, 12) * 25}ms` }}>
+      <Link
+        href={href}
+        className={cn(
+          'group grid grid-cols-[minmax(0,1fr)_32px] items-center gap-3 px-4 py-3 pr-14 outline-none transition-colors hover:bg-gray-50/80 focus-visible:bg-gray-50 md:gap-4 md:pr-4',
+          EVENTS_GRID,
+        )}
+      >
+        {/* Evento */}
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="relative h-11 w-[72px] shrink-0 overflow-hidden rounded-lg bg-gray-100 ring-1 ring-black/5">
+            <EventCover event={event} />
+          </div>
+          <div className="min-w-0">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="truncate text-[13.5px] font-medium text-gray-900">{event.name}</span>
+              {current && (
+                <span className="shrink-0 rounded-md bg-gray-900 px-1.5 py-px text-[10.5px] font-medium text-white">Estás acá</span>
+              )}
+              {event.membership === 'staff' && (
+                <span className="shrink-0 rounded-md bg-gray-100 px-1.5 py-px text-[10.5px] font-medium text-gray-600">Equipo</span>
+              )}
+            </div>
+            <div className="mt-0.5 flex items-center gap-2 text-[12px] text-gray-500">
+              {status ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className={cn('size-1.5 rounded-full', status.dot)} aria-hidden />
+                  {status.label}
+                </span>
+              ) : (
+                <span className="text-gray-400">Borrador</span>
+              )}
+              {/* En celular la fecha va debajo del nombre */}
+              <span className="truncate md:hidden">· {eventWhen(event)}</span>
+            </div>
+          </div>
+        </div>
+
+        <span className={cn('hidden text-[12.5px] md:block', event.starts_at ? 'text-gray-700' : 'text-gray-400')}>{eventWhen(event)}</span>
+        <span className={cn('hidden truncate text-[12.5px] md:block', venue ? 'text-gray-700' : 'text-gray-400')}>{venue || '—'}</span>
+        <span className="hidden text-right text-[13px] tabular-nums text-gray-900 md:block">
+          {event.total_revenue != null ? formatPrice(event.total_revenue) : <span className="text-gray-400">—</span>}
+        </span>
+        <span className="hidden text-right text-[13px] tabular-nums text-gray-900 md:block">
+          {event.order_count != null ? event.order_count : <span className="text-gray-400">—</span>}
+        </span>
+        <span aria-hidden />
+      </Link>
+      {/* El menú va fuera del link (un botón no puede estar dentro de un enlace). */}
+      <div className="absolute right-4 top-1/2 -translate-y-1/2">
+        <CardMenu event={event} hiddenList={hiddenList} busy={busy} onToggleHidden={onToggleHidden} onDelete={onDelete} />
+      </div>
+    </li>
+  )
+}
+
+function EventsTableHeader() {
+  return (
+    <div
+      className={cn(
+        'hidden gap-4 border-b border-gray-100 bg-gray-50/70 px-4 py-2.5 text-[11.5px] text-gray-500 md:grid md:items-center',
+        EVENTS_GRID,
+      )}
+    >
+      <span>Evento</span>
+      <span>Fecha</span>
+      <span>Lugar</span>
+      <span className="text-right">Recaudado</span>
+      <span className="text-right">Pedidos</span>
+      <span />
+    </div>
+  )
+}
+
+function EventsSkeleton() {
+  return (
+    <SkeletonRegion label="Cargando eventos">
+      <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-card">
+        <div className={cn('hidden gap-4 border-b border-gray-100 bg-gray-50/70 px-4 py-3 md:grid md:items-center', EVENTS_GRID)}>
+          <Skeleton className="h-2.5 w-12" />
+          <Skeleton className="h-2.5 w-10" />
+          <Skeleton className="h-2.5 w-10" />
+          <Skeleton className="h-2.5 w-16 justify-self-end" />
+          <Skeleton className="h-2.5 w-12 justify-self-end" />
+          <span />
+        </div>
+        <ul className="divide-y divide-gray-100">
+          {[0, 1, 2, 3, 4].map(i => (
+            <li key={i} className={cn('grid grid-cols-[minmax(0,1fr)_32px] items-center gap-3 px-4 py-3 md:gap-4', EVENTS_GRID)}>
+              <div className="flex min-w-0 items-center gap-3">
+                <Skeleton className="h-11 w-[72px] shrink-0 rounded-lg" />
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <Skeleton className={cn('h-3.5', ['w-40', 'w-28', 'w-36', 'w-24', 'w-32'][i])} />
+                  <Skeleton className="h-2.5 w-16" />
+                </div>
+              </div>
+              <Skeleton className="hidden h-3 w-24 md:block" />
+              <Skeleton className={cn('hidden h-3 md:block', ['w-28', 'w-20', 'w-24', 'w-16', 'w-24'][i])} />
+              <Skeleton className="hidden h-3 w-16 justify-self-end md:block" />
+              <Skeleton className="hidden h-3 w-6 justify-self-end md:block" />
+              <Skeleton className="size-6 justify-self-end rounded-lg" />
+            </li>
+          ))}
+        </ul>
+      </div>
+    </SkeletonRegion>
+  )
+}
+
+/** Panel lateral para crear un evento. */
+function NewEventDrawer({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: () => void }) {
+  const [name, setName] = useState('')
+  const [venue, setVenue] = useState('')
+  const [description, setDescription] = useState('')
+  const [startsAt, setStartsAt] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [tried, setTried] = useState(false)
+
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) {
+      setName('')
+      setVenue('')
+      setDescription('')
+      setStartsAt('')
+      setError('')
+      setTried(false)
+    }
+  }
+
+  const nameErr = tried && !name.trim() ? 'Ponele un nombre al evento.' : ''
+
+  const create = async () => {
+    setTried(true)
+    if (!name.trim()) return
+    setSaving(true)
+    setError('')
+    try {
+      const descParts = [venue.trim(), description.trim()].filter(Boolean)
+      const starts = startsAt ? new Date(startsAt) : null
+      const res = await browserFetch(eventsPaths.list(), {
+        method: 'POST',
+        headers: authHeadersJson(),
+        body: JSON.stringify({
+          name: name.trim(),
+          description: descParts.length ? descParts.join('\n\n') : undefined,
+          starts_at: starts && !isNaN(starts.getTime()) ? starts.toISOString() : undefined,
+          status: 'draft',
+        }),
+      })
+      const body = (await res.json()) as { error?: string }
+      if (!res.ok) {
+        setError(body.error ?? 'No se pudo crear el evento')
+        return
+      }
+      onCreated()
+      onClose()
+    } catch {
+      setError('No se pudo contactar al servidor')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <FormDrawer
+      open={open}
+      onClose={onClose}
+      title="Nuevo evento"
+      subtitle="Después vas a poder cargar el catálogo, la portada y los cobros."
+      footer={
+        <>
+          <button type="button" onClick={onClose} className={drawerCancelClass}>
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            form="new-event-form"
+            disabled={saving}
+            style={organizerAccentFilledButtonStyle()}
+            className={drawerPrimaryClass}
+          >
+            {saving ? 'Creando…' : 'Crear evento'}
+          </button>
+        </>
+      }
+    >
+      <form
+        id="new-event-form"
+        noValidate
+        className="flex flex-col gap-4"
+        onSubmit={e => {
+          e.preventDefault()
+          void create()
+        }}
+      >
+        <DrawerField label="Nombre del evento" htmlFor="ev-name" error={nameErr}>
+          <input
+            id="ev-name"
+            value={name}
+            onChange={e => setName(e.target.value)}
+            placeholder="Festival de verano 2026"
+            maxLength={120}
+            className={fieldClass(!!nameErr)}
+            disabled={saving}
+            autoFocus
+          />
+        </DrawerField>
+        <DrawerField label="Lugar" htmlFor="ev-venue" optional>
+          <input
+            id="ev-venue"
+            value={venue}
+            onChange={e => setVenue(e.target.value)}
+            placeholder="Hipódromo de Palermo"
+            className={fieldClass()}
+            disabled={saving}
+          />
+        </DrawerField>
+        <DrawerField label="Fecha y hora de inicio" optional>
+          <DateTimeField value={startsAt} onChange={setStartsAt} disabled={saving} placeholder="Sin fecha" />
+        </DrawerField>
+        <DrawerField label="Descripción" htmlFor="ev-desc" optional>
+          <textarea
+            id="ev-desc"
+            rows={3}
+            value={description}
+            onChange={e => setDescription(e.target.value)}
+            placeholder="Una línea sobre el evento…"
+            className={cn(fieldClass(), 'h-auto resize-none py-2.5 leading-relaxed')}
+            disabled={saving}
+          />
+        </DrawerField>
+        {error && (
+          <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[12.5px] text-red-700">
+            {error}
+          </p>
+        )}
+      </form>
+    </FormDrawer>
+  )
 }
 
 export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
+  const pageTitleClass = usePageTitleClass()
+  const params = useParams<{ eventId?: string }>()
+  const currentEventId = embedded ? params?.eventId : undefined
   const [events, setEvents] = useState<OrganizerEventRow[]>([])
   const [listPage, setListPage] = useState(1)
   const [listPagination, setListPagination] = useState({ page: 1, page_size: LIST_PAGE_SIZE, total: 0 })
   const [refreshNonce, setRefreshNonce] = useState(0)
   const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const [name, setName] = useState('')
-  const [venue, setVenue] = useState('')
-  const [description, setDescription] = useState('')
-  const [date, setDate] = useState('')
-  const [error, setError] = useState('')
   const [listError, setListError] = useState('')
   const [canCreateEvents, setCanCreateEvents] = useState(true)
   const [eventToDelete, setEventToDelete] = useState<OrganizerEventRow | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState('')
-  /** Lista de eventos ocultos (botón "Eventos ocultos") en vez de la normal. */
+  /** Pestaña "Ocultos" en vez de la lista normal. */
   const [showHidden, setShowHidden] = useState(false)
   const [hiddenCount, setHiddenCount] = useState(0)
   const [togglingId, setTogglingId] = useState<string | null>(null)
 
   const loadEvents = useCallback(async () => {
-    setListError('')
     try {
       const res = await browserFetch(eventsPaths.list({ page: listPage, page_size: LIST_PAGE_SIZE, hidden: showHidden }), {
         headers: authHeadersJson(),
@@ -80,7 +464,11 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
         hidden_count?: number
         error?: string
       }
-      if (!res.ok) { setListError(body.error ?? 'No se pudieron cargar los eventos'); return }
+      if (!res.ok) {
+        setListError(body.error ?? 'No se pudieron cargar los eventos')
+        return
+      }
+      setListError('')
       const rows = body.events ?? []
       setEvents(rows)
       setHiddenCount(body.hidden_count ?? 0)
@@ -91,32 +479,19 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
     } finally {
       setLoading(false)
     }
+    // refreshNonce fuerza la recarga después de crear, ocultar o eliminar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listPage, refreshNonce, showHidden])
 
-  useEffect(() => { setLoading(true); loadEvents() }, [loadEvents])
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- la carga escribe el estado recién al responder el servidor
+    void loadEvents()
+  }, [loadEvents])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- el rol se lee del almacenamiento local recién en el cliente
     setCanCreateEvents(getAuthUser()?.role !== 'ORGANIZER_STAFF')
   }, [])
-
-  const handleAdd = async () => {
-    if (!name.trim()) { setError('El nombre del evento es obligatorio'); return }
-    setSaving(true); setError('')
-    try {
-      const descParts = [venue.trim(), description.trim()].filter(Boolean)
-      const res = await browserFetch(eventsPaths.list(), {
-        method: 'POST',
-        headers: authHeadersJson(),
-        body: JSON.stringify({ name: name.trim(), description: descParts.length ? descParts.join('\n\n') : undefined, starts_at: date || undefined, status: 'draft' }),
-      })
-      const body = (await res.json()) as { event?: OrganizerEventRow; error?: string }
-      if (!res.ok) { setError(body.error ?? 'No se pudo crear el evento'); return }
-      setListPage(1); setRefreshNonce(n => n + 1)
-      setName(''); setVenue(''); setDescription(''); setDate('')
-      setDrawerOpen(false)
-    } catch { setError('No se pudo contactar al servidor') }
-    finally { setSaving(false) }
-  }
 
   const handleDelete = async (id: string) => {
     setDeleting(true)
@@ -138,6 +513,8 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
   }
 
   const switchList = (hidden: boolean) => {
+    if (hidden === showHidden) return
+    setLoading(true)
     setShowHidden(hidden)
     setListPage(1)
   }
@@ -148,10 +525,7 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
     setTogglingId(event.id)
     setListError('')
     try {
-      const res = await browserFetch(eventsPaths.hidden(event.id), {
-        method: hide ? 'PUT' : 'DELETE',
-        headers: authHeadersJson(),
-      })
+      const res = await browserFetch(eventsPaths.hidden(event.id), { method: hide ? 'PUT' : 'DELETE', headers: authHeadersJson() })
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { error?: string }
         setListError(body.error ?? (hide ? 'No se pudo ocultar el evento' : 'No se pudo mostrar el evento'))
@@ -173,374 +547,206 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
     setDeleteError('')
   }
 
-  const closeDrawer = () => { setDrawerOpen(false); setError('') }
-
-  const formatEventWhen = (row: OrganizerEventRow) => row.starts_at ? formatDate(row.starts_at) : 'Sin fecha'
-  const subtitleLine = (row: OrganizerEventRow) => (row.description ?? '').split('\n\n')[0]?.trim() || row.slug
-
   const eventPanelHref = (event: OrganizerEventRow) => {
     const membership = event.membership === 'staff' ? 'staff' : 'owner'
     // `event.tools` trae el rol efectivo: el del evento o, en un evento de estacionamiento, el heredado del base.
     const tools = workspaceToolsForEvent(membership, event.id, getAuthUser()?.staff_memberships, event.tools)
-    const segment = firstAllowedWorkspaceSegment(tools)
-    return `/eventos/${event.id}/${segment}`
+    return `/eventos/${event.id}/${firstAllowedWorkspaceSegment(tools)}`
   }
 
-  return (
-    <div style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}>
-      <style>{`
-        .nb-event-card { animation: nb-card-in 280ms ease-out both; }
-        .nb-event-card:hover { border-color: rgba(0,0,0,0.16) !important; box-shadow: 0 4px 16px rgba(0,0,0,0.04); transform: translateY(-1px); }
-        .nb-event-card:hover .nb-event-arrow { transform: translateX(2px); }
-        .nb-event-hide:hover { background: rgba(0,0,0,0.05) !important; color: #0A0A0F !important; }
-        .nb-event-delete:hover { background: rgba(239,68,68,0.08) !important; color: #DC2626 !important; }
-        @keyframes nb-card-in {
-          from { opacity: 0; transform: translateY(8px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes nb-shimmer {
-          0%   { background-position: -600px 0; }
-          100% { background-position:  600px 0; }
-        }
-        .nb-skeleton {
-          background: linear-gradient(90deg, rgba(0,0,0,0.04) 25%, rgba(0,0,0,0.08) 50%, rgba(0,0,0,0.04) 75%);
-          background-size: 1200px 100%;
-          animation: nb-shimmer 1.4s ease-in-out infinite;
-        }
-      `}</style>
+  const visibleTotal = showHidden ? null : listPagination.total
+  const showTabs = hiddenCount > 0 || showHidden
+  const showNewButton = canCreateEvents && !showHidden && (loading || listPagination.total > 0 || hiddenCount > 0)
 
-      {/* Nav */}
+  const tabClass = (active: boolean) =>
+    cn(
+      'relative -mb-px inline-flex h-10 items-center gap-1.5 border-b-2 px-1 text-[13px] font-medium transition-colors',
+      active ? 'border-gray-900 text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-900',
+    )
+
+  return (
+    <div>
+      <style>{ORGANIZER_MOTION_CSS}</style>
+
       {!embedded && (
-        <div style={{ borderBottom: '1px solid rgba(0,0,0,0.07)', paddingBottom: '20px', marginBottom: '40px' }}>
+        <div className="mb-10 border-b border-black/[0.07] pb-5">
           <OrganizerHubBar compact />
         </div>
       )}
 
-      {/* Header */}
-      <OrganizerToolHeading
-        title={showHidden ? 'Eventos ocultos' : 'Mis eventos'}
-        description={
-          showHidden
-            ? 'Los ocultaste de tu lista. Siguen funcionando igual; podés volver a mostrarlos cuando quieras.'
-            : 'Cada evento tiene su propio panel: métricas, catálogo, pedidos y escáner.'
-        }
-        actions={
-          showHidden ? (
+      <h1 className={cn('mb-5 text-[26px] font-medium tracking-tight text-gray-900', embedded && pageTitleClass)}>Mis eventos</h1>
+
+      {/* Pestañas (solo si hay ocultos) y el botón de nuevo evento */}
+      <div className={cn('mb-5 flex items-end justify-between gap-3', showTabs && 'border-b border-gray-200')}>
+        {showTabs ? (
+          <div role="tablist" aria-label="Lista de eventos" className="flex gap-5">
             <button
               type="button"
+              role="tab"
+              aria-selected={!showHidden}
               onClick={() => switchList(false)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white px-4 py-2 text-[13px] font-semibold text-[#0A0A0F] transition-colors hover:bg-gray-50"
+              className={tabClass(!showHidden)}
             >
-              <ArrowLeft size={14} aria-hidden /> Mis eventos
+              Activos
+              {visibleTotal != null && !loading && (
+                <span className="rounded-md bg-gray-100 px-1.5 py-px text-[11px] tabular-nums text-gray-500">{visibleTotal}</span>
+              )}
             </button>
-          ) : canCreateEvents && !loading && (listPagination.total > 0 || hiddenCount > 0) ? (
+            <button type="button" role="tab" aria-selected={showHidden} onClick={() => switchList(true)} className={tabClass(showHidden)}>
+              <EyeOff size={13} aria-hidden />
+              Ocultos
+              <span className="rounded-md bg-gray-100 px-1.5 py-px text-[11px] tabular-nums text-gray-500">
+                {hiddenCount || (showHidden ? listPagination.total : 0)}
+              </span>
+            </button>
+          </div>
+        ) : (
+          <span />
+        )}
+        {showNewButton && (
           <button
             type="button"
             data-tour="new-event-btn"
             onClick={() => setDrawerOpen(true)}
-            className="transition-transform active:scale-95"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', background: '#0A0A0F', color: '#FFFFFF', border: 'none', borderRadius: '100px', padding: '10px 20px', fontSize: '14px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}
+            style={organizerAccentFilledButtonStyle()}
+            className={cn(
+              'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-[13px] font-medium shadow-[0_1px_2px_rgba(16,24,40,0.08)] transition-[filter] hover:brightness-95',
+              showTabs && 'mb-1.5',
+            )}
           >
-            <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
-              <path d="M6 1v10M1 6h10" stroke="white" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <Plus size={15} strokeWidth={2.25} aria-hidden />
             Nuevo evento
           </button>
-          ) : undefined
-        }
-      />
+        )}
+      </div>
 
-      {/* List */}
+      {showHidden && !loading && listPagination.total > 0 && (
+        <p className="mb-4 text-[12.5px] text-gray-500">
+          Los ocultaste de tu lista. Siguen funcionando igual y podés volver a mostrarlos cuando quieras.
+        </p>
+      )}
+
       {listError && (
-        <div style={{ background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.15)', borderRadius: '12px', padding: '12px 16px', fontSize: '13px', color: '#DC2626', marginBottom: '16px' }}>
+        <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-700">
           {listError}
-        </div>
+        </p>
       )}
 
       {loading ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          {[1, 2, 3].map(i => (
-            <div key={i} className="nb-skeleton" style={{ height: '76px', borderRadius: '16px' }} />
-          ))}
-        </div>
+        <EventsSkeleton />
       ) : listPagination.total === 0 && (showHidden || hiddenCount > 0) ? (
-        <div style={{ background: '#FFFFFF', border: '1px solid rgba(0,0,0,0.07)', borderRadius: '20px', padding: '40px 32px', textAlign: 'center' }}>
-          <p style={{ fontSize: '15px', fontWeight: 600, color: '#0A0A0F', margin: '0 0 6px' }}>
+        <div className="nb-rise rounded-2xl border border-dashed border-gray-200 px-6 py-12 text-center">
+          <p className="text-[14px] font-medium text-gray-900">
             {showHidden ? 'No tenés eventos ocultos' : 'Todos tus eventos están ocultos'}
           </p>
-          <p style={{ fontSize: '13px', color: '#9A9AA8', margin: 0 }}>
-            {showHidden
-              ? 'Ocultá un evento desde Mis eventos para sacarlo de la lista.'
-              : 'Los encontrás en Eventos ocultos.'}
+          <p className="mt-1 text-[13px] text-gray-500">
+            {showHidden ? 'Desde el menú ··· de un evento lo podés sacar de la lista.' : 'Los encontrás en la pestaña Ocultos.'}
           </p>
         </div>
       ) : listPagination.total === 0 ? (
-        <div style={{ background: '#FFFFFF', border: '1px solid rgba(0,0,0,0.07)', borderRadius: '20px', padding: '48px 32px', textAlign: 'center' }}>
-          <div style={{ width: '52px', height: '52px', borderRadius: '16px', background: '#F5F5F5', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px' }}>
-            <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
-              <rect x="2" y="5" width="18" height="15" rx="2.5" stroke="#C8C8D0" strokeWidth="1.5" />
-              <path d="M7 2v4M15 2v4M2 9h18" stroke="#C8C8D0" strokeWidth="1.5" strokeLinecap="round" />
-            </svg>
-          </div>
-          <p style={{ fontSize: '17px', fontWeight: 600, color: '#0A0A0F', margin: '0 0 8px', letterSpacing: '-0.02em' }}>
-            {canCreateEvents ? 'Creá tu primer evento' : 'Aún no tenés eventos'}
+        <div className="nb-rise rounded-2xl border border-line bg-white px-6 py-14 text-center shadow-card">
+          <span className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-gray-100 text-gray-600" aria-hidden>
+            <CalendarDays size={22} strokeWidth={1.75} />
+          </span>
+          <p className="text-[17px] font-medium tracking-tight text-gray-900">
+            {canCreateEvents ? 'Creá tu primer evento' : 'Todavía no tenés eventos'}
           </p>
-          <p style={{ fontSize: '13px', color: '#9A9AA8', margin: '0 0 32px', maxWidth: '280px', marginLeft: 'auto', marginRight: 'auto', lineHeight: 1.5 }}>
+          <p className="mx-auto mt-1.5 max-w-sm text-[13px] leading-relaxed text-gray-500">
             {canCreateEvents
-              ? 'Desde un evento gestionás el catálogo, los pedidos, los pagos y el escáner QR.'
-              : 'Cuando alguien te invite a un evento vas a verlo acá.'}
+              ? 'Cada evento tiene su panel: catálogo, pedidos, cobros y escáner QR.'
+              : 'Cuando alguien te invite a su equipo vas a ver el evento acá.'}
           </p>
-
           {canCreateEvents && (
-            <>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', maxWidth: '360px', margin: '0 auto 32px', textAlign: 'left' }}>
-                {[
-                  {
-                    icon: <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M3 3h12l-1.5 10H4.5L3 3Z" stroke="#6B6B7A" strokeWidth="1.4" strokeLinejoin="round"/><path d="M6.5 3V2a2.5 2.5 0 015 0v1" stroke="#6B6B7A" strokeWidth="1.4" strokeLinecap="round"/></svg>,
-                    title: 'Catálogo', desc: 'Productos, combos y precios',
-                  },
-                  {
-                    icon: <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><rect x="2" y="2" width="14" height="14" rx="3" stroke="#6B6B7A" strokeWidth="1.4"/><path d="M5 6h8M5 9h6M5 12h4" stroke="#6B6B7A" strokeWidth="1.4" strokeLinecap="round"/></svg>,
-                    title: 'Pedidos', desc: 'Seguimiento en tiempo real',
-                  },
-                  {
-                    icon: <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><rect x="2" y="2" width="6" height="6" rx="1" stroke="#6B6B7A" strokeWidth="1.4"/><rect x="10" y="2" width="6" height="6" rx="1" stroke="#6B6B7A" strokeWidth="1.4"/><rect x="2" y="10" width="6" height="6" rx="1" stroke="#6B6B7A" strokeWidth="1.4"/><rect x="11" y="11" width="1.5" height="1.5" fill="#6B6B7A"/><rect x="14" y="11" width="1.5" height="1.5" fill="#6B6B7A"/><rect x="11" y="14" width="1.5" height="1.5" fill="#6B6B7A"/><rect x="14" y="14" width="1.5" height="1.5" fill="#6B6B7A"/></svg>,
-                    title: 'Escáner QR', desc: 'Retiro sin papel',
-                  },
-                  {
-                    icon: <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M2 14l4-5 3 3 3-4 4 6" stroke="#6B6B7A" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/></svg>,
-                    title: 'Métricas', desc: 'Ventas y recaudación',
-                  },
-                ].map(f => (
-                  <div key={f.title} style={{ background: '#FAFAFA', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    {f.icon}
-                    <p style={{ fontSize: '13px', fontWeight: 600, color: '#0A0A0F', margin: 0 }}>{f.title}</p>
-                    <p style={{ fontSize: '11px', color: '#9A9AA8', margin: 0 }}>{f.desc}</p>
-                  </div>
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(true)}
-                className="transition-transform active:scale-95"
-                style={{ ...organizerAccentFilledButtonStyle(), border: 'none', borderRadius: '100px', padding: '12px 28px', fontSize: '14px', fontWeight: 600, cursor: 'pointer' }}
-              >
-                Crear primer evento
-              </button>
-            </>
+            <button
+              type="button"
+              data-tour="new-event-btn"
+              onClick={() => setDrawerOpen(true)}
+              style={organizerAccentFilledButtonStyle()}
+              className="mt-6 inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-[13.5px] font-medium shadow-[0_1px_2px_rgba(16,24,40,0.08)] transition-[filter] hover:brightness-95"
+            >
+              <Plus size={15} strokeWidth={2.25} aria-hidden />
+              Crear evento
+            </button>
           )}
         </div>
+      ) : events.length === 0 ? (
+        <p className="py-6 text-[13px] text-gray-500">No hay eventos en esta página.</p>
       ) : (
         <>
-          {events.length === 0 ? (
-            <p style={{ fontSize: '14px', color: '#9A9AA8', padding: '24px 0' }}>No hay eventos en esta página.</p>
-          ) : (
-            <div data-tour="events-list" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {events.map((event, i) => {
-                const status = event.status || 'draft'
-                const sc = STATUS_COLOR[status] ?? STATUS_COLOR.draft
-                const showStatus = status !== 'draft'
-                return (
-                  <Link
-                    key={event.id}
-                    href={eventPanelHref(event)}
-                    className="group nb-event-card"
-                    style={{ background: '#FFFFFF', border: '1px solid rgba(0,0,0,0.07)', borderRadius: '18px', padding: '16px 18px', display: 'flex', alignItems: 'center', gap: '16px', textDecoration: 'none', transition: 'border-color 0.15s, box-shadow 0.15s, transform 0.15s', animationDelay: `${i * 55}ms` }}
-                  >
-                    {/* Info */}
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px' }}>
-                        <p style={{ fontSize: '15px', fontWeight: 600, color: '#0A0A0F', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', letterSpacing: '-0.01em' }}>{event.name}</p>
-                        {showStatus && (
-                          <span style={{ fontSize: '10px', fontWeight: 600, background: sc.bg, color: sc.color, padding: '3px 9px', borderRadius: '100px', whiteSpace: 'nowrap', letterSpacing: '0.02em', textTransform: 'uppercase' }}>
-                            {STATUS_LABEL[status] ?? status}
-                          </span>
-                        )}
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '12px', color: '#9A9AA8' }}>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>
-                          <svg width="11" height="11" viewBox="0 0 11 11" fill="none" style={{ flexShrink: 0 }}>
-                            <path d="M5.5 1.5C3.5 1.5 2 3 2 5c0 2.5 3.5 5 3.5 5S9 7.5 9 5c0-2-1.5-3.5-3.5-3.5z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round"/>
-                            <circle cx="5.5" cy="4.5" r="0.9" fill="currentColor"/>
-                          </svg>
-                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{subtitleLine(event)}</span>
-                        </span>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
-                          <svg width="11" height="11" viewBox="0 0 11 11" fill="none">
-                            <rect x="1" y="2.5" width="9" height="7.5" rx="1" stroke="currentColor" strokeWidth="1.2"/>
-                            <path d="M3.5 1v2M7.5 1v2M1 5h9" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/>
-                          </svg>
-                          {formatEventWhen(event)}
-                        </span>
-                      </div>
-                      {(event.order_count != null || event.total_revenue != null || event.active_orders != null) && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '8px', flexWrap: 'wrap' }}>
-                          {event.total_revenue != null && (
-                            <span style={{ fontSize: '11px', fontWeight: 600, background: 'rgba(0,0,0,0.04)', color: '#0A0A0F', borderRadius: '8px', padding: '3px 8px' }}>
-                              {formatPrice(event.total_revenue)} recaudado
-                            </span>
-                          )}
-                          {event.order_count != null && (
-                            <span style={{ fontSize: '11px', fontWeight: 600, background: 'rgba(0,0,0,0.04)', color: '#0A0A0F', borderRadius: '8px', padding: '3px 8px' }}>
-                              {event.order_count} pedidos
-                            </span>
-                          )}
-                          {event.active_orders != null && event.active_orders > 0 && (
-                            <span style={{ fontSize: '11px', fontWeight: 600, background: 'rgba(34,197,94,0.1)', color: '#16A34A', borderRadius: '8px', padding: '3px 8px' }}>
-                              {event.active_orders} activos
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Actions */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#0A0A0F', color: '#FFFFFF', borderRadius: '100px', padding: '8px 16px', fontSize: '13px', fontWeight: 600, whiteSpace: 'nowrap', letterSpacing: '-0.01em' }}>
-                        Abrir
-                        <svg width="11" height="11" viewBox="0 0 11 11" fill="none" className="nb-event-arrow" style={{ transition: 'transform 0.15s' }}>
-                          <path d="M2 5.5h7M6 2.5l3 3-3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                        </svg>
-                      </span>
-                      <button
-                        type="button"
-                        disabled={togglingId === event.id}
-                        onClick={e => { e.preventDefault(); e.stopPropagation(); void toggleHidden(event) }}
-                        className="nb-event-hide"
-                        style={{ background: 'transparent', border: 'none', cursor: togglingId === event.id ? 'wait' : 'pointer', padding: '8px', color: '#B4B4BE', display: 'flex', alignItems: 'center', borderRadius: '8px', transition: 'background 0.15s, color 0.15s', opacity: togglingId === event.id ? 0.5 : 1 }}
-                        title={showHidden ? 'Mostrar en Mis eventos' : 'Ocultar de la lista'}
-                        aria-label={showHidden ? `Mostrar ${event.name} en Mis eventos` : `Ocultar ${event.name} de la lista`}
-                      >
-                        {showHidden ? <Eye size={15} strokeWidth={1.75} aria-hidden /> : <EyeOff size={15} strokeWidth={1.75} aria-hidden />}
-                      </button>
-                      {event.membership !== 'staff' && (
-                      <button
-                        type="button"
-                        onClick={e => { e.preventDefault(); e.stopPropagation(); setEventToDelete(event) }}
-                        className="nb-event-delete"
-                        style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '8px', color: '#D1D5DB', display: 'flex', alignItems: 'center', borderRadius: '8px', transition: 'background 0.15s, color 0.15s' }}
-                        title="Eliminar"
-                      >
-                        <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                          <path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                        </svg>
-                      </button>
-                      )}
-                    </div>
-                  </Link>
-                )
-              })}
-            </div>
-          )}
-          <div style={{ marginTop: '16px' }}>
-            <PaginationBar page={listPagination.page} pageSize={listPagination.page_size} total={listPagination.total} onPageChange={setListPage} />
+          <div data-tour="events-list" className="overflow-hidden rounded-2xl border border-line bg-white shadow-card">
+            <EventsTableHeader />
+            <ul className="divide-y divide-gray-100">
+              {events.map((event, i) => (
+                <EventRow
+                  key={event.id}
+                  event={event}
+                  index={i}
+                  href={eventPanelHref(event)}
+                  current={event.id === currentEventId}
+                  hiddenList={showHidden}
+                  busy={togglingId === event.id}
+                  onToggleHidden={() => void toggleHidden(event)}
+                  onDelete={() => setEventToDelete(event)}
+                />
+              ))}
+            </ul>
+          </div>
+          <div className="mt-5">
+            <PaginationBar
+              page={listPagination.page}
+              pageSize={listPagination.page_size}
+              total={listPagination.total}
+              onPageChange={setListPage}
+            />
           </div>
         </>
       )}
 
-      {!loading && !showHidden && hiddenCount > 0 && (
-        <div style={{ display: 'flex', justifyContent: 'center', marginTop: '20px' }}>
-          <button
-            type="button"
-            onClick={() => switchList(true)}
-            className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold text-[#6B6B7A] transition-colors hover:bg-black/[0.04] hover:text-[#0A0A0F]"
-          >
-            <EyeOff size={14} strokeWidth={1.75} aria-hidden />
-            Eventos ocultos ({hiddenCount})
-          </button>
-        </div>
-      )}
-
-      {/* Backdrop */}
-      <div
-        role="presentation"
-        onClick={closeDrawer}
-        style={{ position: 'fixed', inset: 0, zIndex: 40, background: 'rgba(0,0,0,0.4)', opacity: drawerOpen ? 1 : 0, pointerEvents: drawerOpen ? 'auto' : 'none', transition: 'opacity 0.25s' }}
+      <NewEventDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        onCreated={() => {
+          setShowHidden(false)
+          setListPage(1)
+          setRefreshNonce(n => n + 1)
+        }}
       />
 
-      {/* Drawer */}
-      <div style={{ position: 'fixed', top: 0, right: 0, height: '100%', zIndex: 50, width: '360px', background: '#FFFFFF', boxShadow: '-8px 0 40px rgba(0,0,0,0.12)', borderRadius: '24px 0 0 24px', transform: drawerOpen ? 'translateX(0)' : 'translateX(100%)', transition: 'transform 0.3s cubic-bezier(0.16,1,0.3,1)', fontFamily: "var(--font-geist-sans), sans-serif" }}>
-        <div style={{ padding: '28px 28px 0' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '28px' }}>
-            <h2 style={{ fontSize: '17px', fontWeight: 600, color: '#0A0A0F', margin: 0, letterSpacing: '-0.02em' }}>Nuevo evento</h2>
-            <button
-              type="button"
-              onClick={closeDrawer}
-              style={{ width: '32px', height: '32px', borderRadius: '50%', background: '#F5F5F5', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#6A6A78', fontSize: '14px' }}
-            >
-              ✕
-            </button>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <input type="text" value={name} onChange={e => { setName(e.target.value); setError('') }} placeholder="Nombre del evento *" style={inputStyle} disabled={saving} />
-            <input type="text" value={venue} onChange={e => { setVenue(e.target.value); setError('') }} placeholder="Lugar (opcional)" style={inputStyle} disabled={saving} />
-            <input type="text" value={description} onChange={e => setDescription(e.target.value)} placeholder="Descripción (opcional)" style={inputStyle} disabled={saving} />
-            <input type="date" value={date} onChange={e => setDate(e.target.value)} style={inputStyle} disabled={saving} />
-
-            {error && (
-              <div style={{ background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.15)', borderRadius: '10px', padding: '10px 14px', fontSize: '13px', color: '#DC2626' }}>
-                {error}
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={handleAdd}
-              disabled={saving}
-              className="transition-transform active:scale-95"
-              style={{ width: '100%', borderRadius: '100px', ...organizerAccentFilledButtonStyle(), border: 'none', padding: '14px', fontSize: '15px', fontWeight: 600, cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.6 : 1, marginTop: '4px', letterSpacing: '-0.01em' }}
-            >
-              {saving ? 'Guardando…' : 'Crear evento'}
-            </button>
+      <Modal isOpen={eventToDelete !== null} onClose={closeDeleteModal} containerClassName="z-[60]" className="max-w-sm">
+        <div className="mb-5 flex gap-3">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600" aria-hidden>
+            <Trash2 size={16} strokeWidth={1.8} />
+          </span>
+          <div>
+            <h3 className="mb-0.5 text-[14px] font-medium text-gray-900">¿Eliminar evento?</h3>
+            <p className="text-[13px] leading-snug text-gray-500">
+              Vas a eliminar <span className="font-medium text-gray-900">{eventToDelete?.name}</span> con su catálogo, pedidos y cobros. No
+              se puede deshacer.
+            </p>
+            {!eventToDelete?.membership || eventToDelete.membership === 'owner' ? (
+              <p className="mt-2 text-[12px] text-gray-400">Si solo querés sacarlo de la vista, usá “Ocultar de la lista”.</p>
+            ) : null}
           </div>
         </div>
-      </div>
-
-      {/* Modal confirmación de borrado */}
-      <Modal
-        isOpen={eventToDelete !== null}
-        onClose={closeDeleteModal}
-        containerClassName="z-[60]"
-      >
-        <div style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}>
-          <div style={{ width: '44px', height: '44px', borderRadius: '14px', background: 'rgba(239,68,68,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '16px' }}>
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-              <path d="M4 6h12M8 6V4h4v2M9 10v4M11 10v4M5 6l1 10h8l1-10" stroke="#DC2626" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </div>
-          <h3 style={{ fontSize: '16px', fontWeight: 600, color: '#0A0A0F', margin: '0 0 6px', letterSpacing: '-0.02em' }}>
-            ¿Eliminar evento?
-          </h3>
-          <p style={{ fontSize: '13px', color: '#9A9AA8', margin: '0 0 6px', lineHeight: 1.5 }}>
-            Vas a eliminar <strong style={{ color: '#0A0A0F' }}>{eventToDelete?.name}</strong>. Esta acción no se puede deshacer y se perderán todos los datos asociados.
+        {deleteError && (
+          <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[12.5px] text-red-700">
+            {deleteError}
           </p>
-          {deleteError && (
-            <div style={{ background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.15)', borderRadius: '10px', padding: '10px 14px', fontSize: '13px', color: '#DC2626', marginTop: '12px' }}>
-              {deleteError}
-            </div>
-          )}
-          <div style={{ display: 'flex', gap: '8px', marginTop: '20px' }}>
-            <button
-              type="button"
-              onClick={closeDeleteModal}
-              disabled={deleting}
-              style={{ flex: 1, padding: '11px', borderRadius: '100px', border: '1px solid rgba(0,0,0,0.1)', background: '#FFFFFF', fontSize: '14px', fontWeight: 600, color: '#0A0A0F', cursor: deleting ? 'not-allowed' : 'pointer', opacity: deleting ? 0.5 : 1 }}
-            >
-              Cancelar
-            </button>
-            <button
-              type="button"
-              onClick={() => eventToDelete && handleDelete(eventToDelete.id)}
-              disabled={deleting}
-              style={{ flex: 1, padding: '11px', borderRadius: '100px', border: 'none', background: '#DC2626', fontSize: '14px', fontWeight: 600, color: '#FFFFFF', cursor: deleting ? 'not-allowed' : 'pointer', opacity: deleting ? 0.6 : 1 }}
-            >
-              {deleting ? 'Eliminando…' : 'Eliminar'}
-            </button>
-          </div>
+        )}
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={closeDeleteModal} disabled={deleting} className={drawerCancelClass}>
+            Cancelar
+          </button>
+          <button
+            type="button"
+            onClick={() => eventToDelete && void handleDelete(eventToDelete.id)}
+            disabled={deleting}
+            className="h-10 rounded-xl bg-red-600 px-4 text-[13px] font-medium text-white transition-colors hover:bg-red-700 disabled:opacity-50"
+          >
+            {deleting ? 'Eliminando…' : 'Eliminar'}
+          </button>
         </div>
       </Modal>
-
     </div>
   )
 }

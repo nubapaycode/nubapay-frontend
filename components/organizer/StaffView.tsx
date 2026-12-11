@@ -1,13 +1,20 @@
 'use client'
 
-import { Plus } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Check, ChevronRight, Plus, Search, Send, Trash2, UsersRound } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 
+import { DrawerField, fieldClass } from '@/components/organizer/catalog/CatalogDrawerParts'
+import { ToggleSwitch } from '@/components/organizer/BlocksView'
+import { FormDrawer, drawerCancelClass, drawerPrimaryClass } from '@/components/organizer/FormDrawer'
+import { ORGANIZER_MOTION_CSS } from '@/components/organizer/motionStyles'
 import { FilterMenu } from '@/components/organizer/orders/FilterMenu'
+import { usePageTitleClass } from '@/components/organizer/PageTitleContext'
+import { SkeletonRegion, TableSkeleton } from '@/components/organizer/skeletons'
+import { FaceAvatar } from '@/components/ui/FaceAvatar'
 import { Modal } from '@/components/ui/Modal'
 import { useToast } from '@/components/ui/Toast'
 import type { OrganizerStaffTools } from '@/lib/authSession'
-import { ORGANIZER_ACCENT_BACKGROUND, ORGANIZER_ACCENT_FOREGROUND } from '@/lib/organizerAccentCss'
+import { organizerAccentFilledButtonStyle } from '@/lib/organizerAccentCss'
 import { ORGANIZER_ZERO_TOOLS } from '@/lib/organizerStaffTools'
 import { PICKUP_POINTS_ENABLED } from '@/lib/features'
 import {
@@ -32,16 +39,6 @@ function IcDashboard({ size = 12 }: IconProps) {
       <rect x="0" y="7" width="3" height="5" rx="0.6" />
       <rect x="4.5" y="4" width="3" height="8" rx="0.6" />
       <rect x="9" y="1.5" width="3" height="10.5" rx="0.6" />
-    </svg>
-  )
-}
-
-function IcStorefront({ size = 12 }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M1 5h10M2.5 5 3.5 2h5l1 3" />
-      <rect x="1" y="5" width="10" height="6" rx="0.8" />
-      <path d="M4.5 11V8h3v3" />
     </svg>
   )
 }
@@ -98,32 +95,23 @@ type ToolOpt = {
   key: keyof OrganizerStaffTools
   label: string
   short: string
+  /** Qué puede hacer con esa herramienta (en el formulario). */
+  hint: string
   Icon: React.FC<IconProps>
 }
 
 const ALL_TOOL_OPTS: ToolOpt[] = [
-  { key: 'dashboard',     label: 'Dashboard / métricas', short: 'Dashboard',  Icon: IcDashboard     },
-  { key: 'products',      label: 'Catálogo y promos',     short: 'Catálogo',   Icon: IcProducts      },
-  { key: 'scanner',       label: 'Escáner QR',            short: 'Escáner',    Icon: IcScanner       },
-  { key: 'orders',        label: 'Pedidos',               short: 'Pedidos',    Icon: IcOrders        },
-  { key: 'pickup_points', label: 'Puntos de retiro',      short: 'Retiro',     Icon: IcPickupPoints  },
-  { key: 'regrets',       label: 'Arrepentimientos',      short: 'Arrepent.',  Icon: IcOrders        },
-  { key: 'payments',      label: 'Pagos',                 short: 'Pagos',      Icon: IcPayments      },
+  { key: 'dashboard', label: 'Dashboard / métricas', short: 'Dashboard', hint: 'Ventas y métricas del evento', Icon: IcDashboard },
+  { key: 'products', label: 'Catálogo y promos', short: 'Catálogo', hint: 'Productos, combos y promociones', Icon: IcProducts },
+  { key: 'scanner', label: 'Escáner QR', short: 'Escáner', hint: 'Valida los QR en la entrada o la barra', Icon: IcScanner },
+  { key: 'orders', label: 'Pedidos', short: 'Pedidos', hint: 'Ve los pedidos y los marca como entregados', Icon: IcOrders },
+  { key: 'pickup_points', label: 'Puntos de retiro', short: 'Retiro', hint: 'Arma los puntos donde se retira', Icon: IcPickupPoints },
+  { key: 'regrets', label: 'Arrepentimientos', short: 'Arrepent.', hint: 'Gestiona las solicitudes de devolución', Icon: IcOrders },
+  { key: 'payments', label: 'Pagos', short: 'Pagos', hint: 'Cobros, métodos de pago y comisión', Icon: IcPayments },
 ]
 
 /** Herramientas que se pueden asignar (sin las apagadas en `lib/features.ts`). */
 const TOOL_OPTS = ALL_TOOL_OPTS.filter(t => PICKUP_POINTS_ENABLED || t.key !== 'pickup_points')
-
-const AVATAR_PALETTES = [
-  { bg: '#E8F4FD', fg: '#2E7BAA' },
-  { bg: '#FEF3C7', fg: '#92650A' },
-  { bg: '#F0FDF4', fg: '#16803A' },
-  { bg: '#FDF2F8', fg: '#9D174D' },
-  { bg: '#F5F3FF', fg: '#5B21B6' },
-  { bg: '#FFF7ED', fg: '#C2410C' },
-  { bg: '#ECFEFF', fg: '#0E7490' },
-  { bg: '#FFF1F2', fg: '#BE123C' },
-]
 
 /** Plantillas para invitar rápido: completan rol y herramientas típicas de cada puesto. */
 const ROLE_TEMPLATES: { role: string; hint: string; tools: Partial<OrganizerStaffTools> }[] = [
@@ -137,328 +125,144 @@ function defaultTools(): OrganizerStaffTools {
   return { ...ORGANIZER_ZERO_TOOLS, orders: true, scanner: true }
 }
 
-function avatarPalette(name: string) {
-  let h = 0
-  for (let i = 0; i < name.length; i++) h = name.charCodeAt(i) + ((h << 5) - h)
-  return AVATAR_PALETTES[Math.abs(h) % AVATAR_PALETTES.length]
-}
 
-function avatarInitials(name: string): string {
-  return name.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase()
-}
+/** Columnas de la tabla: integrante, rol, una por herramienta y la flecha. */
+// Clases escritas completas para que Tailwind las genere (6 herramientas, o 7 con Puntos de retiro).
+const STAFF_GRID =
+  TOOL_OPTS.length === 7
+    ? 'md:grid-cols-[minmax(220px,1.6fr)_minmax(110px,0.8fr)_repeat(7,68px)_20px] md:gap-x-3'
+    : 'md:grid-cols-[minmax(220px,1.6fr)_minmax(110px,0.8fr)_repeat(6,68px)_20px] md:gap-x-3'
 
 // ---------------------------------------------------------------------------
-// ToolChip — pill pequeño con ícono para las cards
+// Fila de herramienta en el formulario: ícono, qué permite y el interruptor
 // ---------------------------------------------------------------------------
-function ToolChip({ tool }: { tool: ToolOpt }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-[12px] font-semibold text-gray-600">
-      <tool.Icon size={11} />
-      {tool.short}
-    </span>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// ToolToggle — pill grande con ícono para formularios y modales
-// ---------------------------------------------------------------------------
-function ToolToggle({
+function ToolSwitchRow({
   tool,
   checked,
   onChange,
   disabled,
-  compact,
 }: {
   tool: ToolOpt
   checked: boolean
   onChange: () => void
   disabled?: boolean
-  compact?: boolean
 }) {
   const { Icon } = tool
   return (
-    <label
-      className={cn(
-        'flex items-center gap-2.5 rounded-xl cursor-pointer select-none transition-all text-sm font-semibold',
-        compact ? 'px-2.5 py-2' : 'px-3 py-2.5',
-        checked
-          ? 'shadow-[0_1px_3px_rgba(0,0,0,0.10)]'
-          : 'bg-gray-50 text-gray-600 hover:bg-gray-100 hover:text-gray-800',
-        disabled && 'opacity-40 cursor-not-allowed',
-      )}
-      style={checked ? { backgroundColor: ORGANIZER_ACCENT_BACKGROUND, color: ORGANIZER_ACCENT_FOREGROUND } : undefined}
-    >
-      <input type="checkbox" className="sr-only" checked={checked} onChange={onChange} disabled={disabled} />
-      <span
-        className={cn(
-          'flex-shrink-0 flex items-center justify-center w-[18px] h-[18px] rounded transition-colors',
-          checked ? '' : 'text-gray-400',
-        )}
-      >
-        <Icon size={compact ? 11 : 13} />
-      </span>
-      <span className={compact ? 'text-[12px]' : 'text-[13px]'}>{tool.label}</span>
-      {checked && (
-        <span className="ml-auto flex-shrink-0">
-          <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
-            <path d="M1 4l3 3 5-6" stroke={ORGANIZER_ACCENT_FOREGROUND} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </span>
-      )}
-    </label>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// ConfirmModal
-// ---------------------------------------------------------------------------
-function ConfirmModal({
-  isOpen, onClose, onConfirm, title, message, confirmLabel = 'Confirmar', busy,
-}: {
-  isOpen: boolean; onClose: () => void; onConfirm: () => void
-  title: string; message: string; confirmLabel?: string; busy?: boolean
-}) {
-  return (
-    <Modal isOpen={isOpen} onClose={onClose} containerClassName="z-[60]">
-      <div className="flex gap-3 mb-4">
-        <div className="flex-shrink-0 w-9 h-9 rounded-full bg-red-50 flex items-center justify-center">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-            <path d="M8 6v3.5M8 11.5v.5" stroke="#DC2626" strokeWidth="1.6" strokeLinecap="round" />
-            <path d="M6.8 2.5l-5.5 9.5A1.4 1.4 0 002.5 14h11a1.4 1.4 0 001.2-2l-5.5-9.5a1.4 1.4 0 00-2.4 0z" stroke="#DC2626" strokeWidth="1.3" fill="none" />
-          </svg>
-        </div>
-        <div>
-          <h2 className="text-[14px] font-semibold text-gray-900 mb-0.5">{title}</h2>
-          <p className="text-[13px] text-gray-500 leading-snug">{message}</p>
-        </div>
-      </div>
-      <div className="flex gap-2 justify-end">
-        <button
-          type="button" onClick={onClose} disabled={busy}
-          className="text-[13px] font-semibold text-gray-600 hover:text-gray-900 px-4 py-2 rounded-xl hover:bg-gray-100 transition-colors disabled:opacity-50"
-        >
-          Cancelar
-        </button>
-        <button
-          type="button" onClick={onConfirm} disabled={busy}
-          className="text-[13px] font-semibold text-white bg-red-600 hover:bg-red-700 rounded-xl px-4 py-2 transition-colors disabled:opacity-50"
-        >
-          {busy ? 'Procesando…' : confirmLabel}
-        </button>
-      </div>
-    </Modal>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// EditStaffModal
-// ---------------------------------------------------------------------------
-function EditStaffModal({
-  isOpen, onClose, eventId, row, onUpdated, onError, onSuccess, onRemoveRequest, knownRoles,
-}: {
-  isOpen: boolean; onClose: () => void; eventId: string; row: EventStaffRow
-  onUpdated: () => void; onError: (m: string) => void; onSuccess: (m: string) => void
-  onRemoveRequest: () => void
-  knownRoles: string[]
-}) {
-  const [tools, setTools]     = useState<OrganizerStaffTools>(row.tools)
-  const [role, setRole]       = useState(row.role)
-  const [busy, setBusy]       = useState(false)
-  const [resendState, setResendState] = useState<'idle' | 'busy'>('idle')
-
-  useEffect(() => {
-    if (isOpen) { setTools(row.tools); setRole(row.role); setResendState('idle') }
-  }, [isOpen, row])
-
-  const toggle = (k: keyof OrganizerStaffTools) => setTools(t => ({ ...t, [k]: !t[k] }))
-
-  const save = async () => {
-    if (!Object.values(tools).some(Boolean)) { onError('Al menos una herramienta debe estar activa'); return }
-    setBusy(true)
-    try {
-      const res = await patchEventStaff(eventId, row.id, { role, tools })
-      if (!res.ok) { onError(res.error); return }
-      onUpdated(); onSuccess('Permisos actualizados'); onClose()
-    } catch { onError('Error al guardar') }
-    finally { setBusy(false) }
-  }
-
-  const resend = async () => {
-    setResendState('busy')
-    try {
-      const res = await resendEventStaffInviteEmail(eventId, row.id)
-      if (!res.ok) { onError(res.detail ? `${res.error}: ${res.detail}` : res.error); setResendState('idle'); return }
-      onSuccess(res.email_sent ? 'Correo de acceso reenviado.' : 'Cuenta actualizada, pero el email no se envió. Revisá el log.')
-      setResendState('idle')
-    } catch { onError('No se pudo reenviar el email'); setResendState('idle') }
-  }
-
-  const palette = avatarPalette(row.name)
-
-  return (
-    <Modal isOpen={isOpen} onClose={onClose}>
-      {/* Header con avatar + reenviar email discreto */}
-      <div className="flex items-center gap-3 mb-5 pb-4 border-b border-black/[0.06]">
-        <div
-          className="w-11 h-11 rounded-full flex items-center justify-center text-sm font-semibold flex-shrink-0 ring-2 ring-white shadow-sm"
-          style={{ background: palette.bg, color: palette.fg }}
-        >
-          {avatarInitials(row.name)}
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="font-semibold text-[14px] text-gray-900 truncate leading-tight">{row.name}</p>
-          <p className="text-[12px] text-gray-400 truncate">{row.email}</p>
-        </div>
-        {/* Reenviar email — acción utilitaria discreta */}
-          <button
-            type="button"
-            onClick={resend}
-            disabled={resendState === 'busy' || busy}
-            className="flex-shrink-0 flex items-center gap-1.5 text-[12px] font-semibold text-gray-500 border border-black/10 rounded-full px-3.5 py-1.5 hover:border-black/20 hover:text-gray-800 transition-colors disabled:opacity-40"
-          >
-            <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
-              <path d="M7 5.5a2.8 2.8 0 00-4 0L1.5 7a2.8 2.8 0 004 4L6.5 10" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/>
-              <path d="M5 6.5a2.8 2.8 0 004 0L10.5 5a2.8 2.8 0 00-4-4L5.5 2" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/>
-            </svg>
-            {resendState === 'busy' ? 'Enviando…' : 'Reenviar acceso'}
-          </button>
-      </div>
-
-      {/* Rol */}
-      <div className="mb-4">
-        <label className="block text-[10.5px] font-semibold text-gray-400  mb-1.5">
-          Rol en el evento
-        </label>
-        <input
-          type="text" value={role} onChange={e => setRole(e.target.value)} list="nb-staff-roles-edit"
-          placeholder="Ej. Caja, Producción, Prensa"
-          className="w-full rounded-xl border border-black/10 bg-gray-50 px-3 py-2.5 text-[13px] text-[#0A0A0F] outline-none focus:border-black/25 transition-colors placeholder:text-gray-400 disabled:opacity-50"
-          disabled={busy}
-        />
-        <datalist id="nb-staff-roles-edit">
-          {knownRoles.map(r => <option key={r} value={r} />)}
-        </datalist>
-      </div>
-
-      {/* Herramientas */}
-      <div className="mb-5">
-        <p className="text-[10.5px] font-semibold text-gray-400  mb-2">
-          Herramientas
-        </p>
-        <div className="flex flex-col gap-1">
-          {TOOL_OPTS.map(tool => (
-            <ToolToggle key={tool.key} tool={tool} checked={tools[tool.key]} onChange={() => toggle(tool.key)} disabled={busy} compact />
-          ))}
-        </div>
-      </div>
-
-      {/* Botones principales */}
-      <div className="flex gap-2 mb-4">
-        <button type="button" onClick={onClose} disabled={busy}
-          className="flex-1 text-[13px] font-semibold text-gray-600 rounded-xl border border-black/10 py-2.5 hover:bg-gray-50 transition-colors disabled:opacity-50">
-          Cancelar
-        </button>
-        <button type="button" onClick={save} disabled={busy}
-          className="flex-1 text-[13px] font-semibold text-white bg-[#0A0A0F] rounded-xl py-2.5 disabled:opacity-50 hover:bg-gray-800 transition-colors">
-          {busy ? 'Guardando…' : 'Guardar cambios'}
-        </button>
-      </div>
-
-      {/* Quitar del equipo */}
-      <button
-        type="button"
-        onClick={() => { onClose(); onRemoveRequest() }}
-        disabled={busy}
-        className="w-full text-[12.5px] font-semibold text-red-500 border border-red-200 rounded-xl py-2.5 hover:bg-red-50 hover:border-red-300 hover:text-red-700 transition-colors disabled:opacity-40"
-      >
-        Quitar del equipo
-      </button>
-    </Modal>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// StaffRow — fila de tabla para un integrante
-// ---------------------------------------------------------------------------
-function StaffRow({ row, onEdit }: { row: EventStaffRow; onEdit: () => void }) {
-  const activeTools = TOOL_OPTS.filter(o => row.tools[o.key])
-  const palette = avatarPalette(row.name)
-
-  return (
-    <tr className="hover:bg-gray-50/70 transition-colors">
-      <td className="px-4 py-3 align-middle">
-        <div className="flex items-center gap-3 min-w-0">
-          <div
-            className="w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-semibold flex-shrink-0"
-            style={{ background: palette.bg, color: palette.fg }}
-          >
-            {avatarInitials(row.name)}
-          </div>
-          <div className="min-w-0">
-            <p className="font-semibold text-[13px] text-gray-900 leading-tight truncate">{row.name}</p>
-            <p className="text-[11px] text-gray-400 truncate">{row.email}</p>
-          </div>
-        </div>
-      </td>
-      <td className="px-4 py-3 align-middle">
-        {row.role ? (
-          <span className="inline-flex rounded-full bg-gray-100 px-2.5 py-1 text-[11px] font-semibold text-gray-600 whitespace-nowrap">
-            {row.role}
-          </span>
-        ) : (
-          <span className="text-gray-300 text-[13px]">—</span>
-        )}
-      </td>
-      <td className="px-4 py-3 align-middle">
-        <div className="flex flex-wrap gap-1">
-          {activeTools.length === 0 ? (
-            <span className="text-[11px] text-gray-300 italic">Sin herramientas</span>
-          ) : (
-            activeTools.map(tool => <ToolChip key={tool.key} tool={tool} />)
+    <li>
+      <label className={cn('flex cursor-pointer items-center gap-3 px-3.5 py-2.5 transition-colors hover:bg-gray-50', disabled && 'cursor-not-allowed opacity-60')}>
+        <span
+          className={cn(
+            'flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors',
+            checked ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-500',
           )}
-        </div>
-      </td>
-      <td className="px-4 py-3 align-middle text-right">
+          aria-hidden
+        >
+          <Icon size={13} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[13px] font-medium text-gray-900">{tool.label}</span>
+          <span className="block truncate text-[11.5px] text-gray-500">{tool.hint}</span>
+        </span>
+        <ToggleSwitch checked={checked} disabled={disabled} onChange={onChange} />
+      </label>
+    </li>
+  )
+}
+
+function ToolsField({
+  tools,
+  onToggle,
+  onSetAll,
+  disabled,
+}: {
+  tools: OrganizerStaffTools
+  onToggle: (k: keyof OrganizerStaffTools) => void
+  onSetAll: (on: boolean) => void
+  disabled?: boolean
+}) {
+  const active = TOOL_OPTS.filter(t => tools[t.key]).length
+  const all = active === TOOL_OPTS.length
+  return (
+    <div>
+      <div className="mb-1.5 flex items-center justify-between gap-3">
+        <span className="text-[12px] font-medium text-gray-700">
+          Herramientas <span className="font-normal text-gray-400">· {active} de {TOOL_OPTS.length}</span>
+        </span>
         <button
           type="button"
-          onClick={onEdit}
-          className="text-[11.5px] font-semibold text-gray-400 border border-black/[0.09] rounded-full px-3 py-1.5 hover:bg-[#0A0A0F] hover:text-white hover:border-[#0A0A0F] transition-all whitespace-nowrap"
+          onClick={() => onSetAll(!all)}
+          disabled={disabled}
+          className="text-[12px] font-medium text-gray-500 underline-offset-4 hover:text-gray-900 hover:underline disabled:opacity-50"
         >
-          Editar
+          {all ? 'Quitar todas' : 'Dar todas'}
         </button>
-      </td>
-    </tr>
+      </div>
+      <ul className="divide-y divide-gray-100 overflow-hidden rounded-xl border border-gray-200">
+        {TOOL_OPTS.map(tool => (
+          <ToolSwitchRow key={tool.key} tool={tool} checked={tools[tool.key]} onChange={() => onToggle(tool.key)} disabled={disabled} />
+        ))}
+      </ul>
+      <p className="mt-1.5 text-[11.5px] text-gray-400">Entra al panel solo con estas herramientas.</p>
+    </div>
   )
 }
 
+function FormError({ message }: { message: string }) {
+  if (!message) return null
+  return (
+    <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[12.5px] text-red-700">
+      {message}
+    </p>
+  )
+}
+
+function allTools(on: boolean): OrganizerStaffTools {
+  return Object.fromEntries(Object.keys(ORGANIZER_ZERO_TOOLS).map(k => [k, on && TOOL_OPTS.some(t => t.key === k)])) as OrganizerStaffTools
+}
+
 // ---------------------------------------------------------------------------
-// InviteModal
+// Drawer de invitar
 // ---------------------------------------------------------------------------
-function InviteModal({
-  isOpen, onClose, eventId, onInvited, onSuccess, onError, existing,
+function InviteDrawer({
+  open,
+  onClose,
+  eventId,
+  onInvited,
+  onSuccess,
+  onError,
+  existing,
 }: {
-  isOpen: boolean; onClose: () => void; eventId: string; onInvited: () => void
-  onSuccess: (m: string) => void; onError: (m: string) => void
+  open: boolean
+  onClose: () => void
+  eventId: string
+  onInvited: (email: string) => void
+  onSuccess: (m: string) => void
+  onError: (m: string) => void
   /** Integrantes actuales: sus roles se sugieren y sus herramientas se pueden copiar. */
   existing: EventStaffRow[]
 }) {
-  const [email, setEmail]     = useState('')
-  const [name, setName]       = useState('')
-  const [role, setRole]       = useState('')
-  const [tools, setTools]     = useState<OrganizerStaffTools>(defaultTools)
-  const [saving, setSaving]   = useState(false)
+  const [email, setEmail] = useState('')
+  const [name, setName] = useState('')
+  const [role, setRole] = useState('')
+  const [tools, setTools] = useState<OrganizerStaffTools>(defaultTools)
+  const [saving, setSaving] = useState(false)
   const [formErr, setFormErr] = useState('')
+  const [touched, setTouched] = useState(false)
 
-  // Cada vez que se abre arranca vacío (antes quedaba lo de la invitación anterior).
-  const [wasOpen, setWasOpen] = useState(isOpen)
-  if (isOpen !== wasOpen) {
-    setWasOpen(isOpen)
-    if (isOpen) {
-      setEmail(''); setName(''); setRole(''); setTools(defaultTools()); setFormErr('')
+  // Cada vez que se abre arranca vacío.
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) {
+      setEmail('')
+      setName('')
+      setRole('')
+      setTools(defaultTools())
+      setFormErr('')
+      setTouched(false)
     }
   }
-
-  const toggleTool = (k: keyof OrganizerStaffTools) => setTools(t => ({ ...t, [k]: !t[k] }))
 
   const applyTemplate = (tpl: (typeof ROLE_TEMPLATES)[number]) => {
     setRole(tpl.role)
@@ -470,59 +274,92 @@ function InviteModal({
   const typical = role.trim().length >= 3 ? typicalToolsForRole(existing, role) : null
   const typicalDiffers = typical != null && JSON.stringify(typical) !== JSON.stringify(tools)
 
+  const nameErr = touched && name.trim().length < 2 ? 'Escribí el nombre (mínimo 2 letras).' : ''
+  const emailErr = touched && !email.includes('@') ? 'Revisá el email.' : ''
+
   const invite = async () => {
     setFormErr('')
-    if (name.trim().length < 2) { setFormErr('Nombre obligatorio (mín. 2 caracteres)'); return }
-    if (!email.includes('@'))   { setFormErr('Email inválido'); return }
-    if (!Object.values(tools).some(Boolean)) { setFormErr('Elegí al menos una herramienta'); return }
+    setTouched(true)
+    if (name.trim().length < 2 || !email.includes('@')) return
+    if (!Object.values(tools).some(Boolean)) {
+      setFormErr('Elegí al menos una herramienta.')
+      return
+    }
     setSaving(true)
     try {
-      const res = await inviteEventStaff(eventId, {
-        email: email.trim().toLowerCase(),
-        name:  name.trim(),
-        role:  role.trim() || 'Integrante',
-        tools,
-      })
-      if (!res.ok) { setFormErr(res.detail ? `${res.error}: ${res.detail}` : res.error); return }
-      if (!res.email_sent) {
-        onError('Integrante agregado, pero el email no se envió. Revisá el log del backend.')
-      } else {
-        onSuccess(`Invitación enviada a ${email.trim().toLowerCase()}`)
+      const cleanEmail = email.trim().toLowerCase()
+      const res = await inviteEventStaff(eventId, { email: cleanEmail, name: name.trim(), role: role.trim() || 'Integrante', tools })
+      if (!res.ok) {
+        setFormErr(res.detail ? `${res.error}: ${res.detail}` : res.error)
+        return
       }
-      onInvited()
+      if (!res.email_sent) onError('Integrante agregado, pero el email no se envió. Revisá el log del backend.')
+      else onSuccess(`Invitación enviada a ${cleanEmail}`)
+      onInvited(cleanEmail)
       onClose()
-    } catch { setFormErr('No se pudo enviar la invitación') }
-    finally { setSaving(false) }
+    } catch {
+      setFormErr('No se pudo enviar la invitación.')
+    } finally {
+      setSaving(false)
+    }
   }
 
-  const inputClass = cn(
-    'w-full rounded-xl border border-black/[0.09] bg-gray-50 px-3.5 py-2.5',
-    'text-[13px] text-[#0A0A0F] placeholder:text-gray-400',
-    'outline-none focus:border-black/25 focus:bg-white transition-all',
-    'disabled:opacity-50',
-  )
-
   return (
-    <Modal isOpen={isOpen} onClose={onClose} className="max-w-lg">
-      {/* Header */}
-      <div className="mb-5 pb-4 border-b border-black/[0.06]">
-        <h2 className="text-[15px] font-semibold text-gray-900">Invitar integrante</h2>
-        <p className="text-[12px] text-gray-400 mt-0.5">Podés invitar a alguien que ya esté en otro evento. Si es nuevo en Nubapay, recibe acceso por email con contraseña temporal.</p>
-      </div>
-
-      <div className="flex flex-col gap-3">
-        {/* Nombre + Email */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <input type="text" placeholder="Nombre *" value={name}
-            onChange={e => setName(e.target.value)} className={inputClass} disabled={saving} />
-          <input type="email" placeholder="Email *" value={email}
-            onChange={e => setEmail(e.target.value)} className={inputClass} disabled={saving} autoComplete="off" />
+    <FormDrawer
+      open={open}
+      onClose={onClose}
+      title="Invitar integrante"
+      subtitle="Si es nuevo en Nubapay, le llega el acceso por email."
+      footer={
+        <>
+          <button type="button" onClick={onClose} className={drawerCancelClass}>
+            Cancelar
+          </button>
+          <button type="submit" form="staff-invite-form" disabled={saving} style={organizerAccentFilledButtonStyle()} className={drawerPrimaryClass}>
+            <Send size={14} strokeWidth={1.9} aria-hidden />
+            {saving ? 'Enviando…' : 'Enviar invitación'}
+          </button>
+        </>
+      }
+    >
+      <form
+        id="staff-invite-form"
+        noValidate
+        className="flex flex-col gap-5"
+        onSubmit={e => {
+          e.preventDefault()
+          void invite()
+        }}
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <DrawerField label="Nombre" htmlFor="staff-name" error={nameErr}>
+            <input
+              id="staff-name"
+              type="text"
+              value={name}
+              onChange={e => setName(e.target.value)}
+              placeholder="Juana Pérez"
+              className={fieldClass(!!nameErr)}
+              disabled={saving}
+            />
+          </DrawerField>
+          <DrawerField label="Email" htmlFor="staff-email" error={emailErr}>
+            <input
+              id="staff-email"
+              type="email"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              placeholder="juana@mail.com"
+              autoComplete="off"
+              className={fieldClass(!!emailErr)}
+              disabled={saving}
+            />
+          </DrawerField>
         </div>
 
-        {/* Plantillas */}
         <div>
-          <p className="mb-2 text-[12px] font-semibold text-gray-500">Empezá con una plantilla</p>
-          <div className="grid grid-cols-2 gap-1.5">
+          <p className="mb-1.5 text-[12px] font-medium text-gray-700">Puesto</p>
+          <div className="grid grid-cols-2 gap-2">
             {ROLE_TEMPLATES.map(tpl => {
               const active = normalizeRole(role) === normalizeRole(tpl.role)
               return (
@@ -533,12 +370,12 @@ function InviteModal({
                   disabled={saving}
                   aria-pressed={active}
                   className={cn(
-                    'rounded-xl border px-3 py-2 text-left transition-colors disabled:opacity-50',
-                    active ? 'border-gray-900 bg-gray-50' : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50',
+                    'rounded-xl border px-3 py-2.5 text-left transition-colors disabled:opacity-50',
+                    active ? 'border-gray-900 bg-gray-50 ring-1 ring-gray-900' : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50',
                   )}
                 >
-                  <span className="block text-[13px] font-semibold text-gray-900">{tpl.role}</span>
-                  <span className="block text-[11px] text-gray-500">{tpl.hint}</span>
+                  <span className="block text-[13px] font-medium text-gray-900">{tpl.role}</span>
+                  <span className="block text-[11.5px] text-gray-500">{tpl.hint}</span>
                 </button>
               )
             })}
@@ -546,219 +383,326 @@ function InviteModal({
         </div>
 
         {/* Rol: sugiere los que ya existen para no escribir el mismo de otra forma */}
-        <div>
-          <input type="text" placeholder="Rol (ej. Caja, Producción, Scanner)" list="nb-staff-roles"
-            value={role} onChange={e => setRole(e.target.value)} className={inputClass} disabled={saving} />
+        <DrawerField label="Rol" htmlFor="staff-role" optional hint="Se ve en la lista del equipo. Si lo dejás vacío queda como “Integrante”.">
+          <input
+            id="staff-role"
+            type="text"
+            list="nb-staff-roles"
+            value={role}
+            onChange={e => setRole(e.target.value)}
+            placeholder="Ej. Caja, Producción, Prensa"
+            className={fieldClass()}
+            disabled={saving}
+          />
           <datalist id="nb-staff-roles">
-            {knownRoles.map(r => <option key={r.role} value={r.role} />)}
-          </datalist>
-          {typicalDiffers && typical && (
-            <button
-              type="button"
-              onClick={() => setTools(typical)}
-              className="mt-1.5 text-[12px] font-semibold text-gray-700 underline-offset-4 hover:underline"
-            >
-              Usar las herramientas que ya tiene este rol ({TOOL_OPTS.filter(o => typical[o.key]).map(o => o.short).join(', ')})
-            </button>
-          )}
-        </div>
-
-        {/* Herramientas */}
-        <div className="pt-1">
-          <p className="text-[10.5px] font-semibold text-gray-400  mb-2">
-            Herramientas
-          </p>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-            {TOOL_OPTS.map(tool => (
-              <ToolToggle key={tool.key} tool={tool} checked={tools[tool.key]}
-                onChange={() => toggleTool(tool.key)} disabled={saving} />
+            {knownRoles.map(r => (
+              <option key={r.role} value={r.role} />
             ))}
-          </div>
-        </div>
-
-        {/* Error */}
-        {formErr && (
-          <div className="flex items-center gap-2 rounded-xl bg-red-50 border border-red-200 px-3 py-2.5">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" className="flex-shrink-0">
-              <circle cx="7" cy="7" r="6" stroke="#DC2626" strokeWidth="1.3"/>
-              <path d="M7 4.5v3M7 9.5v.5" stroke="#DC2626" strokeWidth="1.4" strokeLinecap="round"/>
-            </svg>
-            <p className="text-[12.5px] text-red-700">{formErr}</p>
-          </div>
+          </datalist>
+        </DrawerField>
+        {typicalDiffers && typical && (
+          <button
+            type="button"
+            onClick={() => setTools(typical)}
+            className="-mt-3 self-start text-left text-[12px] font-medium text-gray-700 underline-offset-4 hover:underline"
+          >
+            Usar las herramientas que ya tiene este rol ({TOOL_OPTS.filter(o => typical[o.key]).map(o => o.short).join(', ')})
+          </button>
         )}
 
-        {/* Botones */}
-        <div className="flex gap-2 mt-1">
-          <button type="button" onClick={onClose} disabled={saving}
-            className="flex-1 rounded-xl border border-black/10 text-[13px] font-semibold text-gray-600 py-2.5 hover:bg-gray-50 transition-colors disabled:opacity-50">
+        <ToolsField
+          tools={tools}
+          onToggle={k => setTools(t => ({ ...t, [k]: !t[k] }))}
+          onSetAll={on => setTools(allTools(on))}
+          disabled={saving}
+        />
+
+        <FormError message={formErr} />
+      </form>
+    </FormDrawer>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Drawer de editar
+// ---------------------------------------------------------------------------
+function EditDrawer({
+  row,
+  onClose,
+  eventId,
+  onUpdated,
+  onError,
+  onSuccess,
+  onRemoveRequest,
+  knownRoles,
+}: {
+  row: EventStaffRow | null
+  onClose: () => void
+  eventId: string
+  onUpdated: () => void
+  onError: (m: string) => void
+  onSuccess: (m: string) => void
+  onRemoveRequest: (row: EventStaffRow) => void
+  knownRoles: string[]
+}) {
+  // El último integrante abierto queda mientras el panel sale.
+  const [shown, setShown] = useState<EventStaffRow | null>(row)
+  const [tools, setTools] = useState<OrganizerStaffTools>(row?.tools ?? ORGANIZER_ZERO_TOOLS)
+  const [role, setRole] = useState(row?.role ?? '')
+  const [busy, setBusy] = useState(false)
+  const [resending, setResending] = useState(false)
+  const [formErr, setFormErr] = useState('')
+  if (row && row !== shown) {
+    setShown(row)
+    setTools(row.tools)
+    setRole(row.role)
+    setFormErr('')
+  }
+
+  const dirty = shown != null && (role !== shown.role || JSON.stringify(tools) !== JSON.stringify(shown.tools))
+
+  const save = async () => {
+    if (!shown) return
+    setFormErr('')
+    if (!Object.values(tools).some(Boolean)) {
+      setFormErr('Al menos una herramienta tiene que estar activa.')
+      return
+    }
+    setBusy(true)
+    try {
+      const res = await patchEventStaff(eventId, shown.id, { role, tools })
+      if (!res.ok) {
+        setFormErr(res.error)
+        return
+      }
+      onUpdated()
+      onSuccess('Permisos actualizados')
+      onClose()
+    } catch {
+      setFormErr('No se pudo guardar.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const resend = async () => {
+    if (!shown) return
+    setResending(true)
+    try {
+      const res = await resendEventStaffInviteEmail(eventId, shown.id)
+      if (!res.ok) onError(res.detail ? `${res.error}: ${res.detail}` : res.error)
+      else onSuccess(res.email_sent ? 'Correo de acceso reenviado.' : 'Cuenta actualizada, pero el email no se envió. Revisá el log.')
+    } catch {
+      onError('No se pudo reenviar el email')
+    } finally {
+      setResending(false)
+    }
+  }
+
+  return (
+    <FormDrawer
+      open={row != null}
+      onClose={onClose}
+      title="Editar integrante"
+      footer={
+        <>
+          <button
+            type="button"
+            onClick={() => shown && onRemoveRequest(shown)}
+            disabled={busy}
+            className="mr-auto inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-[13px] font-medium text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50"
+          >
+            <Trash2 size={14} strokeWidth={1.8} aria-hidden />
+            Quitar del equipo
+          </button>
+          <button type="button" onClick={onClose} className={drawerCancelClass}>
             Cancelar
           </button>
-          <button type="button" onClick={invite} disabled={saving}
-            style={{ backgroundColor: ORGANIZER_ACCENT_BACKGROUND, color: ORGANIZER_ACCENT_FOREGROUND }}
-            className="flex-1 rounded-xl text-[13px] font-semibold py-2.5 disabled:opacity-50 hover:brightness-95 active:scale-[0.99] transition-all">
-            {saving ? 'Enviando…' : 'Enviar invitación'}
+          <button
+            type="submit"
+            form="staff-edit-form"
+            disabled={busy || !dirty}
+            style={organizerAccentFilledButtonStyle()}
+            className={drawerPrimaryClass}
+          >
+            {busy ? 'Guardando…' : 'Guardar cambios'}
           </button>
+        </>
+      }
+    >
+      {shown && (
+        <form
+          id="staff-edit-form"
+          className="flex flex-col gap-5"
+          onSubmit={e => {
+            e.preventDefault()
+            void save()
+          }}
+        >
+          <div className="flex items-center gap-3 rounded-xl border border-gray-200 px-3.5 py-3">
+            <FaceAvatar seed={shown.name || shown.email} size={40} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[14px] font-medium text-gray-900">{shown.name}</p>
+              <p className="truncate text-[12px] text-gray-500">{shown.email}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void resend()}
+              disabled={resending || busy}
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 text-[12px] font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50"
+            >
+              <Send size={12} strokeWidth={1.9} aria-hidden />
+              {resending ? 'Enviando…' : 'Reenviar acceso'}
+            </button>
+          </div>
+
+          <DrawerField label="Rol" htmlFor="staff-edit-role">
+            <input
+              id="staff-edit-role"
+              type="text"
+              value={role}
+              onChange={e => setRole(e.target.value)}
+              list="nb-staff-roles-edit"
+              placeholder="Ej. Caja, Producción, Prensa"
+              className={fieldClass()}
+              disabled={busy}
+            />
+            <datalist id="nb-staff-roles-edit">
+              {knownRoles.map(r => (
+                <option key={r} value={r} />
+              ))}
+            </datalist>
+          </DrawerField>
+
+          <ToolsField
+            tools={tools}
+            onToggle={k => setTools(t => ({ ...t, [k]: !t[k] }))}
+            onSetAll={on => setTools(allTools(on))}
+            disabled={busy}
+          />
+
+          <FormError message={formErr} />
+        </form>
+      )}
+    </FormDrawer>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Confirmación para quitar
+// ---------------------------------------------------------------------------
+function ConfirmRemoveModal({
+  row,
+  onClose,
+  onConfirm,
+  busy,
+}: {
+  row: EventStaffRow | null
+  onClose: () => void
+  onConfirm: () => void
+  busy?: boolean
+}) {
+  return (
+    <Modal isOpen={row != null} onClose={onClose} containerClassName="z-[60]" className="max-w-sm">
+      <div className="mb-5 flex gap-3">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600" aria-hidden>
+          <Trash2 size={16} strokeWidth={1.8} />
+        </span>
+        <div>
+          <h2 className="mb-0.5 text-[14px] font-medium text-gray-900">¿Quitar a {row?.name}?</h2>
+          <p className="text-[13px] leading-snug text-gray-500">Pierde el acceso al panel del evento en el momento. Podés volver a invitarlo cuando quieras.</p>
         </div>
+      </div>
+      <div className="flex justify-end gap-2">
+        <button type="button" onClick={onClose} disabled={busy} className={drawerCancelClass}>
+          Cancelar
+        </button>
+        <button
+          type="button"
+          onClick={onConfirm}
+          disabled={busy}
+          className="h-10 rounded-xl bg-red-600 px-4 text-[13px] font-medium text-white transition-colors hover:bg-red-700 disabled:opacity-50"
+        >
+          {busy ? 'Quitando…' : 'Sí, quitar'}
+        </button>
       </div>
     </Modal>
   )
 }
 
 // ---------------------------------------------------------------------------
-// ToolFilterDropdown — selector custom, UI idéntica a NubaSelect del catálogo
+// Fila del equipo: en escritorio, una columna por herramienta (se lee como una matriz de permisos)
 // ---------------------------------------------------------------------------
-function ToolFilterDropdown({
-  value,
-  onChange,
-}: {
-  value: keyof OrganizerStaffTools | ''
-  onChange: (v: keyof OrganizerStaffTools | '') => void
-}) {
-  const [open, setOpen] = useState(false)
-  const wrapperRef = useRef<HTMLDivElement | null>(null)
-
-  useEffect(() => {
-    if (!open) return
-    const handleClick = (e: MouseEvent) => {
-      if (!wrapperRef.current?.contains(e.target as Node)) setOpen(false)
-    }
-    const handleKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
-    window.addEventListener('mousedown', handleClick)
-    window.addEventListener('keydown', handleKey)
-    return () => { window.removeEventListener('mousedown', handleClick); window.removeEventListener('keydown', handleKey) }
-  }, [open])
-
-  const selected = TOOL_OPTS.find(t => t.key === value) ?? null
-
-  const options = [
-    { value: '' as const, label: 'Todos los permisos', Icon: null as null },
-    ...TOOL_OPTS.map(t => ({ value: t.key, label: t.label, Icon: t.Icon })),
-  ]
-
+function StaffRow({ row, index, fresh, onOpen }: { row: EventStaffRow; index: number; fresh: boolean; onOpen: () => void }) {
+  const activeTools = TOOL_OPTS.filter(o => row.tools[o.key])
   return (
-    <div ref={wrapperRef} style={{ position: 'relative', minWidth: '180px' }}>
-      <button
-        type="button"
-        onClick={() => setOpen(o => !o)}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        style={{
-          width: '100%',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '10px',
-          borderRadius: '12px',
-          border: '1px solid ' + (open ? '#0A0A0F' : 'rgba(0,0,0,0.1)'),
-          background: '#FAFAFA',
-          padding: '10px 14px',
-          fontSize: '13px',
-          color: '#0A0A0F',
-          cursor: 'pointer',
-          textAlign: 'left',
-          boxShadow: open ? '0 0 0 3px rgba(0,0,0,0.06)' : 'none',
-          transition: 'border-color 0.15s, box-shadow 0.15s',
-          outline: 'none',
-          boxSizing: 'border-box',
-        }}
+    <li
+      className={cn('nb-row border-t border-gray-100 first:border-t-0', fresh && 'nb-flash')}
+      style={{ animationDelay: fresh ? undefined : `${Math.min(index, 12) * 25}ms` }}
+    >
+      <div
+        onClick={onOpen}
+        className={cn('group grid cursor-pointer grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 px-4 py-3 transition-colors hover:bg-gray-50/80', STAFF_GRID)}
       >
-        <span style={{ display: 'flex', alignItems: 'center', gap: '7px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {selected
-            ? <><selected.Icon size={13} />{selected.label}</>
-            : 'Todos los permisos'
-          }
-        </span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
-          {selected && (
-            <span
-              role="button"
-              onClick={e => { e.stopPropagation(); onChange('') }}
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '16px', height: '16px', borderRadius: '100px', background: 'rgba(0,0,0,0.08)', color: '#6B7280', cursor: 'pointer' }}
+        <div className="flex min-w-0 items-center gap-3">
+          <FaceAvatar seed={row.name || row.email} size={32} />
+          <div className="min-w-0">
+            <button
+              type="button"
+              onClick={e => {
+                e.stopPropagation()
+                onOpen()
+              }}
+              className="block max-w-full truncate text-left text-[13px] font-medium text-gray-900 outline-none focus-visible:underline"
             >
-              <svg width="8" height="8" viewBox="0 0 8 8" fill="none">
-                <path d="M1 1l6 6M7 1L1 7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
-              </svg>
-            </span>
-          )}
-          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style={{ color: '#6B7280', transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }}>
-            <path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
-          </svg>
-        </span>
-      </button>
-
-      {open && (
-        <div
-          role="listbox"
-          style={{
-            position: 'absolute',
-            top: 'calc(100% + 6px)',
-            left: 0,
-            right: 0,
-            zIndex: 60,
-            background: '#FFFFFF',
-            border: '1px solid rgba(0,0,0,0.1)',
-            borderRadius: '14px',
-            boxShadow: '0 12px 32px rgba(0,0,0,0.12)',
-            padding: '6px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '2px',
-          }}
-        >
-          {options.map(opt => {
-            const isSelected = opt.value === value
-            return (
-              <button
-                key={opt.value || '__all__'}
-                type="button"
-                role="option"
-                aria-selected={isSelected}
-                onClick={() => { onChange(opt.value as keyof OrganizerStaffTools | ''); setOpen(false) }}
-                style={{
-                  width: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  background: isSelected ? ORGANIZER_ACCENT_BACKGROUND : 'transparent',
-                  border: 'none',
-                  borderRadius: '10px',
-                  padding: '9px 12px',
-                  fontSize: '13px',
-                  fontWeight: isSelected ? 600 : 400,
-                  color: isSelected ? ORGANIZER_ACCENT_FOREGROUND : '#0A0A0F',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                }}
-                onMouseEnter={e => { if (!isSelected) e.currentTarget.style.background = '#F5F5F7' }}
-                onMouseLeave={e => { if (!isSelected) e.currentTarget.style.background = 'transparent' }}
-              >
-                {opt.Icon && <opt.Icon size={12} />}
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{opt.label}</span>
-              </button>
-            )
-          })}
+              {row.name}
+            </button>
+            <p className="truncate text-[11.5px] text-gray-500">{row.email}</p>
+          </div>
         </div>
-      )}
-    </div>
-  )
-}
 
-// ---------------------------------------------------------------------------
-// EmptyState
-// ---------------------------------------------------------------------------
-function EmptyState() {
-  return (
-    <div className="rounded-2xl border border-dashed border-black/[0.10] py-12 flex flex-col items-center text-center gap-2">
-      <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center mb-1">
-        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#9CA3AF" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="8" cy="7" r="3.5" />
-          <path d="M1.5 17c0-3 3-5 6.5-5s6.5 2 6.5 5" />
-          <path d="M14 2.5a3.5 3.5 0 010 7M18.5 17c0-3-2-4.7-4.5-5" />
-        </svg>
+        {/* Celular: el rol arriba a la derecha y las herramientas abajo */}
+        <span className="justify-self-end md:hidden">
+          {row.role && <span className="rounded-md bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600">{row.role}</span>}
+        </span>
+        <div className="col-span-2 flex flex-wrap gap-1 md:hidden">
+          {activeTools.length === 0 ? (
+            <span className="text-[11.5px] text-gray-400">Sin herramientas</span>
+          ) : (
+            activeTools.map(t => (
+              <span key={t.key} className="inline-flex items-center gap-1 rounded-md bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-600">
+                <t.Icon size={10} />
+                {t.short}
+              </span>
+            ))
+          )}
+        </div>
+
+        {/* Escritorio */}
+        <span className="hidden min-w-0 md:block">
+          {row.role ? (
+            <span className="inline-block max-w-full truncate rounded-md bg-gray-100 px-2 py-0.5 align-middle text-[11.5px] font-medium text-gray-600">
+              {row.role}
+            </span>
+          ) : (
+            <span className="text-[12px] text-gray-300">—</span>
+          )}
+        </span>
+        {TOOL_OPTS.map(t => (
+          <span key={t.key} className="hidden justify-center md:flex">
+            {row.tools[t.key] ? (
+              <span className="flex size-5 items-center justify-center rounded-full bg-gray-900 text-white" title={`${t.label}: sí`}>
+                <Check size={11} strokeWidth={2.6} aria-hidden />
+                <span className="sr-only">{t.label}</span>
+              </span>
+            ) : (
+              <span className="block h-[2px] w-2.5 rounded-full bg-gray-200" title={`${t.label}: no`} aria-hidden />
+            )}
+          </span>
+        ))}
+        <ChevronRight size={15} className="hidden text-gray-300 transition-transform group-hover:translate-x-0.5 group-hover:text-gray-500 md:block" aria-hidden />
       </div>
-      <p className="text-[13px] font-semibold text-gray-500">Todavía no hay integrantes</p>
-      <p className="text-[12px] text-gray-400">Usá el botón “Invitar integrante” para agregar el primero.</p>
-    </div>
+    </li>
   )
 }
 
@@ -766,231 +710,239 @@ function EmptyState() {
 // StaffView — raíz
 // ---------------------------------------------------------------------------
 export function StaffView({ eventId }: { eventId: string }) {
-  const [rows, setRows]               = useState<EventStaffRow[]>([])
-  const [loading, setLoading]         = useState(true)
-  const [listErr, setListErr]         = useState('')
-  const [inviteOpen, setInviteOpen]   = useState(false)
-  const [search, setSearch]           = useState('')
-  const [toolFilter, setToolFilter]   = useState<keyof OrganizerStaffTools | ''>('')
-  const [roleFilter, setRoleFilter]   = useState('')
-  const [editingRow, setEditingRow]   = useState<EventStaffRow | null>(null)
+  const pageTitleClass = usePageTitleClass()
+  const [rows, setRows] = useState<EventStaffRow[]>([])
+  const [loading, setLoading] = useState(true)
+  const [listErr, setListErr] = useState('')
+  const [inviteOpen, setInviteOpen] = useState(false)
+  const [search, setSearch] = useState('')
+  const [toolFilter, setToolFilter] = useState<keyof OrganizerStaffTools | ''>('')
+  const [roleFilter, setRoleFilter] = useState('')
+  const [editingRow, setEditingRow] = useState<EventStaffRow | null>(null)
   const [confirmingRow, setConfirmingRow] = useState<EventStaffRow | null>(null)
-  const [removeBusy, setRemoveBusy]   = useState(false)
-  const { show, ToastPortal }         = useToast()
+  const [removeBusy, setRemoveBusy] = useState(false)
+  // Email del último invitado: su fila se resalta al aparecer.
+  const [freshEmail, setFreshEmail] = useState<string | null>(null)
+  const { show, ToastPortal } = useToast()
 
-  const load = useCallback(async () => {
-    setListErr(''); setLoading(true)
-    try {
-      const res = await fetchEventStaffList(eventId)
-      if (!res.ok) { setListErr(res.error); return }
+  const apply = useCallback((res: Awaited<ReturnType<typeof fetchEventStaffList>> | null) => {
+    if (!res) setListErr('Error de red')
+    else if (!res.ok) setListErr(res.error)
+    else {
+      setListErr('')
       setRows(res.staff)
-    } catch { setListErr('Error de red') }
-    finally { setLoading(false) }
-  }, [eventId])
+    }
+    setLoading(false)
+  }, [])
 
-  useEffect(() => { load() }, [load])
+  const load = useCallback(() => {
+    fetchEventStaffList(eventId).then(apply, () => apply(null))
+  }, [eventId, apply])
+
+  useEffect(() => {
+    let cancelled = false
+    fetchEventStaffList(eventId).then(
+      res => !cancelled && apply(res),
+      () => !cancelled && apply(null),
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [eventId, apply])
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
     return rows.filter(r => {
       const matchesSearch = !q || r.name.toLowerCase().includes(q) || r.email.toLowerCase().includes(q)
-      const matchesTool   = !toolFilter || r.tools[toolFilter]
-      const matchesRole   = !roleFilter || normalizeRole(r.role) === normalizeRole(roleFilter)
+      const matchesTool = !toolFilter || r.tools[toolFilter]
+      const matchesRole = !roleFilter || normalizeRole(r.role) === normalizeRole(roleFilter)
       return matchesSearch && matchesTool && matchesRole
     })
   }, [rows, search, toolFilter, roleFilter])
 
   const roles = useMemo(() => roleCounts(rows.map(r => r.role)), [rows])
-
   const hasFilters = search.trim() !== '' || toolFilter !== '' || roleFilter !== ''
+  const toolLabel = TOOL_OPTS.find(t => t.key === toolFilter)?.short
 
   const remove = async () => {
     if (!confirmingRow) return
     setRemoveBusy(true)
     try {
       const res = await deleteEventStaff(eventId, confirmingRow.id)
-      if (!res.ok) { show(res.error, 'error'); return }
+      if (!res.ok) {
+        show(res.error, 'error')
+        return
+      }
+      show(`${confirmingRow.name} ya no está en el equipo`, 'success')
       setConfirmingRow(null)
       load()
-    } catch { show('Error al quitar al integrante', 'error') }
-    finally { setRemoveBusy(false) }
+    } catch {
+      show('Error al quitar al integrante', 'error')
+    } finally {
+      setRemoveBusy(false)
+    }
   }
+
+  const inviteButton = (
+    <button
+      type="button"
+      onClick={() => setInviteOpen(true)}
+      style={organizerAccentFilledButtonStyle()}
+      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-[13px] font-medium shadow-[0_1px_2px_rgba(16,24,40,0.08)] transition-[filter] hover:brightness-95"
+    >
+      <Plus size={15} strokeWidth={2.25} aria-hidden />
+      Invitar integrante
+    </button>
+  )
 
   return (
     <div className="mx-auto w-full max-w-[1180px]">
-      <style>{`
-        @media (max-width: 640px) {
-          .staff-table-wrap { overflow-x: visible !important; }
-          .staff-table { min-width: 0 !important; width: 100% !important; }
-          .staff-table thead { display: none; }
-          .staff-table tbody tr {
-            display: grid !important;
-            grid-template-areas:
-              "person person edit"
-              "role   tools  tools";
-            grid-template-columns: auto 1fr auto;
-            padding: 12px 16px;
-            gap: 6px 8px;
-            border-bottom: 1px solid rgba(0,0,0,0.04);
-          }
-          .staff-table tbody tr:last-child { border-bottom: none; }
-          .staff-table td { padding: 0 !important; }
-          .staff-table td:nth-child(1) { grid-area: person; }
-          .staff-table td:nth-child(2) { grid-area: role; align-self: center; }
-          .staff-table td:nth-child(3) { grid-area: tools; align-self: center; }
-          .staff-table td:nth-child(4) { grid-area: edit; align-self: start; justify-self: end; }
-        }
-      `}</style>
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div className="max-w-[620px]">
-          <h1 className="text-[26px] font-semibold tracking-tight text-gray-900">Equipo</h1>
-          <p className="mt-1 text-[13px] text-gray-500">
-            Invitá integrantes por email. Entran al panel solo con las herramientas que les des.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setInviteOpen(true)}
-          style={{ backgroundColor: ORGANIZER_ACCENT_BACKGROUND, color: ORGANIZER_ACCENT_FOREGROUND }}
-          className="inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-[14px] font-semibold shadow-[0_1px_2px_rgba(16,24,40,0.08)] transition-[filter] hover:brightness-95"
-        >
-          <Plus size={16} strokeWidth={2.25} aria-hidden />
-          Invitar integrante
-        </button>
-      </header>
+      <style>{ORGANIZER_MOTION_CSS}</style>
+      {/* El título lo muestra la barra superior en escritorio; en celular se ve acá. */}
+      <h1 className={cn('mb-4 text-[26px] font-medium tracking-tight text-gray-900', pageTitleClass)}>Equipo</h1>
 
-      <InviteModal
-        isOpen={inviteOpen}
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="relative w-full sm:max-w-xs">
+          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden />
+          <input
+            type="search"
+            aria-label="Buscar integrantes"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="Buscar por nombre o email"
+            disabled={loading || rows.length === 0}
+            className="h-9 w-full rounded-xl border border-gray-200 bg-white pl-9 pr-3 text-[13px] text-gray-900 shadow-[0_1px_2px_rgba(16,24,40,0.04)] outline-none placeholder:text-gray-400 focus:border-gray-400 disabled:opacity-60"
+          />
+        </div>
+        {roles.length > 1 && (
+          <FilterMenu
+            label={roleFilter ? `Rol: ${roleFilter}` : 'Rol'}
+            options={roles.map(r => ({ value: r.role, label: `${r.role} · ${r.count}` }))}
+            selected={roleFilter ? [roleFilter] : []}
+            onChange={v => setRoleFilter(v[0] ?? '')}
+            hideCount
+            triggerClassName="max-w-[240px]"
+          />
+        )}
+        {rows.length > 0 && (
+          <FilterMenu
+            label={toolLabel ? `Herramienta: ${toolLabel}` : 'Herramienta'}
+            options={TOOL_OPTS.map(t => ({ value: t.key, label: t.label }))}
+            selected={toolFilter ? [toolFilter] : []}
+            onChange={v => setToolFilter((v[0] as keyof OrganizerStaffTools | undefined) ?? '')}
+            hideCount
+          />
+        )}
+        {hasFilters && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearch('')
+              setRoleFilter('')
+              setToolFilter('')
+            }}
+            className="h-9 rounded-xl px-2.5 text-[12.5px] font-medium text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900"
+          >
+            Limpiar
+          </button>
+        )}
+        <div className="sm:ml-auto">{inviteButton}</div>
+      </div>
+
+      {listErr && (
+        <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-800">
+          {listErr}
+        </p>
+      )}
+
+      {loading ? (
+        <SkeletonRegion label="Cargando el equipo">
+          <TableSkeleton
+            grid={STAFF_GRID}
+            rows={4}
+            header={['w-16', 'w-8', ...TOOL_OPTS.map(() => 'w-10'), '']}
+            cells={[
+              { type: 'stack', avatar: 'round', size: 32, w: ['w-28', 'w-36', 'w-24'], w2: ['w-40', 'w-32', 'w-36'] },
+              { type: 'pill', w: ['w-16', 'w-20'] },
+              ...TOOL_OPTS.map(() => ({ type: 'check' as const })),
+              { type: 'empty' as const },
+            ]}
+          />
+        </SkeletonRegion>
+      ) : rows.length === 0 ? (
+        <div className="nb-rise flex flex-col items-center rounded-2xl border border-line bg-white px-6 py-14 text-center shadow-card">
+          <span className="mb-3 flex size-11 items-center justify-center rounded-2xl bg-gray-100 text-gray-700" aria-hidden>
+            <UsersRound size={20} strokeWidth={1.75} />
+          </span>
+          <p className="text-[15px] font-medium text-gray-900">Todavía no hay nadie en el equipo</p>
+          <p className="mx-auto mt-1 max-w-sm text-[13px] text-gray-500">
+            Invitá por email a quienes trabajan en el evento. Cada uno entra solo a las herramientas que le des.
+          </p>
+          <div className="mt-5">{inviteButton}</div>
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="flex flex-col items-center rounded-2xl border border-dashed border-gray-200 px-6 py-10 text-center">
+          <p className="text-[13px] font-medium text-gray-700">Nadie coincide con la búsqueda</p>
+          <p className="mt-0.5 text-[12px] text-gray-400">Probá con otro nombre o quitá los filtros.</p>
+        </div>
+      ) : (
+        <div className="nb-rise overflow-hidden rounded-2xl border border-line bg-white shadow-card">
+          <div className={cn('hidden items-end border-b border-gray-100 bg-gray-50/60 px-4 py-2.5 text-[11.5px] text-gray-500 md:grid', STAFF_GRID)}>
+            <span>Integrante</span>
+            <span>Rol</span>
+            {TOOL_OPTS.map(t => (
+              <span key={t.key} className="flex flex-col items-center gap-1 text-center" title={t.label}>
+                <span className="text-gray-400" aria-hidden>
+                  <t.Icon size={12} />
+                </span>
+                <span className="leading-none">{t.short}</span>
+              </span>
+            ))}
+            <span />
+          </div>
+          <ul>
+            {filtered.map((row, i) => (
+              <StaffRow
+                key={row.id}
+                row={row}
+                index={i}
+                fresh={freshEmail != null && row.email.toLowerCase() === freshEmail}
+                onOpen={() => setEditingRow(row)}
+              />
+            ))}
+          </ul>
+          <div className="border-t border-gray-100 px-4 py-2.5 text-[12px] tabular-nums text-gray-400">
+            {hasFilters ? `${filtered.length} de ${rows.length} integrantes` : `${rows.length} ${rows.length === 1 ? 'integrante' : 'integrantes'}`}
+          </div>
+        </div>
+      )}
+
+      <InviteDrawer
+        open={inviteOpen}
         onClose={() => setInviteOpen(false)}
         eventId={eventId}
-        onInvited={load}
+        onInvited={email => {
+          setFreshEmail(email)
+          load()
+        }}
         onSuccess={msg => show(msg, 'success')}
         onError={msg => show(msg, 'error')}
         existing={rows}
       />
-
-      {/* Controles de búsqueda y filtro */}
-      {!loading && rows.length > 0 && (
-        <div className="flex flex-col sm:flex-row gap-2 mb-4">
-          <div className="relative flex-1">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">
-              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                <circle cx="6" cy="6" r="4.5" stroke="currentColor" strokeWidth="1.3"/>
-                <path d="M10 10l2.5 2.5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
-              </svg>
-            </span>
-            <input
-              type="text"
-              placeholder="Buscar por nombre o email…"
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              className="w-full rounded-xl border border-black/[0.09] bg-white pr-8 py-2.5 text-[13px] text-gray-900 placeholder:text-gray-400 outline-none focus:border-black/25 transition-colors"
-              style={{ paddingLeft: '34px' }}
-            />
-            {search && (
-              <button type="button" onClick={() => setSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 transition-colors">
-                <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
-                  <path d="M2 2l9 9M11 2l-9 9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-                </svg>
-              </button>
-            )}
-          </div>
-          {roles.length > 1 && (
-            <FilterMenu
-              label={roleFilter ? `Rol: ${roleFilter}` : 'Rol'}
-              options={roles.map(r => ({ value: r.role, label: `${r.role} · ${r.count}` }))}
-              selected={roleFilter ? [roleFilter] : []}
-              onChange={v => setRoleFilter(v[0] ?? '')}
-              hideCount
-              triggerClassName="h-auto max-w-[260px] gap-2 border-solid border-black/[0.09] px-3.5 py-2.5 text-gray-900"
-            />
-          )}
-          <ToolFilterDropdown value={toolFilter} onChange={setToolFilter} />
-        </div>
-      )}
-
-
-      {/* Header de la lista */}
-      <div className="flex items-center gap-2.5 mb-3">
-        <h3 className="text-[13px] font-semibold text-gray-900">Integrantes</h3>
-        {!loading && rows.length > 0 && (
-          <span className="inline-flex items-center text-[11px] font-semibold text-gray-400 bg-gray-100 rounded-full px-2 py-0.5 tabular-nums">
-            {hasFilters ? `${filtered.length} de ${rows.length}` : rows.length}
-          </span>
-        )}
-      </div>
-
-      {listErr && (
-        <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-800">
-          {listErr}
-        </div>
-      )}
-
-      {loading ? (
-        <div className="overflow-hidden rounded-2xl border border-gray-200/80" aria-busy="true">
-          <p className="sr-only">Cargando…</p>
-          {[0, 1, 2, 3].map(i => (
-            <div key={i} className="flex items-center gap-3 border-t border-gray-100 px-4 py-3.5 first:border-t-0">
-              <div className="size-8 animate-pulse rounded-full bg-gray-100" />
-              <div className="h-3 w-40 animate-pulse rounded bg-gray-100" />
-              <div className="ml-auto h-3 w-24 animate-pulse rounded bg-gray-100" />
-            </div>
-          ))}
-        </div>
-      ) : rows.length === 0 ? (
-        <EmptyState />
-      ) : filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-black/[0.10] py-10 flex flex-col items-center text-center gap-1.5">
-          <p className="text-[13px] font-semibold text-gray-500">Sin resultados</p>
-          <p className="text-[12px] text-gray-400">Ningún integrante coincide con los filtros aplicados.</p>
-        </div>
-      ) : (
-        <div className="overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-          <div className="staff-table-wrap overflow-x-auto">
-            <table className="staff-table w-full text-sm min-w-[560px]">
-              <thead>
-                <tr className="border-b border-black/[0.05] text-left bg-[#FAFAFA]">
-                  <th className="px-4 py-3 text-[11px] font-semibold text-gray-400">Integrante</th>
-                  <th className="px-4 py-3 text-[11px] font-semibold text-gray-400">Rol</th>
-                  <th className="px-4 py-3 text-[11px] font-semibold text-gray-400">Herramientas</th>
-                  <th className="px-4 py-3" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-black/[0.04]">
-                {filtered.map(row => (
-                  <StaffRow key={row.id} row={row} onEdit={() => setEditingRow(row)} />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* Modales a nivel raíz para evitar HTML inválido dentro de <tr> */}
-      {editingRow && (
-        <EditStaffModal
-          isOpen={!!editingRow}
-          onClose={() => setEditingRow(null)}
-          eventId={eventId}
-          row={editingRow}
-          onUpdated={load}
-          onError={msg => show(msg, 'error')}
-          onSuccess={msg => show(msg, 'success')}
-          onRemoveRequest={() => { setConfirmingRow(editingRow); setEditingRow(null) }}
-          knownRoles={roles.map(r => r.role)}
-        />
-      )}
-      {confirmingRow && (
-        <ConfirmModal
-          isOpen={!!confirmingRow}
-          onClose={() => setConfirmingRow(null)}
-          onConfirm={remove}
-          title={`¿Quitar a ${confirmingRow.name}?`}
-          message="Esta persona perderá el acceso al panel del evento de inmediato."
-          confirmLabel="Sí, quitar"
-          busy={removeBusy}
-        />
-      )}
+      <EditDrawer
+        row={editingRow}
+        onClose={() => setEditingRow(null)}
+        eventId={eventId}
+        onUpdated={load}
+        onError={msg => show(msg, 'error')}
+        onSuccess={msg => show(msg, 'success')}
+        onRemoveRequest={r => {
+          setEditingRow(null)
+          setConfirmingRow(r)
+        }}
+        knownRoles={roles.map(r => r.role)}
+      />
+      <ConfirmRemoveModal row={confirmingRow} onClose={() => setConfirmingRow(null)} onConfirm={() => void remove()} busy={removeBusy} />
 
       <ToastPortal />
     </div>

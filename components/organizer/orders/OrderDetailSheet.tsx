@@ -1,7 +1,7 @@
 'use client'
 
-import { Check, ChevronDown, ChevronUp, Copy, Link2, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Check, ChevronDown, ChevronUp, Copy, Link2, Send, X } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { Money } from '@/components/organizer/dashboard/AnimatedNumber'
 import { PAYMENT_CONFIG } from '@/components/organizer/dashboard/Panels'
@@ -74,6 +74,9 @@ function CopyField({ label, value }: { label: string; value: string }) {
   )
 }
 
+/** Duración de la salida del panel (coincide con `.nb-sheet-exit` / `.nb-fade-out` en OrdersView). */
+const SHEET_EXIT_MS = 220
+
 export function OrderDetailSheet({
   order,
   onClose,
@@ -81,6 +84,7 @@ export function OrderDetailSheet({
   onNext,
   onCancelOrder,
   onMarkPaid,
+  onResendQr,
 }: {
   order: Order
   onClose: () => void
@@ -89,11 +93,16 @@ export function OrderDetailSheet({
   onCancelOrder: (order: Order) => Promise<{ ok: true } | { ok: false; error: string }>
   /** Solo se pasa al organizador (dueño) del evento: aprueba el pago a mano y envía el mail con el QR. */
   onMarkPaid?: (order: Order, reason: string) => Promise<{ ok: true } | { ok: false; error: string }>
+  /** Reenvía al comprador el mail con el QR. */
+  onResendQr?: (order: Order) => Promise<{ ok: true; sentTo: string } | { ok: false; error: string }>
 }) {
   const [cancelStage, setCancelStage] = useState<'none' | 'first' | 'second'>('none')
   const [cancelling, setCancelling] = useState(false)
   const [cancelError, setCancelError] = useState('')
   const [linkCopied, setLinkCopied] = useState(false)
+  const [resend, setResend] = useState<{ orderId: string; state: 'busy' | 'sent' | 'error'; note: string } | null>(null)
+  // El estado del reenvío es de este pedido: al pasar a otro con las flechas, el botón vuelve a estar listo.
+  const resendState = resend?.orderId === order.id ? resend : null
   const [payOpen, setPayOpen] = useState(false)
   const [payReason, setPayReason] = useState('')
   const [paying, setPaying] = useState(false)
@@ -109,12 +118,32 @@ export function OrderDetailSheet({
     setPayError('')
   }
 
+  // Al cerrar, el panel y el fondo salen con una animación y recién después se desmonta.
+  const [closing, setClosing] = useState(false)
+  const closeTimer = useRef<number | null>(null)
+  const requestClose = useCallback(() => {
+    if (closeTimer.current !== null) return
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (reduced) {
+      onClose()
+      return
+    }
+    setClosing(true)
+    closeTimer.current = window.setTimeout(() => {
+      closeTimer.current = null
+      onClose()
+    }, SHEET_EXIT_MS)
+  }, [onClose])
+  useEffect(() => () => {
+    if (closeTimer.current !== null) window.clearTimeout(closeTimer.current)
+  }, [])
+
   // Esc cierra; ↑/↓ o K/J pasan al pedido anterior/siguiente de la lista (como en Mercury / Linear).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') requestClose()
       else if ((e.key === 'ArrowUp' || e.key === 'k') && onPrev) {
         e.preventDefault()
         onPrev()
@@ -125,13 +154,28 @@ export function OrderDetailSheet({
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [onClose, onPrev, onNext])
+  }, [requestClose, onPrev, onNext])
 
   const st = statusUi(order.status)
   const scan = scanInfo(order)
   const timeline = buildTimeline(order)
   const payColor = PAYMENT_CONFIG.find(p => p.key === order.paymentMethod)?.color
   const canCancel = order.status !== 'cancelled' && order.status !== 'delivered'
+  const canResendQr =
+    Boolean(onResendQr) && order.paymentStatus === 'approved' && order.status !== 'cancelled' && Boolean(order.customerEmail)
+
+  const resendQr = async () => {
+    if (!onResendQr || resendState?.state === 'busy') return
+    const id = order.id
+    setResend({ orderId: id, state: 'busy', note: '' })
+    const res = await onResendQr(order)
+    setResend(
+      res.ok
+        ? { orderId: id, state: 'sent', note: `Enviamos el QR a ${res.sentTo || order.customerEmail}` }
+        : { orderId: id, state: 'error', note: res.error },
+    )
+    window.setTimeout(() => setResend(prev => (prev?.orderId === id && prev.state !== 'busy' ? null : prev)), 3000)
+  }
   const canMarkPaid = Boolean(onMarkPaid) && order.paymentStatus !== 'approved' && canCancel
 
   const confirmMarkPaid = async () => {
@@ -165,14 +209,20 @@ export function OrderDetailSheet({
       <button
         type="button"
         aria-label="Cerrar detalle"
-        onClick={onClose}
-        className="nb-fade fixed inset-0 z-[70] cursor-default bg-gray-900/10 md:bg-transparent"
+        onClick={requestClose}
+        className={cn('fixed inset-0 z-[70] cursor-default bg-gray-900/10', closing ? 'nb-fade-out' : 'nb-fade')}
+      />
+      {/* Blur más marcado solo alrededor del panel: se desvanece al alejarse (a la izquierda en escritorio,
+          hacia arriba en celular, donde el panel sube desde abajo). */}
+      <div
+        aria-hidden
+        className={cn('pointer-events-none fixed inset-0 z-[70] bg-gray-900/10 backdrop-blur-[3px] [mask-image:linear-gradient(to_top,black_45%,transparent_85%)] md:[mask-image:linear-gradient(to_left,black_440px,transparent_900px)]', closing ? 'nb-fade-out' : 'nb-fade')}
       />
       <aside
         role="dialog"
         aria-modal="true"
         aria-label={order.orderNumber != null ? `Pedido #${order.orderNumber}` : 'Detalle del pedido'}
-        className="nb-sheet fixed inset-x-0 bottom-0 z-[71] flex max-h-[92dvh] flex-col overflow-hidden rounded-t-3xl border border-gray-200 bg-white shadow-[0_24px_64px_-12px_rgba(16,24,40,0.28)] md:inset-x-auto md:bottom-3 md:right-3 md:top-3 md:max-h-none md:w-[440px] md:rounded-2xl"
+        className={cn(closing ? 'nb-sheet-exit' : 'nb-sheet', 'fixed inset-x-0 bottom-0 z-[71] flex max-h-[92dvh] flex-col overflow-hidden rounded-t-3xl border border-line bg-white shadow-[0_-12px_40px_-12px_rgba(16,24,40,0.25)] md:inset-x-auto md:shadow-[-24px_0_64px_-16px_rgba(16,24,40,0.28),0_8px_24px_-8px_rgba(16,24,40,0.12)] md:bottom-3 md:right-3 md:top-3 md:max-h-none md:w-[440px] md:rounded-2xl')}
       >
         {/* Barra superior */}
         <div className="flex items-center justify-between gap-2 border-b border-gray-100 px-4 py-3">
@@ -207,14 +257,40 @@ export function OrderDetailSheet({
                   window.setTimeout(() => setLinkCopied(false), 1400)
                 })
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[12px] font-semibold text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[12px] font-medium text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900"
             >
               {linkCopied ? <Check size={14} strokeWidth={2} className="text-emerald-600" /> : <Link2 size={14} strokeWidth={1.75} />}
               {linkCopied ? 'Copiado' : 'Copiar enlace'}
             </button>
+            {canResendQr && (
+              <button
+                type="button"
+                onClick={() => void resendQr()}
+                disabled={resendState?.state === 'busy'}
+                title={resendState?.note || `Reenviar el mail con el QR a ${order.customerEmail}`}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[12px] font-medium transition-colors hover:bg-gray-100 disabled:opacity-60',
+                  resendState?.state === 'error' ? 'text-red-600' : 'text-gray-500 hover:text-gray-900',
+                )}
+              >
+                {resendState?.state === 'sent' ? (
+                  <Check size={14} strokeWidth={2} className="text-emerald-600" />
+                ) : (
+                  <Send size={14} strokeWidth={1.75} className={resendState?.state === 'busy' ? 'animate-pulse' : ''} />
+                )}
+                {resendState?.state === 'busy'
+                  ? 'Enviando…'
+                  : resendState?.state === 'sent'
+                    ? 'Enviado'
+                    : resendState?.state === 'error'
+                      ? 'No se pudo'
+                      : 'Reenviar QR'}
+              </button>
+            )}
+            <span aria-live="polite" className="sr-only">{resendState?.note}</span>
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               aria-label="Cerrar"
               title="Cerrar (Esc)"
               className="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-900"
@@ -228,10 +304,10 @@ export function OrderDetailSheet({
           {/* Encabezado */}
           <div key={order.id} className="nb-swap px-5 pb-5 pt-5">
             <div className="mb-3 flex items-center gap-2">
-              <span className="text-[13px] font-semibold text-gray-500">
+              <span className="text-[13px] font-medium text-gray-500">
                 {order.orderNumber != null ? `Pedido #${order.orderNumber}` : 'Pedido'}
               </span>
-              <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold', st.badge)}>
+              <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium', st.badge)}>
                 <span className={cn('size-1.5 rounded-full', st.dot)} aria-hidden />
                 {st.label}
               </span>
@@ -239,7 +315,7 @@ export function OrderDetailSheet({
             <Money
               value={order.total}
               className={cn(
-                'block text-[32px] font-semibold leading-none tracking-tight tabular-nums text-gray-900',
+                'block text-[32px] font-medium leading-none tracking-tight tabular-nums text-gray-900',
                 order.status === 'cancelled' && 'text-gray-400 line-through decoration-2',
               )}
             />
@@ -266,7 +342,7 @@ export function OrderDetailSheet({
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline justify-between gap-3">
-                        <p className={cn('text-[13px] font-semibold', ev.tone === 'todo' ? 'text-gray-400' : 'text-gray-900')}>{ev.title}</p>
+                        <p className={cn('text-[13px] font-medium', ev.tone === 'todo' ? 'text-gray-400' : 'text-gray-900')}>{ev.title}</p>
                         {ev.at && <span className="shrink-0 text-[11px] tabular-nums text-gray-400">{fullDateTime(ev.at)}</span>}
                       </div>
                       {ev.detail && <p className="mt-0.5 text-[12px] text-gray-500">{ev.detail}</p>}
@@ -280,7 +356,7 @@ export function OrderDetailSheet({
           {/* Productos */}
           <section className="border-t border-gray-100 px-5 py-4">
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-[12px] font-semibold text-gray-900">Productos</h3>
+              <h3 className="text-[12px] font-medium text-gray-900">Productos</h3>
               {order.status !== 'cancelled' && (
                 <span className="text-[11px] tabular-nums text-gray-400">
                   {scan.redeemed ?? '?'} de {scan.units} retiradas
@@ -296,7 +372,7 @@ export function OrderDetailSheet({
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="text-[13px] text-gray-900">
-                          <span className="mr-1 font-semibold tabular-nums text-gray-400">{item.quantity}×</span>
+                          <span className="mr-1 font-medium tabular-nums text-gray-400">{item.quantity}×</span>
                           {item.name}
                         </p>
                         {item.categoryName && <p className="text-[11px] text-gray-400">{item.categoryName}</p>}
@@ -324,14 +400,14 @@ export function OrderDetailSheet({
               })}
             </ul>
             <div className="mt-4 flex items-center justify-between border-t border-dashed border-gray-200 pt-3">
-              <span className="text-[13px] font-semibold text-gray-900">Total</span>
-              <Money value={order.total} className="text-[15px] font-semibold tabular-nums text-gray-900" />
+              <span className="text-[13px] font-medium text-gray-900">Total</span>
+              <Money value={order.total} className="text-[15px] font-medium tabular-nums text-gray-900" />
             </div>
           </section>
 
           {/* Cliente y pago */}
           <section className="border-t border-gray-100 px-5 py-3">
-            <h3 className="mb-1 pt-1 text-[12px] font-semibold text-gray-900">Cliente</h3>
+            <h3 className="mb-1 pt-1 text-[12px] font-medium text-gray-900">Cliente</h3>
             <div className="divide-y divide-gray-100">
               {order.customerName && <CopyField label="Nombre" value={order.customerName} />}
               {order.customerEmail && <CopyField label="Email" value={order.customerEmail} />}
@@ -364,18 +440,18 @@ export function OrderDetailSheet({
                     setPayError('')
                     setPayOpen(true)
                   }}
-                  className="text-[13px] font-semibold text-emerald-700 transition-colors hover:text-emerald-800"
+                  className="text-[13px] font-medium text-emerald-700 transition-colors hover:text-emerald-800"
                 >
                   Marcar como pagada…
                 </button>
               ) : (
                 <div className="nb-pop rounded-xl border border-emerald-100 bg-emerald-50/70 p-3.5">
-                  <p className="text-[13px] font-semibold text-emerald-900">Marcar como pagada</p>
+                  <p className="text-[13px] font-medium text-emerald-900">Marcar como pagada</p>
                   <p className="mt-1 text-[12px] text-emerald-800/80">
                     Aprueba el pago <b>sin consultar al proveedor</b> y envía el mail con el QR al comprador. Usalo solo si ya
                     verificaste el cobro.
                   </p>
-                  <label className="mt-3 block text-[11px] font-semibold text-emerald-900" htmlFor="mark-paid-reason">
+                  <label className="mt-3 block text-[11px] font-medium text-emerald-900" htmlFor="mark-paid-reason">
                     Motivo (mínimo 8 caracteres)
                   </label>
                   <input
@@ -391,7 +467,7 @@ export function OrderDetailSheet({
                       type="button"
                       onClick={() => setPayOpen(false)}
                       disabled={paying}
-                      className="flex-1 rounded-lg border border-gray-200 bg-white px-3 py-2 text-[13px] font-semibold text-gray-600 transition-colors hover:bg-gray-50 disabled:opacity-60"
+                      className="flex-1 rounded-lg border border-gray-200 bg-white px-3 py-2 text-[13px] font-medium text-gray-600 transition-colors hover:bg-gray-50 disabled:opacity-60"
                     >
                       Volver
                     </button>
@@ -399,7 +475,7 @@ export function OrderDetailSheet({
                       type="button"
                       onClick={() => void confirmMarkPaid()}
                       disabled={paying || payReason.trim().length < 8}
-                      className="flex-1 rounded-lg bg-emerald-600 px-3 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-60"
+                      className="flex-1 rounded-lg bg-emerald-600 px-3 py-2 text-[13px] font-medium text-white transition-colors hover:bg-emerald-700 disabled:opacity-60"
                     >
                       {paying ? 'Confirmando…' : 'Confirmar pago'}
                     </button>
@@ -420,14 +496,14 @@ export function OrderDetailSheet({
                     setCancelError('')
                     setCancelStage('first')
                   }}
-                  className="text-[13px] font-semibold text-red-600 transition-colors hover:text-red-700"
+                  className="inline-flex h-10 w-full items-center justify-center rounded-xl bg-red-600 text-[13.5px] font-medium text-white shadow-[0_1px_2px_rgba(16,24,40,0.08)] transition-colors hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600/40 focus-visible:ring-offset-2"
                 >
                   Cancelar pedido…
                 </button>
               )}
               {cancelStage !== 'none' && (
                 <div className="nb-pop rounded-xl border border-red-100 bg-red-50/70 p-3.5">
-                  <p className="text-[13px] font-semibold text-red-800">
+                  <p className="text-[13px] font-medium text-red-800">
                     {cancelStage === 'first' ? '¿Cancelar este pedido?' : 'Confirmá una vez más'}
                   </p>
                   <p className="mt-1 text-[12px] text-red-700/80">
@@ -440,7 +516,7 @@ export function OrderDetailSheet({
                       type="button"
                       onClick={() => setCancelStage('none')}
                       disabled={cancelling}
-                      className="flex-1 rounded-lg border border-gray-200 bg-white px-3 py-2 text-[13px] font-semibold text-gray-600 transition-colors hover:bg-gray-50 disabled:opacity-60"
+                      className="flex-1 rounded-lg border border-gray-200 bg-white px-3 py-2 text-[13px] font-medium text-gray-600 transition-colors hover:bg-gray-50 disabled:opacity-60"
                     >
                       Volver
                     </button>
@@ -448,7 +524,7 @@ export function OrderDetailSheet({
                       type="button"
                       onClick={() => (cancelStage === 'first' ? setCancelStage('second') : void confirmCancel())}
                       disabled={cancelling}
-                      className="flex-1 rounded-lg bg-red-600 px-3 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-red-700 disabled:opacity-70"
+                      className="flex-1 rounded-lg bg-red-600 px-3 py-2 text-[13px] font-medium text-white transition-colors hover:bg-red-700 disabled:opacity-70"
                     >
                       {cancelStage === 'first' ? 'Sí, cancelar' : cancelling ? 'Cancelando…' : 'Sí, cancelar definitivamente'}
                     </button>

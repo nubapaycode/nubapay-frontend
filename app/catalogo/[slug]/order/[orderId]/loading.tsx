@@ -8,7 +8,7 @@ export default function Loading() {
       style={{ background: BUYER_COLORS.bg, fontFamily: BUYER_FONT, color: BUYER_COLORS.text }}
     >
       <Spinner size="lg" />
-      <p className="text-[14px] font-semibold">
+      <p className="text-[14px] font-medium">
         Cargando tu pedido...
       </p>
     </div>

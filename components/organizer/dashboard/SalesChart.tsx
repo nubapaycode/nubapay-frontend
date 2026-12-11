@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 
 import type { DashboardSeriesPoint } from '@/lib/organizerWorkspace'
 
-import { Money, formatCount } from './AnimatedNumber'
+import { Money, deltaPct, formatCount } from './AnimatedNumber'
+import { smoothPath } from './chartPath'
 
 export type ChartMetric = 'revenue' | 'orders' | 'avg'
 
@@ -16,7 +17,7 @@ export function pointValue(p: DashboardSeriesPoint, metric: ChartMetric, prev = 
   return orders ? revenue / orders : 0
 }
 
-const H = 220
+const H = 250
 const PAD = { top: 12, right: 8, bottom: 26, left: 52 }
 
 const COMPACT = new Intl.NumberFormat('es-AR', { notation: 'compact', maximumFractionDigits: 1 })
@@ -42,6 +43,9 @@ export function SalesChart({
   hiddenAmounts,
   view,
   onScrub,
+  emptyLabel = 'Todavía no hubo ventas en este período',
+  futureLabel = 'Resta de la noche',
+  emptyHint = 'Cuando entre un pedido, el gráfico se arma solo. Probá con otro período para ver ventas anteriores.',
 }: {
   points: DashboardSeriesPoint[]
   metric: ChartMetric
@@ -49,23 +53,35 @@ export function SalesChart({
   hiddenAmounts: boolean
   view: 'chart' | 'table'
   onScrub?: (index: number | null) => void
+  /** Texto cuando no hay ninguna venta en la serie (en vez de una línea plana en $0). */
+  emptyLabel?: string
+  /** Rótulo de la zona de franjas que todavía no llegaron (`future`). */
+  futureLabel?: string
+  /** Bajada del estado vacío. */
+  emptyHint?: string
 }) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(640)
   const [hover, setHover] = useState<number | null>(null)
 
-  useEffect(() => {
-    const el = wrapRef.current
+  // Ref con callback: el gráfico aparece recién cuando hay ventas (o al volver de la tabla), y ahí hay que medirlo.
+  const observerRef = useRef<ResizeObserver | null>(null)
+  const setWrap = useCallback((el: HTMLDivElement | null) => {
+    wrapRef.current = el
+    observerRef.current?.disconnect()
+    observerRef.current = null
     if (!el || typeof ResizeObserver === 'undefined') return
     const ro = new ResizeObserver(entries => {
       const w = entries[0]?.contentRect.width
       if (w) setWidth(w)
     })
     ro.observe(el)
-    return () => ro.disconnect()
+    observerRef.current = ro
   }, [])
 
-  const safePoints = points.length ? points : Array.from({ length: 8 }, (_, i) => ({ label: `${i}h`, revenue: 0, orders: 0 }))
+  const safePoints: DashboardSeriesPoint[] = points.length
+    ? points
+    : Array.from({ length: 8 }, (_, i) => ({ label: `${i}h`, revenue: 0, orders: 0 }))
   const values = safePoints.map(p => pointValue(p, metric))
   const prevValues = showComparison ? safePoints.map(p => pointValue(p, metric, true)) : []
   const maxY = niceMax(Math.max(...values, ...prevValues, 0))
@@ -75,9 +91,13 @@ export function SalesChart({
   const x = (i: number) => PAD.left + (i / Math.max(safePoints.length - 1, 1)) * innerW
   const y = (v: number) => PAD.top + (1 - v / maxY) * innerH
 
-  const linePath = (vals: number[]) => vals.map((v, i) => `${i === 0 ? 'M' : 'L'} ${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ')
-  const mainPath = linePath(values)
-  const areaPath = `${mainPath} L ${x(values.length - 1)} ${PAD.top + innerH} L ${x(0)} ${PAD.top + innerH} Z`
+  const linePath = (vals: number[]) => smoothPath(vals.map((v, i) => [x(i), y(v)] as const))
+  // Las franjas que todavía no llegaron (el resto de la noche) no tienen línea propia: solo la comparación.
+  const firstFuture = safePoints.findIndex(p => p.future)
+  const pastCount = firstFuture < 0 ? safePoints.length : Math.max(firstFuture, 1)
+  const pastValues = values.slice(0, pastCount)
+  const mainPath = linePath(pastValues)
+  const areaPath = `${mainPath} L ${x(pastCount - 1)} ${PAD.top + innerH} L ${x(0)} ${PAD.top + innerH} Z`
 
   // Clave que reinicia la animación de trazado cuando cambian los datos o la métrica.
   const drawKey = `${metric}-${values.join(',')}`
@@ -104,16 +124,16 @@ export function SalesChart({
         <table className="w-full text-[13px]">
           <thead className="sticky top-0 bg-white text-left text-[11px] text-gray-400">
             <tr>
-              <th className="py-2 font-semibold">Período</th>
-              <th className="py-2 text-right font-semibold">Actual</th>
-              {showComparison && <th className="py-2 text-right font-semibold">Anterior</th>}
+              <th className="py-2 font-medium">Período</th>
+              <th className="py-2 text-right font-medium">Actual</th>
+              {showComparison && <th className="py-2 text-right font-medium">Anterior</th>}
             </tr>
           </thead>
           <tbody className="tabular-nums">
             {safePoints.map((p, i) => (
               <tr key={`${p.label}-${i}`} className="border-t border-gray-100">
                 <td className="py-2 text-gray-500">{p.label}</td>
-                <td className="py-2 text-right font-semibold text-gray-900">{formatValue(values[i], metric, hiddenAmounts)}</td>
+                <td className="py-2 text-right font-medium text-gray-900">{formatValue(values[i], metric, hiddenAmounts)}</td>
                 {showComparison && (
                   <td className="py-2 text-right text-gray-400">{formatValue(prevValues[i], metric, hiddenAmounts)}</td>
                 )}
@@ -125,13 +145,33 @@ export function SalesChart({
     )
   }
 
+  const isEmpty = pastValues.every(v => v === 0) && prevValues.every(v => v === 0)
+  if (isEmpty) {
+    return (
+      <div className="flex items-center gap-8 rounded-xl" style={{ height: H }}>
+        <div className="max-w-[320px]">
+          <p className="text-[15px] font-medium text-gray-900">{emptyLabel}</p>
+          <p className="mt-1 text-[13px] leading-relaxed text-gray-500">{emptyHint}</p>
+        </div>
+        <svg viewBox="0 0 520 120" className="hidden h-[120px] flex-1 sm:block" preserveAspectRatio="none" aria-hidden>
+          {[18, 30, 22, 46, 38, 60, 52, 70].map((h, i) => (
+            <rect key={i} x={12 + i * 64} y={110 - h} width={30} height={h} rx={5} fill="#F2F2EF" />
+          ))}
+          <line x1={0} x2={520} y1={110.5} y2={110.5} stroke="#E6E6E1" />
+        </svg>
+      </div>
+    )
+  }
+
   const hp = hover != null ? safePoints[hover] : null
+  const hoverFuture = hover != null && hover >= pastCount
+  const hoverDelta = hover != null && showComparison && !hoverFuture ? deltaPct(values[hover], prevValues[hover]) : null
   // El tooltip va al costado de la línea de cruce (no encima del cursor) y se da vuelta cerca del borde.
-  const tooltipLeft = hover != null ? (x(hover) + 172 > width ? x(hover) - 172 : x(hover) + 12) : 0
+  const tooltipLeft = hover != null ? (x(hover) + 204 > width ? x(hover) - 204 : x(hover) + 14) : 0
 
   return (
     <div
-      ref={wrapRef}
+      ref={setWrap}
       className="relative select-none outline-none focus-visible:ring-2 focus-visible:ring-gray-900/10 rounded-lg"
       tabIndex={0}
       role="img"
@@ -157,8 +197,8 @@ export function SalesChart({
       <svg width={width} height={H} className="block w-full overflow-visible" aria-hidden>
         <defs>
           <linearGradient id="nb-sales-area" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#111827" stopOpacity="0.09" />
-            <stop offset="100%" stopColor="#111827" stopOpacity="0" />
+            <stop offset="0%" stopColor="#0A0A0F" stopOpacity="0.10" />
+            <stop offset="100%" stopColor="#0A0A0F" stopOpacity="0" />
           </linearGradient>
         </defs>
 
@@ -169,7 +209,7 @@ export function SalesChart({
               x2={width - PAD.right}
               y1={y(t)}
               y2={y(t)}
-              stroke="#F1F1F3"
+              stroke={t === 0 ? '#E6E6E1' : '#F0F0EC'}
               strokeDasharray={t === 0 ? undefined : '3 4'}
             />
             <text x={PAD.left - 10} y={y(t) + 3.5} textAnchor="end" className="fill-gray-400 text-[10px] tabular-nums">
@@ -195,11 +235,26 @@ export function SalesChart({
           ) : null
         })}
 
+        {pastCount < safePoints.length && (
+          <g>
+            <rect
+              x={x(pastCount - 1)}
+              y={PAD.top}
+              width={Math.max(width - PAD.right - x(pastCount - 1), 0)}
+              height={innerH}
+              fill="#FAFAF8"
+            />
+            <text x={x(pastCount - 1) + 10} y={PAD.top + 14} className="fill-gray-400 text-[11px]">
+              {futureLabel}
+            </text>
+          </g>
+        )}
+
         {showComparison && (
           <path
             d={linePath(prevValues)}
             fill="none"
-            stroke="#C4C4CC"
+            stroke="#9A9AA4"
             strokeWidth={1.5}
             strokeDasharray="4 4"
             strokeLinecap="round"
@@ -213,7 +268,7 @@ export function SalesChart({
           d={mainPath}
           pathLength={1}
           fill="none"
-          stroke="#111827"
+          stroke="#0A0A0F"
           strokeWidth={2}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -222,36 +277,52 @@ export function SalesChart({
 
         {hover != null && (
           <g>
-            <line x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={PAD.top + innerH} stroke="#111827" strokeOpacity={0.15} />
+            <line x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={PAD.top + innerH} stroke="#0A0A0F" strokeOpacity={0.18} />
             {showComparison && (
-              <circle cx={x(hover)} cy={y(prevValues[hover])} r={4} fill="#C4C4CC" stroke="#fff" strokeWidth={2} />
+              <circle cx={x(hover)} cy={y(prevValues[hover])} r={3.5} fill="#fff" stroke="#9A9AA4" strokeWidth={1.5} />
             )}
-            <circle cx={x(hover)} cy={y(values[hover])} r={5} fill="#111827" stroke="#fff" strokeWidth={2} />
+            {!hoverFuture && <circle cx={x(hover)} cy={y(values[hover])} r={4.5} fill="#fff" stroke="#0A0A0F" strokeWidth={2} />}
           </g>
         )}
       </svg>
 
       {hp && hover != null && (
         <div
-          className="pointer-events-none absolute top-0 z-10 w-40 rounded-xl border border-gray-200 bg-white/95 px-3 py-2 text-[12px] shadow-[0_8px_24px_-6px_rgba(16,24,40,0.16)] backdrop-blur"
+          className="pointer-events-none absolute top-0 z-10 w-[190px] rounded-xl border border-line bg-white px-3 py-2.5 text-[12px] shadow-[0_8px_24px_-8px_rgba(16,24,40,0.18)]"
           style={{ left: tooltipLeft }}
         >
-          <p className="mb-1 font-semibold text-gray-500">{hp.label}</p>
-          <div className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5 text-gray-500">
-              <span className="h-0.5 w-3 rounded-full bg-gray-900" aria-hidden />
-              Actual
-            </span>
-            <span className="font-semibold tabular-nums text-gray-900">{formatValue(values[hover], metric, hiddenAmounts)}</span>
-          </div>
-          {showComparison && (
-            <div className="mt-0.5 flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-gray-400">
-                <span className="h-0 w-3 border-t-[1.5px] border-dashed border-gray-400" aria-hidden />
-                Anterior
+          <p className="mb-1.5 text-gray-400">{hp.label}</p>
+          {hoverFuture ? (
+            <p className="text-gray-500">Todavía no llegó</p>
+          ) : (
+            <div className="flex items-center justify-between gap-3">
+              <span className="flex items-center gap-1.5 text-gray-700">
+                <span className="h-0.5 w-3 rounded-full bg-gray-900" aria-hidden />
+                Este evento
               </span>
-              <span className="tabular-nums text-gray-500">{formatValue(prevValues[hover], metric, hiddenAmounts)}</span>
+              <span className="font-medium tabular-nums text-gray-900">{formatValue(values[hover], metric, hiddenAmounts)}</span>
             </div>
+          )}
+          {showComparison && (
+            <>
+              <div className="mt-1 flex items-center justify-between gap-3">
+                <span className="flex items-center gap-1.5 text-gray-500">
+                  <span className="h-0 w-3 border-t-[1.5px] border-dashed border-gray-400" aria-hidden />
+                  Anterior
+                </span>
+                <span className="tabular-nums text-gray-500">{formatValue(prevValues[hover], metric, hiddenAmounts)}</span>
+              </div>
+              {hoverDelta != null && (
+                <p
+                  className={`mt-2 border-t border-gray-100 pt-1.5 tabular-nums ${
+                    Math.round(hoverDelta) > 0 ? 'text-emerald-700' : Math.round(hoverDelta) < 0 ? 'text-red-600' : 'text-gray-500'
+                  }`}
+                >
+                  {Math.round(hoverDelta) > 0 ? '+' : ''}
+                  {Math.round(hoverDelta)}% contra el anterior
+                </p>
+              )}
+            </>
           )}
         </div>
       )}

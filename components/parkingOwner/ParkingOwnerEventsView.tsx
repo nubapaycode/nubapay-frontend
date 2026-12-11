@@ -45,6 +45,8 @@ import {
 } from '@/lib/parkingOwner'
 import type { OrganizerEventRow } from '@/lib/types/organizer'
 import { cn } from '@/lib/utils'
+import { SkeletonRegion } from '@/components/organizer/skeletons'
+import { Skeleton } from '@/components/ui/Skeleton'
 
 const PAGE_SIZE = 20
 
@@ -62,11 +64,11 @@ const COPY_ERROR = 'No se pudo copiar. Copiá el enlace manualmente.'
 // ── Estilos compartidos ────────────────────────────────────────────────────────
 
 const btnPrimary =
-  'inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-gray-900 px-4 text-[13px] font-semibold text-white transition-colors hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50 sm:h-9'
+  'inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-gray-900 px-4 text-[13px] font-medium text-white transition-colors hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50 sm:h-9'
 const btnSecondary =
-  'inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white px-4 text-[13px] font-semibold text-gray-700 transition-colors hover:bg-gray-50 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-50 sm:h-9'
+  'inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white px-4 text-[13px] font-medium text-gray-700 transition-colors hover:bg-gray-50 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-50 sm:h-9'
 const btnGhost =
-  'inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-[13px] font-semibold text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-50 sm:h-9'
+  'inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-[13px] font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-50 sm:h-9'
 const surface = 'rounded-2xl border border-gray-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]'
 
 // ── Fechas ─────────────────────────────────────────────────────────────────────
@@ -165,10 +167,10 @@ function DateTile({ iso, muted }: { iso: string | null; muted?: boolean }) {
     >
       {d ? (
         <>
-          <span className={cn('text-[10px] font-semibold uppercase tracking-wide', muted ? 'text-gray-400' : 'text-gray-500')}>
+          <span className={cn('text-[10px] font-medium uppercase tracking-wide', muted ? 'text-gray-400' : 'text-gray-500')}>
             {fmt(d, { month: 'short' })}
           </span>
-          <span className="mt-0.5 text-[18px] font-semibold tabular-nums tracking-tight">{d.getDate()}</span>
+          <span className="mt-0.5 text-[18px] font-medium tabular-nums tracking-tight">{d.getDate()}</span>
         </>
       ) : (
         <span className="text-[16px] text-gray-300">—</span>
@@ -190,7 +192,7 @@ function TimingChip({ timing }: { timing: Timing | null }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-semibold',
+        'inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-medium',
         timing.tone === 'live' && 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200',
         timing.tone === 'soon' && 'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200',
         timing.tone === 'future' && 'bg-gray-100 text-gray-600',
@@ -319,7 +321,7 @@ function RequestFormPanel({
     <section aria-labelledby="request-form-title" className={cn(surface, 'overflow-hidden')}>
       <div className="flex items-start justify-between gap-3 p-5 pb-4">
         <div className="min-w-0">
-          <h2 id="request-form-title" className="text-[13px] font-semibold text-gray-900">
+          <h2 id="request-form-title" className="text-[13px] font-medium text-gray-900">
             Formulario de solicitudes
           </h2>
           <p className="mt-0.5 text-[12px] leading-relaxed text-gray-500">
@@ -364,7 +366,7 @@ function RequestFormPanel({
                 onKeyDown={e => {
                   if (e.key === 'Escape') setEditing(false)
                 }}
-                className="min-w-0 flex-1 px-3 py-2 text-[16px] font-semibold text-gray-900 outline-none sm:text-[14px]"
+                className="min-w-0 flex-1 px-3 py-2 text-[16px] font-medium text-gray-900 outline-none sm:text-[14px]"
               />
             </div>
             {error ? (
@@ -399,7 +401,7 @@ function RequestFormPanel({
                 type="button"
                 onClick={() => void copy()}
                 className={cn(
-                  'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-semibold transition-colors',
+                  'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium transition-colors',
                   copied ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-900 text-white hover:bg-gray-800',
                 )}
               >
@@ -435,14 +437,14 @@ function HowItWorks() {
   ]
   return (
     <details className="group rounded-2xl border border-gray-200/80 p-5 lg:pointer-events-none" open>
-      <summary className="flex cursor-pointer list-none items-center justify-between text-[13px] font-semibold text-gray-900 [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center justify-between text-[13px] font-medium text-gray-900 [&::-webkit-details-marker]:hidden">
         Cómo funciona
         <ChevronRight size={15} className="text-gray-400 transition-transform group-open:rotate-90 lg:hidden" aria-hidden />
       </summary>
       <ol className="mt-3 space-y-3">
         {steps.map((s, i) => (
           <li key={s.title} className="flex gap-3">
-            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-gray-900 text-[11px] font-semibold text-white">
+            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-gray-900 text-[11px] font-medium text-white">
               {i + 1}
             </span>
             <div className="min-w-0">
@@ -474,7 +476,7 @@ function ApprovedRow({ item }: { item: ParkingOwnerEventItem }) {
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <h3
               className={cn(
-                'min-w-0 max-w-full truncate text-[14px] font-semibold',
+                'min-w-0 max-w-full truncate text-[14px] font-medium',
                 past ? 'text-gray-500' : 'text-gray-900',
               )}
             >
@@ -511,7 +513,7 @@ function ContactLinks({ submission }: { submission: EventSubmission }) {
     'inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[12px] font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900'
   return (
     <div className="-mx-2 flex flex-wrap items-center gap-y-0.5">
-      <span className="px-2 text-[12px] font-semibold text-gray-900">{submission.organizer_name}</span>
+      <span className="px-2 text-[12px] font-medium text-gray-900">{submission.organizer_name}</span>
       <a href={`mailto:${submission.organizer_email}`} className={link}>
         <Mail size={13} aria-hidden />
         <span className="max-w-[220px] truncate sm:max-w-[260px]">{submission.organizer_email}</span>
@@ -540,7 +542,7 @@ function Description({ text }: { text: string }) {
         <button
           type="button"
           onClick={() => setOpen(o => !o)}
-          className="mt-0.5 text-[12px] font-semibold text-gray-900 hover:underline"
+          className="mt-0.5 text-[12px] font-medium text-gray-900 hover:underline"
         >
           {open ? 'Ver menos' : 'Ver más'}
         </button>
@@ -568,7 +570,7 @@ function PendingRow({
         <Cover src={submission.cover_image_url} iso={submission.starts_at} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h3 className="text-[14px] font-semibold text-gray-900">{submission.event_name}</h3>
+            <h3 className="text-[14px] font-medium text-gray-900">{submission.event_name}</h3>
             <TimingChip timing={timing} />
           </div>
           <p className="mt-0.5 text-[12px] text-gray-500">
@@ -606,7 +608,7 @@ function RejectedRow({ submission }: { submission: EventSubmission }) {
       <div className="flex gap-3 sm:gap-4">
         <Cover src={submission.cover_image_url} iso={submission.starts_at} muted />
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[14px] font-semibold text-gray-600">{submission.event_name}</h3>
+          <h3 className="truncate text-[14px] font-medium text-gray-600">{submission.event_name}</h3>
           <p className="mt-0.5 text-[12px] text-gray-500">
             <span className="block sm:inline">{formatWhen(submission.starts_at, submission.ends_at)}</span>
             {reviewed && (
@@ -632,17 +634,32 @@ function RejectedRow({ submission }: { submission: EventSubmission }) {
 
 function ListSkeleton() {
   return (
-    <ul aria-hidden className="divide-y divide-gray-100">
-      {[0, 1, 2].map(i => (
-        <li key={i} className="flex items-center gap-4 px-4 py-3.5 sm:px-5">
-          <span className="size-12 shrink-0 animate-pulse rounded-xl bg-gray-100" />
-          <span className="flex-1 space-y-2">
-            <span className="block h-3.5 w-2/5 animate-pulse rounded bg-gray-100" />
-            <span className="block h-3 w-3/5 animate-pulse rounded bg-gray-100" />
-          </span>
-        </li>
-      ))}
-    </ul>
+    <SkeletonRegion label="Cargando eventos">
+      <ul className="divide-y divide-gray-100">
+        {[
+          ['w-44', 'w-56'],
+          ['w-32', 'w-48'],
+          ['w-52', 'w-40'],
+          ['w-36', 'w-52'],
+        ].map(([w1, w2], i) => (
+          <li key={i} className="flex items-center gap-3 px-4 py-3.5 sm:gap-4 sm:px-5">
+            <Skeleton className="size-12 shrink-0 rounded-xl" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="flex items-center gap-2">
+                <Skeleton className={`h-3.5 ${w1}`} />
+                {i % 2 === 0 && <Skeleton className="h-5 w-16 rounded-full" />}
+              </div>
+              <Skeleton className={`h-3 ${w2}`} />
+            </div>
+            <div className="hidden space-y-1.5 text-right sm:block">
+              <Skeleton className="ml-auto h-3.5 w-16" />
+              <Skeleton className="ml-auto h-2.5 w-20" />
+            </div>
+            <Skeleton className="size-4 shrink-0 rounded" />
+          </li>
+        ))}
+      </ul>
+    </SkeletonRegion>
   )
 }
 
@@ -695,7 +712,7 @@ function EventsEmptyState({
       <span className="mb-4 flex size-12 items-center justify-center rounded-2xl bg-gray-100 text-gray-500" aria-hidden>
         <content.Icon size={22} strokeWidth={1.75} />
       </span>
-      <p className="text-[15px] font-semibold tracking-tight text-gray-900">{content.title}</p>
+      <p className="text-[15px] font-medium tracking-tight text-gray-900">{content.title}</p>
       <p className="mx-auto mt-1 max-w-sm text-[13px] leading-relaxed text-gray-500">{content.text}</p>
 
       {tab === 'approved' && (
@@ -784,7 +801,7 @@ function NewEventModal({
 
   const input =
     'w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-[16px] text-gray-900 outline-none transition sm:text-[14px] focus:border-gray-400 focus:shadow-[0_0_0_3px_rgba(17,24,39,0.06)]'
-  const label = 'flex flex-col gap-1.5 text-[13px] font-semibold text-gray-700'
+  const label = 'flex flex-col gap-1.5 text-[13px] font-medium text-gray-700'
 
   return (
     <Modal isOpen={open} onClose={close} title="Nuevo evento" className="max-w-lg">
@@ -971,12 +988,12 @@ export function ParkingOwnerEventsView() {
                 <Clock size={16} />
               </span>
               <span className="min-w-0 flex-1 text-[13px] text-amber-900">
-                <span className="font-semibold">
+                <span className="font-medium">
                   {counts.pending === 1 ? '1 solicitud espera' : `${counts.pending} solicitudes esperan`} tu revisión
                 </span>
                 <span className="hidden text-amber-800/80 sm:inline"> · los organizadores no pueden vender hasta que las apruebes</span>
               </span>
-              <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-amber-900">
+              <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-medium text-amber-900">
                 Revisar
                 <ArrowRight size={14} className="transition-transform group-hover:translate-x-0.5" aria-hidden />
               </span>
@@ -992,12 +1009,12 @@ export function ParkingOwnerEventsView() {
                 <Check size={16} />
               </span>
               <p className="min-w-0 flex-1 basis-[calc(100%-5rem)] text-[13px] text-emerald-900 sm:basis-auto">
-                <span className="font-semibold">&ldquo;{justApproved.name}&rdquo; {justVerb}:</span> ya podés gestionarlo en
+                <span className="font-medium">&ldquo;{justApproved.name}&rdquo; {justVerb}:</span> ya podés gestionarlo en
                 Aprobados.
               </p>
               <Link
                 href={eventPanelHref(justApproved)}
-                className="order-last inline-flex shrink-0 items-center gap-1 pl-11 text-[13px] font-semibold text-emerald-900 hover:underline sm:order-none sm:pl-0"
+                className="order-last inline-flex shrink-0 items-center gap-1 pl-11 text-[13px] font-medium text-emerald-900 hover:underline sm:order-none sm:pl-0"
               >
                 Abrir evento
                 <ArrowRight size={14} aria-hidden />
@@ -1027,7 +1044,7 @@ export function ParkingOwnerEventsView() {
                       aria-selected={selected}
                       onClick={() => changeTab(t.key)}
                       className={cn(
-                        '-mb-px inline-flex flex-1 items-center justify-center gap-1 whitespace-nowrap border-b-2 px-1 pb-2.5 pt-1 text-[13px] font-semibold transition-colors sm:flex-none sm:justify-start sm:gap-2 sm:px-2.5',
+                        '-mb-px inline-flex flex-1 items-center justify-center gap-1 whitespace-nowrap border-b-2 px-1 pb-2.5 pt-1 text-[13px] font-medium transition-colors sm:flex-none sm:justify-start sm:gap-2 sm:px-2.5',
                         selected ? 'border-gray-900 text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-800',
                       )}
                     >
@@ -1056,7 +1073,7 @@ export function ParkingOwnerEventsView() {
                 <button
                   type="button"
                   onClick={reload}
-                  className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-semibold text-red-700 hover:underline"
+                  className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-medium text-red-700 hover:underline"
                 >
                   <RotateCw size={13} aria-hidden />
                   Reintentar

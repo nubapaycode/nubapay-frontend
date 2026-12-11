@@ -23,13 +23,13 @@ export function QRDisplay({ orderId, eventId, catalogSlug }: QRDisplayProps) {
   return (
     <div className="flex flex-col items-center gap-6 text-center w-full max-w-sm">
       <div>
-        <span className="inline-block bg-green-100 text-green-700 text-sm font-semibold px-4 py-1 rounded-full">
+        <span className="inline-block bg-green-100 text-green-700 text-sm font-medium px-4 py-1 rounded-full">
           Listo para retirar
         </span>
       </div>
 
       <div>
-        <p className="text-xl font-semibold text-gray-900">Tu código de retiro</p>
+        <p className="text-xl font-medium text-gray-900">Tu código de retiro</p>
         <p className="text-sm text-gray-400 mt-1">Mostrá este QR al retirar tu pedido</p>
       </div>
 
@@ -47,7 +47,7 @@ export function QRDisplay({ orderId, eventId, catalogSlug }: QRDisplayProps) {
 
       <button
         onClick={() => router.push(orderRelativePath)}
-        className="w-full rounded-full border border-gray-200 text-sm font-semibold text-gray-700 py-3 hover:bg-gray-50 transition-colors"
+        className="w-full rounded-full border border-gray-200 text-sm font-medium text-gray-700 py-3 hover:bg-gray-50 transition-colors"
       >
         Ver detalle del pedido
       </button>

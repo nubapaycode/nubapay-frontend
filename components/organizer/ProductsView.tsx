@@ -1,12 +1,16 @@
 'use client'
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { BadgePercent, Boxes, ListTree, Package, Search, X } from 'lucide-react'
+import { BadgePercent, Boxes, ListTree, Minus, Package, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
 
+import { DateTimeField } from '@/components/organizer/DateTimeField'
+import { ComboSavings, DrawerField, PhotoField, PriceInput, fieldClass } from '@/components/organizer/catalog/CatalogDrawerParts'
 import { CatalogItemRow, NewItemMenu } from '@/components/organizer/catalog/CatalogParts'
 import { Modal } from '@/components/ui/Modal'
+import { OverlayBackdrop } from '@/components/ui/OverlayBackdrop'
 import { PaginationBar } from '@/components/ui/PaginationBar'
 import { Spinner } from '@/components/ui/Spinner'
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useToast } from '@/components/ui/Toast'
 import {
   createCategory,
@@ -32,8 +36,10 @@ import {
   clearWorkspaceProductImage,
   uploadWorkspaceProductImage,
 } from '@/lib/supabase/uploadProductImage'
-import { formatPrice } from '@/lib/utils'
+import { cn, formatPrice } from '@/lib/utils'
 import { ORGANIZER_ACCENT_BACKGROUND, ORGANIZER_ACCENT_FOREGROUND, organizerAccentFilledButtonStyle } from '@/lib/organizerAccentCss'
+import { usePageTitleClass } from '@/components/organizer/PageTitleContext'
+import { SkeletonRegion, TabsSkeleton, ToolbarSkeleton } from '@/components/organizer/skeletons'
 
 function ToggleSwitch({
   checked,
@@ -131,7 +137,7 @@ function NubaSelect({
           cursor: disabled ? 'not-allowed' : 'pointer',
           opacity: disabled ? 0.6 : 1,
           textAlign: 'left',
-          boxShadow: open ? '0 0 0 3px rgba(0,0,0,0.06)' : 'none',
+          boxShadow: open ? '0 0 0 4px rgba(17,24,39,0.05)' : 'none',
           transition: 'border-color 0.15s, box-shadow 0.15s',
           outline: 'none',
           boxSizing: 'border-box',
@@ -187,7 +193,7 @@ function NubaSelect({
                   borderRadius: '10px',
                   padding: '9px 12px',
                   fontSize: '13px',
-                  fontWeight: selected ? 600 : 400,
+                  fontWeight: selected ? 500 : 400,
                   color: selected ? ORGANIZER_ACCENT_FOREGROUND : '#0A0A0F',
                   cursor: 'pointer',
                   textAlign: 'left',
@@ -208,301 +214,6 @@ function NubaSelect({
   )
 }
 
-const MONTH_NAMES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
-const DAY_NAMES = ['Lu','Ma','Mi','Ju','Vi','Sa','Do']
-
-function DateTimeField({
-  value,
-  onChange,
-  disabled,
-  placeholder = 'Sin fecha',
-}: {
-  value: string
-  onChange: (v: string) => void
-  disabled?: boolean
-  placeholder?: string
-}) {
-  const wrapperRef = useRef<HTMLDivElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const [open, setOpen] = useState(false)
-  const [popoverPos, setPopoverPos] = useState<{ top: number; left: number; width: number } | null>(null)
-  const today = new Date()
-
-  const parsed = value ? new Date(value) : null
-  const valid = parsed && !Number.isNaN(parsed.getTime()) ? parsed : null
-
-  const [viewYear, setViewYear] = useState(valid?.getFullYear() ?? today.getFullYear())
-  const [viewMonth, setViewMonth] = useState(valid?.getMonth() ?? today.getMonth())
-  const [selYear, setSelYear] = useState<number | null>(valid?.getFullYear() ?? null)
-  const [selMonth, setSelMonth] = useState<number | null>(valid?.getMonth() ?? null)
-  const [selDay, setSelDay] = useState<number | null>(valid?.getDate() ?? null)
-  const [selHour, setSelHour] = useState(valid ? String(valid.getHours()).padStart(2, '0') : '00')
-  const [selMin, setSelMin] = useState(valid ? String(valid.getMinutes()).padStart(2, '0') : '00')
-
-  const formatted = valid
-    ? valid.toLocaleString('es-AR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-    : null
-
-  const openPicker = () => {
-    if (disabled) return
-    const v = value ? new Date(value) : null
-    const pv = v && !Number.isNaN(v.getTime()) ? v : null
-    setViewYear(pv?.getFullYear() ?? today.getFullYear())
-    setViewMonth(pv?.getMonth() ?? today.getMonth())
-    setSelYear(pv?.getFullYear() ?? null)
-    setSelMonth(pv?.getMonth() ?? null)
-    setSelDay(pv?.getDate() ?? null)
-    setSelHour(pv ? String(pv.getHours()).padStart(2, '0') : '00')
-    setSelMin(pv ? String(pv.getMinutes()).padStart(2, '0') : '00')
-    if (triggerRef.current) {
-      const rect = triggerRef.current.getBoundingClientRect()
-      const popoverWidth = 272
-      const spaceBelow = window.innerHeight - rect.bottom
-      const top = spaceBelow >= 320 ? rect.bottom + 6 : rect.top - 6 - 320
-      const left = Math.min(rect.left, window.innerWidth - popoverWidth - 8)
-      setPopoverPos({ top, left, width: popoverWidth })
-    }
-    setOpen(true)
-  }
-
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: MouseEvent) => { if (!wrapperRef.current?.contains(e.target as Node)) setOpen(false) }
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey) }
-  }, [open])
-
-  const prevMonth = () => {
-    if (viewMonth === 0) { setViewMonth(11); setViewYear(y => y - 1) }
-    else setViewMonth(m => m - 1)
-  }
-  const nextMonth = () => {
-    if (viewMonth === 11) { setViewMonth(0); setViewYear(y => y + 1) }
-    else setViewMonth(m => m + 1)
-  }
-
-  // Build calendar grid (Mon-first)
-  const firstDow = new Date(viewYear, viewMonth, 1).getDay()
-  const offset = (firstDow + 6) % 7
-  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate()
-  const cells: (number | null)[] = [
-    ...Array(offset).fill(null),
-    ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
-  ]
-  while (cells.length % 7 !== 0) cells.push(null)
-
-  const handleDayClick = (day: number) => {
-    setSelYear(viewYear); setSelMonth(viewMonth); setSelDay(day)
-  }
-
-  const handleConfirm = () => {
-    if (selYear === null || selMonth === null || selDay === null) return
-    const h = Math.min(23, Math.max(0, Number(selHour) || 0))
-    const m = Math.min(59, Math.max(0, Number(selMin) || 0))
-    const dateStr = `${selYear}-${String(selMonth + 1).padStart(2, '0')}-${String(selDay).padStart(2, '0')}`
-    onChange(`${dateStr}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`)
-    setOpen(false)
-  }
-
-  const isSelected = (day: number) => selDay === day && selMonth === viewMonth && selYear === viewYear
-  const isToday = (day: number) => day === today.getDate() && viewMonth === today.getMonth() && viewYear === today.getFullYear()
-
-  return (
-    <div ref={wrapperRef} style={{ position: 'relative', width: '100%' }}>
-      {/* Trigger */}
-      <button
-        ref={triggerRef}
-        type="button"
-        disabled={disabled}
-        onClick={openPicker}
-        style={{
-          width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px',
-          borderRadius: '12px', border: `1px solid ${open ? '#0A0A0F' : 'rgba(0,0,0,0.1)'}`,
-          background: '#FAFAFA', padding: '10px 14px', fontSize: '13px',
-          color: formatted ? '#0A0A0F' : '#C8C8D0',
-          cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.6 : 1,
-          boxSizing: 'border-box', textAlign: 'left', outline: 'none',
-          boxShadow: open ? '0 0 0 3px rgba(0,0,0,0.06)' : 'none',
-          transition: 'border-color 0.15s, box-shadow 0.15s',
-        }}
-      >
-        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
-          {formatted ?? placeholder}
-        </span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
-          {value && !disabled && (
-            <span
-              role="button"
-              aria-label="Quitar fecha"
-              style={{ cursor: 'pointer', color: '#C8C8D0', display: 'flex', alignItems: 'center', padding: '2px', borderRadius: '4px' }}
-              onPointerDown={e => { e.stopPropagation(); onChange(''); setOpen(false) }}
-            >
-              <svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg>
-            </span>
-          )}
-          <svg width="13" height="13" viewBox="0 0 14 14" fill="none" style={{ color: open ? '#0A0A0F' : '#9A9AA8', transition: 'color 0.15s' }}>
-            <rect x="1.5" y="2.5" width="11" height="10" rx="1.5" stroke="currentColor" strokeWidth="1.3"/>
-            <path d="M4.5 1v3M9.5 1v3M1.5 6h11" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
-          </svg>
-        </span>
-      </button>
-
-      {/* Popover — fixed para escapar del overflow:hidden del Modal */}
-      {open && popoverPos && (
-        <div
-          style={{
-            position: 'fixed',
-            top: popoverPos.top,
-            left: popoverPos.left,
-            width: popoverPos.width,
-            zIndex: 200,
-            background: '#FFFFFF', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '16px',
-            boxShadow: '0 12px 32px rgba(0,0,0,0.14)', padding: '16px',
-            animation: 'nb-select-pop 0.15s cubic-bezier(0.16,1,0.3,1)',
-            fontFamily: "var(--font-geist-sans), sans-serif",
-          }}
-        >
-          {/* Month navigation */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-            <button type="button" onClick={prevMonth} style={{ width: '28px', height: '28px', borderRadius: '8px', border: 'none', background: '#F5F5F7', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6B7280' }}>
-              <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M7.5 2L3.5 6l4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg>
-            </button>
-            <span style={{ fontSize: '13px', fontWeight: 600, color: '#0A0A0F', letterSpacing: '-0.01em' }}>
-              {MONTH_NAMES[viewMonth]} {viewYear}
-            </span>
-            <button type="button" onClick={nextMonth} style={{ width: '28px', height: '28px', borderRadius: '8px', border: 'none', background: '#F5F5F7', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6B7280' }}>
-              <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M4.5 2l4 4-4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg>
-            </button>
-          </div>
-
-          {/* Day names */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', marginBottom: '4px' }}>
-            {DAY_NAMES.map(d => (
-              <div key={d} style={{ textAlign: 'center', fontSize: '10px', fontWeight: 600, color: '#C8C8D0', padding: '4px 0', letterSpacing: '0.02em' }}>{d}</div>
-            ))}
-          </div>
-
-          {/* Day cells */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '2px' }}>
-            {cells.map((day, i) => {
-              if (!day) return <div key={`e-${i}`} />
-              const sel = isSelected(day)
-              const tod = isToday(day)
-              return (
-                <button
-                  key={day}
-                  type="button"
-                  onClick={() => handleDayClick(day)}
-                  style={{
-                    width: '100%', aspectRatio: '1', borderRadius: '8px', border: 'none',
-                    background: sel ? ORGANIZER_ACCENT_BACKGROUND : 'transparent',
-                    color: sel ? ORGANIZER_ACCENT_FOREGROUND : tod ? '#0A0A0F' : '#374151',
-                    fontSize: '12px', fontWeight: sel || tod ? 600 : 400,
-                    cursor: 'pointer',
-                    outline: tod && !sel ? `1.5px solid rgba(0,0,0,0.15)` : 'none',
-                    transition: 'background 0.1s',
-                  }}
-                  onMouseEnter={e => { if (!sel) e.currentTarget.style.background = '#F5F5F7' }}
-                  onMouseLeave={e => { if (!sel) e.currentTarget.style.background = 'transparent' }}
-                >
-                  {day}
-                </button>
-              )
-            })}
-          </div>
-
-          {/* Time */}
-          <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid rgba(0,0,0,0.06)' }}>
-            <p style={{ fontSize: '11px', fontWeight: 600, color: '#9A9AA8', margin: '0 0 8px 0' }}>Hora</p>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
-              {/* Horas */}
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
-                <button type="button" onClick={() => setSelHour(h => String((Number(h) + 1) % 24).padStart(2, '0'))} style={{ width: '32px', height: '28px', border: 'none', background: '#F5F5F7', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6B7280' }}>
-                  <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 6.5L5 3.5L8 6.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                </button>
-                <input
-                  type="text"
-                  value={selHour}
-                  onChange={e => {
-                    const v = e.target.value.replace(/\D/g, '').slice(0, 2)
-                    setSelHour(v)
-                  }}
-                  onBlur={e => setSelHour(String(Math.min(23, Math.max(0, Number(e.target.value) || 0))).padStart(2, '0'))}
-                  style={{ width: '44px', borderRadius: '10px', border: '1px solid rgba(0,0,0,0.1)', background: '#FAFAFA', padding: '8px 4px', fontSize: '18px', fontWeight: 600, color: '#0A0A0F', textAlign: 'center', outline: 'none', letterSpacing: '0.02em' }}
-                />
-                <button type="button" onClick={() => setSelHour(h => String((Number(h) + 23) % 24).padStart(2, '0'))} style={{ width: '32px', height: '28px', border: 'none', background: '#F5F5F7', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6B7280' }}>
-                  <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 3.5L5 6.5L8 3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                </button>
-              </div>
-
-              <span style={{ fontSize: '22px', fontWeight: 600, color: '#C8C8D0', lineHeight: 1, marginTop: '-2px' }}>:</span>
-
-              {/* Minutos */}
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
-                <button type="button" onClick={() => setSelMin(m => String((Number(m) + 5) % 60).padStart(2, '0'))} style={{ width: '32px', height: '28px', border: 'none', background: '#F5F5F7', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6B7280' }}>
-                  <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 6.5L5 3.5L8 6.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                </button>
-                <input
-                  type="text"
-                  value={selMin}
-                  onChange={e => {
-                    const v = e.target.value.replace(/\D/g, '').slice(0, 2)
-                    setSelMin(v)
-                  }}
-                  onBlur={e => setSelMin(String(Math.min(59, Math.max(0, Number(e.target.value) || 0))).padStart(2, '0'))}
-                  style={{ width: '44px', borderRadius: '10px', border: '1px solid rgba(0,0,0,0.1)', background: '#FAFAFA', padding: '8px 4px', fontSize: '18px', fontWeight: 600, color: '#0A0A0F', textAlign: 'center', outline: 'none', letterSpacing: '0.02em' }}
-                />
-                <button type="button" onClick={() => setSelMin(m => String((Number(m) + 55) % 60).padStart(2, '0'))} style={{ width: '32px', height: '28px', border: 'none', background: '#F5F5F7', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6B7280' }}>
-                  <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 3.5L5 6.5L8 3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Actions */}
-          <div style={{ marginTop: '12px', display: 'flex', gap: '6px' }}>
-            <button
-              type="button"
-              onClick={() => { onChange(''); setOpen(false) }}
-              style={{ flex: 1, borderRadius: '100px', border: '1px solid rgba(0,0,0,0.1)', background: '#FFFFFF', color: '#6B7280', fontSize: '12px', fontWeight: 600, padding: '7px 12px', cursor: 'pointer' }}
-            >
-              Limpiar
-            </button>
-            <button
-              type="button"
-              onClick={handleConfirm}
-              disabled={selDay === null}
-              style={{ flex: 2, borderRadius: '100px', border: 'none', ...organizerAccentFilledButtonStyle(), fontSize: '12px', fontWeight: 600, padding: '7px 12px', cursor: selDay === null ? 'not-allowed' : 'pointer', opacity: selDay === null ? 0.4 : 1 }}
-            >
-              Confirmar
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
-
-/** Ícono cámara (estilo réflex / digital) para placeholder de foto de producto o combo */
-function CatalogCameraPlaceholderIcon({ size = 28 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path
-        d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx="12" cy="13" r="3" stroke="currentColor" strokeWidth="1.5" />
-    </svg>
-  )
-}
-
-const inputClass =
-  'w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent transition'
 
 type DeleteConfirmTarget =
   | { kind: 'category'; id: string; name: string }
@@ -516,6 +227,7 @@ type ComboPickerEntry = { product_id: string; quantity: number; displayName?: st
 const PRODUCT_PAGE_SIZE = 20
 
 export function ProductsView({ eventId }: { eventId: string }) {
+  const pageTitleClass = usePageTitleClass()
   const { show: showToast, ToastPortal } = useToast()
   const [categories, setCategories] = useState<WorkspaceCategory[]>([])
   const [products, setProducts] = useState<WorkspaceProduct[]>([])
@@ -1220,10 +932,43 @@ export function ProductsView({ eventId }: { eventId: string }) {
 
   if (loading) {
     return (
-      <div className="w-full min-w-0 flex flex-col items-center justify-center py-24 gap-3">
-        <Spinner size="lg" className="text-gray-900" />
-        <p className="text-sm text-gray-400">Cargando catálogo…</p>
-      </div>
+      <SkeletonRegion label="Cargando catálogo">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+          <Skeleton className={`h-7 w-32 ${pageTitleClass}`} />
+          <div className="ml-auto flex gap-2">
+            <Skeleton className="h-10 w-32 rounded-xl" />
+            <Skeleton className="h-10 w-24 rounded-xl" />
+          </div>
+        </div>
+        <TabsSkeleton className="mb-4" tabs={['w-24', 'w-20']} />
+        <ToolbarSkeleton className="mb-3" buttons={['w-36']} />
+        <div className="mb-3 flex gap-2">
+          {['w-16', 'w-20', 'w-20', 'w-20'].map((w, i) => (
+            <Skeleton key={i} className={`h-8 rounded-lg ${w}`} />
+          ))}
+        </div>
+        <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-card">
+          <div className="flex items-center gap-3 border-b border-gray-100 bg-gray-50/70 px-4 py-3">
+            <Skeleton className="size-4 rounded" />
+            <Skeleton className="h-2.5 w-24" />
+          </div>
+          <ul className="divide-y divide-gray-100">
+            {['w-40', 'w-28', 'w-48', 'w-32', 'w-36', 'w-24', 'w-44'].map((w, i) => (
+              <li key={i} className="flex items-center gap-3 px-4 py-3">
+                <Skeleton className="size-4 shrink-0 rounded" />
+                <Skeleton className="size-12 shrink-0 rounded-xl" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <Skeleton className={`h-3.5 ${w}`} />
+                  <Skeleton className="h-3 w-24" />
+                </div>
+                <Skeleton className="h-3.5 w-14 shrink-0" />
+                <Skeleton className="hidden h-5 w-9 shrink-0 rounded-full sm:block" />
+                <Skeleton className="size-7 shrink-0 rounded-lg" />
+              </li>
+            ))}
+          </ul>
+        </div>
+      </SkeletonRegion>
     )
   }
 
@@ -1253,22 +998,19 @@ export function ProductsView({ eventId }: { eventId: string }) {
 
       <header className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-[620px]">
-          <h1 className="text-[26px] font-semibold tracking-tight text-gray-900">Catálogo</h1>
-          <p className="mt-1 text-[13px] text-gray-500">
-            Lo que se vende en el catálogo público: productos, combos, categorías y promociones.
-          </p>
+          <h1 className={`text-[26px] font-medium tracking-tight text-gray-900 ${pageTitleClass}`}>Catálogo</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setDrawerMode('categories')}
             title="Gestionar categorías"
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 text-[13px] font-semibold text-gray-700 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors hover:bg-gray-50 hover:text-gray-900"
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 text-[13px] font-medium text-gray-700 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors hover:bg-gray-50 hover:text-gray-900"
           >
             <ListTree size={15} strokeWidth={1.75} aria-hidden />
             Categorías
             {categories.length > 0 && (
-              <span className="rounded-md bg-gray-100 px-1.5 text-[11px] font-semibold tabular-nums text-gray-600">{categories.length}</span>
+              <span className="rounded-md bg-gray-100 px-1.5 text-[11px] font-medium tabular-nums text-gray-600">{categories.length}</span>
             )}
           </button>
           <NewItemMenu onProduct={openNewProduct} onCombo={openNewCombo} />
@@ -1297,12 +1039,12 @@ export function ProductsView({ eventId }: { eventId: string }) {
                 aria-controls={`catalog-panel-${key}`}
                 onClick={() => setCatalogTab(key)}
                 className={`-mb-px flex items-center gap-2 border-b-2 px-3 pb-2.5 pt-1 text-[13px] transition-colors ${
-                  active ? 'border-gray-900 font-semibold text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-900'
+                  active ? 'border-gray-900 font-medium text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-900'
                 }`}
               >
                 {label}
                 {count != null && (
-                  <span className={`rounded-md px-1.5 text-[11px] font-semibold tabular-nums ${active ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-500'}`}>
+                  <span className={`rounded-md px-1.5 text-[11px] font-medium tabular-nums ${active ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-500'}`}>
                     {count}
                   </span>
                 )}
@@ -1341,10 +1083,10 @@ export function ProductsView({ eventId }: { eventId: string }) {
           )}
         </div>
 
-        {/* Estado (segmentado, como las pestañas de arriba) y, aparte, "Sin foto": es otra dimensión, no un estado. */}
+        {/* Estado y "Sin foto" como pills sueltas, con el mismo estilo. */}
         {catalogCounts && (
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-lg bg-gray-100 p-0.5" role="group" aria-label="Filtrar por estado">
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar por estado">
               {([
                 { key: 'all' as const, label: 'Todos', n: catalogCounts.total },
                 { key: 'active' as const, label: 'En venta', n: catalogCounts.active },
@@ -1358,14 +1100,14 @@ export function ProductsView({ eventId }: { eventId: string }) {
                     type="button"
                     aria-pressed={active}
                     onClick={() => chooseStatus(key)}
-                    className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-semibold transition-colors ${
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium transition-colors ${
                       active
-                        ? 'bg-white text-gray-900 shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
-                        : 'text-gray-500 hover:text-gray-900'
+                        ? 'border-gray-300 bg-gray-100 text-gray-900'
+                        : 'border-gray-200 bg-white text-gray-500 hover:border-gray-300 hover:text-gray-900'
                     }`}
                   >
                     {label}
-                    <span className={`tabular-nums ${active ? 'text-gray-400' : 'text-gray-400/80'}`}>{n}</span>
+                    <span className="tabular-nums text-gray-400">{n}</span>
                   </button>
                 )
               })}
@@ -1378,7 +1120,7 @@ export function ProductsView({ eventId }: { eventId: string }) {
                   type="button"
                   aria-pressed={active}
                   onClick={() => chooseStatus(active ? 'all' : 'no_image')}
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-semibold transition-colors ${
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium transition-colors ${
                     active
                       ? 'border-gray-300 bg-gray-100 text-gray-900'
                       : 'border-gray-200 bg-white text-gray-500 hover:border-gray-300 hover:text-gray-900'
@@ -1410,7 +1152,7 @@ export function ProductsView({ eventId }: { eventId: string }) {
                 <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-gray-50 text-gray-400">
                   {catalogTab === 'products' ? <Package size={22} strokeWidth={1.5} aria-hidden /> : <Boxes size={22} strokeWidth={1.5} aria-hidden />}
                 </div>
-                <p className="text-[15px] font-semibold text-gray-900">
+                <p className="text-[15px] font-medium text-gray-900">
                   {catalogTab === 'products' ? 'Sin productos en esta vista' : 'Sin combos todavía'}
                 </p>
                 <p className="mx-auto mt-1 max-w-[320px] text-[13px] text-gray-500">
@@ -1425,14 +1167,14 @@ export function ProductsView({ eventId }: { eventId: string }) {
                     type="button"
                     onClick={catalogTab === 'products' ? openNewProduct : openNewCombo}
                     style={organizerAccentFilledButtonStyle()}
-                    className="mt-5 rounded-xl px-4 py-2 text-[14px] font-semibold transition-[filter] hover:brightness-95"
+                    className="mt-5 rounded-xl px-4 py-2 text-[14px] font-medium transition-[filter] hover:brightness-95"
                   >
                     {catalogTab === 'products' ? 'Crear producto' : 'Crear combo'}
                   </button>
                 )}
               </div>
             ) : (
-              <div className="overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+              <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-card">
                 {catalogTab === 'products' && (
                   <div className="flex items-center gap-3 border-b border-gray-100 bg-gray-50/70 px-4 py-2.5">
                     <button
@@ -1455,7 +1197,7 @@ export function ProductsView({ eventId }: { eventId: string }) {
                         </svg>
                       )}
                     </button>
-                    <span className="text-[11px] font-semibold text-gray-400">
+                    <span className="text-[11px] font-medium text-gray-400">
                       {selectingAllPages
                         ? 'Cargando…'
                         : selectedIds.size > 0
@@ -1542,90 +1284,89 @@ export function ProductsView({ eventId }: { eventId: string }) {
         </div>
       )}
 
-      <div
-        role="presentation"
-        onClick={closeDrawer}
-        className={`fixed inset-0 z-40 transition-opacity duration-300 ${drawerMode ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
-        style={{ background: 'rgba(10,10,15,0.55)' }}
-      />
+      <OverlayBackdrop placement="side" onClick={closeDrawer} visible={Boolean(drawerMode)} className="z-40" />
 
       <div
-        className={`fixed top-0 right-0 h-full z-50 bg-white shadow-2xl transition-transform duration-300 flex flex-col ${drawerMode ? 'translate-x-0' : 'translate-x-full'} ${drawerContent === 'combo' ? 'w-[min(100vw,30rem)]' : 'w-[min(100vw,24rem)]'}`}
-        style={{ transitionTimingFunction: 'cubic-bezier(0.32, 0.72, 0, 1)', borderTopLeftRadius: '24px', borderBottomLeftRadius: '24px', fontFamily: "var(--font-geist-sans), sans-serif" }}
+        role="dialog"
+        aria-modal="true"
+        aria-hidden={!drawerMode}
+        className={cn(
+          'fixed inset-y-0 right-0 z-50 flex w-full flex-col overflow-hidden bg-white shadow-[-24px_0_64px_-16px_rgba(16,24,40,0.28)] transition-transform duration-300 md:inset-y-3 md:right-3 md:rounded-2xl md:border md:border-line',
+          drawerMode ? 'translate-x-0' : 'translate-x-[calc(100%+6rem)]',
+          drawerContent === 'combo' ? 'md:w-[480px]' : 'md:w-[440px]',
+        )}
+        style={{ transitionTimingFunction: 'cubic-bezier(0.32, 0.72, 0, 1)' }}
       >
-        {/* ── Drawer header (shared) ── */}
+        {/* ── Encabezado (compartido) ── */}
         {drawerContent && (() => {
           const titles = {
             categories: { title: 'Categorías', subtitle: 'Agrupá productos para organizar el menú.' },
-            product: { title: editingCatalogId ? 'Editar producto' : 'Nuevo producto', subtitle: editingCatalogId ? null : 'Sumá un ítem simple al catálogo.' },
-            combo: { title: editingCatalogId ? 'Editar combo' : 'Nuevo combo', subtitle: editingCatalogId ? null : 'Agrupá productos en un solo precio.' },
+            product: { title: editingCatalogId ? 'Editar producto' : 'Nuevo producto', subtitle: editingCatalogId ? null : 'Un ítem que se vende suelto en el catálogo.' },
+            combo: { title: editingCatalogId ? 'Editar combo' : 'Nuevo combo', subtitle: editingCatalogId ? null : 'Varios productos juntos a un solo precio.' },
           } as const
           const { title, subtitle } = titles[drawerContent]
           return (
-            <div style={{ padding: '24px 24px 18px', borderBottom: '1px solid rgba(0,0,0,0.06)', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', flexShrink: 0 }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <h2 style={{ fontSize: '18px', fontWeight: 600, color: '#0A0A0F', letterSpacing: '-0.02em', margin: 0 }}>{title}</h2>
-                {subtitle && <p style={{ fontSize: '12px', color: '#9A9AA8', margin: '4px 0 0 0', lineHeight: 1.5 }}>{subtitle}</p>}
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-gray-100 px-6 py-4">
+              <div className="min-w-0">
+                <h2 className="text-[17px] font-medium tracking-tight text-gray-900">{title}</h2>
+                {subtitle && <p className="mt-0.5 text-[12.5px] text-gray-500">{subtitle}</p>}
               </div>
               <button
                 type="button"
                 onClick={closeDrawer}
                 aria-label="Cerrar"
-                style={{ width: '32px', height: '32px', borderRadius: '50%', background: '#F5F5F7', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#6B7280', flexShrink: 0, transition: 'background 0.15s, color 0.15s' }}
-                onMouseEnter={e => { e.currentTarget.style.background = '#E5E7EB'; e.currentTarget.style.color = '#0A0A0F' }}
-                onMouseLeave={e => { e.currentTarget.style.background = '#F5F5F7'; e.currentTarget.style.color = '#6B7280' }}
+                title="Cerrar (Esc)"
+                className="-mr-1.5 rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-900"
               >
-                <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg>
+                <X size={16} strokeWidth={2} />
               </button>
             </div>
           )
         })()}
 
         {drawerContent === 'categories' && (
-          <div style={{ flex: 1, overflowY: 'auto', padding: '20px 24px' }}>
-            <div style={{ display: 'flex', gap: '8px', marginBottom: '20px' }}>
+          <div className="flex-1 overflow-y-auto px-6 py-5">
+            <form
+              className="flex gap-2"
+              onSubmit={e => { e.preventDefault(); handleAddCategory() }}
+            >
               <input
                 type="text"
                 value={catName}
                 onChange={e => setCatName(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleAddCategory() } }}
-                placeholder="Nueva categoría…"
-                style={{ flex: 1, borderRadius: '12px', border: '1px solid rgba(0,0,0,0.1)', padding: '11px 14px', fontSize: '13px', color: '#0A0A0F', background: '#FAFAFA', outline: 'none' }}
+                placeholder="Nueva categoría"
+                aria-label="Nombre de la nueva categoría"
+                className={fieldClass()}
               />
               <button
-                type="button"
-                onClick={handleAddCategory}
+                type="submit"
                 disabled={!catName.trim()}
-                style={{ ...(catName.trim() ? organizerAccentFilledButtonStyle() : { background: '#F5F5F5', color: '#C8C8D0' }), border: 'none', borderRadius: '12px', padding: '11px 18px', fontSize: '13px', fontWeight: 600, cursor: catName.trim() ? 'pointer' : 'not-allowed', flexShrink: 0 }}
+                style={catName.trim() ? organizerAccentFilledButtonStyle() : undefined}
+                className={cn(
+                  'h-10 shrink-0 rounded-xl px-4 text-[13px] font-medium transition-[filter,opacity]',
+                  catName.trim() ? 'shadow-[0_1px_2px_rgba(16,24,40,0.08)] hover:brightness-95' : 'cursor-not-allowed bg-gray-100 text-gray-400',
+                )}
               >
                 Agregar
               </button>
+            </form>
+
+            <div className="mb-1.5 mt-6 flex items-baseline justify-between">
+              <p className="text-[12px] font-medium text-gray-700">Tus categorías</p>
+              {categories.length > 0 && <span className="text-[11.5px] tabular-nums text-gray-400">{categories.length}</span>}
             </div>
-            {categories.length > 0 && (
-              <p style={{ fontSize: '11px', fontWeight: 600, color: '#9A9AA8', margin: '0 0 10px 0' }}>
-                {categories.length} categoría{categories.length === 1 ? '' : 's'}
-              </p>
-            )}
             {categories.length === 0 ? (
-              <div style={{ background: '#FAFAFA', border: '1px dashed rgba(0,0,0,0.1)', borderRadius: '14px', padding: '40px 20px', textAlign: 'center' }}>
-                <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: '#FFFFFF', border: '1px solid rgba(0,0,0,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px' }}>
-                  <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-                    <rect x="2" y="2" width="6" height="6" rx="1.5" stroke="#C8C8D0" strokeWidth="1.5"/>
-                    <rect x="10" y="2" width="6" height="6" rx="1.5" stroke="#C8C8D0" strokeWidth="1.5"/>
-                    <rect x="2" y="10" width="6" height="6" rx="1.5" stroke="#C8C8D0" strokeWidth="1.5"/>
-                    <rect x="10" y="10" width="6" height="6" rx="1.5" stroke="#C8C8D0" strokeWidth="1.5"/>
-                  </svg>
+              <div className="rounded-xl border border-dashed border-gray-200 px-5 py-10 text-center">
+                <div className="mx-auto mb-3 flex size-10 items-center justify-center rounded-xl bg-gray-50">
+                  <ListTree size={18} strokeWidth={1.5} className="text-gray-300" aria-hidden />
                 </div>
-                <p style={{ fontSize: '13px', fontWeight: 600, color: '#0A0A0F', margin: '0 0 4px 0' }}>Sin categorías</p>
-                <p style={{ fontSize: '12px', color: '#9A9AA8', margin: 0 }}>Creá la primera para organizar el menú.</p>
+                <p className="text-[13px] font-medium text-gray-900">Sin categorías</p>
+                <p className="mt-0.5 text-[12px] text-gray-400">Creá la primera para ordenar el menú.</p>
               </div>
             ) : (
-              <ul style={{ display: 'flex', flexDirection: 'column', gap: '6px', listStyle: 'none', padding: 0, margin: 0 }}>
+              <ul className="divide-y divide-gray-100 overflow-hidden rounded-xl border border-gray-200">
                 {categories.map(c => (
-                  <li
-                    key={c.id}
-                    style={{ display: 'flex', alignItems: 'center', gap: '8px', background: '#FFFFFF', border: `1px solid ${editingCatId === c.id ? '#0A0A0F' : 'rgba(0,0,0,0.07)'}`, borderRadius: '12px', padding: '8px 8px 8px 14px', transition: 'border-color 0.15s' }}
-                  >
+                  <li key={c.id} className={cn('group flex items-center gap-2 py-1.5 pl-3.5 pr-1.5', editingCatId === c.id && 'bg-gray-50/70')}>
                     {editingCatId === c.id ? (
                       <>
                         <input
@@ -1635,49 +1376,51 @@ export function ProductsView({ eventId }: { eventId: string }) {
                           onChange={e => setEditingCatName(e.target.value)}
                           onKeyDown={e => {
                             if (e.key === 'Enter') { e.preventDefault(); void handleSaveCategory(c.id) }
-                            if (e.key === 'Escape') setEditingCatId(null)
+                            if (e.key === 'Escape') { e.stopPropagation(); setEditingCatId(null) }
                           }}
-                          style={{ flex: 1, border: 'none', outline: 'none', fontSize: '13px', fontWeight: 600, color: '#0A0A0F', background: 'transparent', minWidth: 0 }}
                           disabled={savingCat}
+                          aria-label={`Nuevo nombre para ${c.name}`}
+                          className="h-8 min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-2.5 text-[13px] text-gray-900 outline-none focus:border-gray-900 focus:ring-4 focus:ring-gray-900/5"
                         />
                         <button
                           type="button"
                           onClick={() => void handleSaveCategory(c.id)}
                           disabled={savingCat || editingCatName.trim().length < 2}
-                          style={{ ...(editingCatName.trim().length >= 2 ? organizerAccentFilledButtonStyle() : { background: '#F5F5F5', color: '#C8C8D0' }), border: 'none', borderRadius: '8px', padding: '5px 12px', fontSize: '12px', fontWeight: 600, cursor: editingCatName.trim().length >= 2 ? 'pointer' : 'not-allowed', flexShrink: 0 }}
+                          style={editingCatName.trim().length >= 2 ? organizerAccentFilledButtonStyle() : undefined}
+                          className={cn(
+                            'h-8 shrink-0 rounded-lg px-3 text-[12px] font-medium',
+                            editingCatName.trim().length >= 2 ? 'hover:brightness-95' : 'cursor-not-allowed bg-gray-100 text-gray-400',
+                          )}
                         >
-                          {savingCat ? '…' : 'Guardar'}
+                          {savingCat ? 'Guardando…' : 'Guardar'}
                         </button>
                         <button
                           type="button"
                           onClick={() => setEditingCatId(null)}
-                          style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '6px', borderRadius: '8px', color: '#9A9AA8', display: 'flex', alignItems: 'center' }}
+                          aria-label="Cancelar edición"
+                          className="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-900"
                         >
-                          <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>
+                          <X size={14} strokeWidth={2} aria-hidden />
                         </button>
                       </>
                     ) : (
                       <>
-                        <span style={{ flex: 1, fontSize: '13px', fontWeight: 600, color: '#0A0A0F', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
+                        <span className="min-w-0 flex-1 truncate py-1 text-[13px] text-gray-900">{c.name}</span>
                         <button
                           type="button"
                           onClick={() => { setEditingCatId(c.id); setEditingCatName(c.name) }}
-                          style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '6px', borderRadius: '8px', color: '#9A9AA8', display: 'flex', alignItems: 'center', transition: 'background 0.15s, color 0.15s' }}
-                          onMouseEnter={e => { e.currentTarget.style.background = '#F5F5F7'; e.currentTarget.style.color = '#0A0A0F' }}
-                          onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#9A9AA8' }}
                           aria-label={`Editar categoría ${c.name}`}
+                          className="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-900 md:opacity-0 md:focus-visible:opacity-100 md:group-hover:opacity-100"
                         >
-                          <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M2 11h2L10 5l-2-2L2 9v2zM8 3l2 2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                          <Pencil size={14} strokeWidth={1.75} aria-hidden />
                         </button>
                         <button
                           type="button"
                           onClick={() => setDeleteTarget({ kind: 'category', id: c.id, name: c.name })}
-                          style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '6px', borderRadius: '8px', color: '#9A9AA8', display: 'flex', alignItems: 'center', transition: 'background 0.15s, color 0.15s' }}
-                          onMouseEnter={e => { e.currentTarget.style.background = 'rgba(239,68,68,0.08)'; e.currentTarget.style.color = '#DC2626' }}
-                          onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#9A9AA8' }}
                           aria-label={`Eliminar categoría ${c.name}`}
+                          className="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600 md:opacity-0 md:focus-visible:opacity-100 md:group-hover:opacity-100"
                         >
-                          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M1.5 3.5h11M4.5 3.5V2h5v1.5M3 3.5l1 8h6l1-8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                          <Trash2 size={14} strokeWidth={1.75} aria-hidden />
                         </button>
                       </>
                     )}
@@ -1688,415 +1431,307 @@ export function ProductsView({ eventId }: { eventId: string }) {
           </div>
         )}
 
-        {drawerContent === 'product' && (
-          <>
-            <div style={{ flex: 1, overflowY: 'auto', padding: '20px 24px' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#9A9AA8', marginBottom: '6px' }}>Nombre</label>
-                  <input type="text" value={name} onChange={e => { setName(e.target.value); setNameError(false) }} placeholder="Ej: Cerveza Heineken 500ml" style={{ width: '100%', borderRadius: '12px', border: nameError ? '1.5px solid #EF4444' : '1px solid rgba(0,0,0,0.1)', padding: '11px 14px', fontSize: '13px', color: '#0A0A0F', background: nameError ? '#FFF5F5' : '#FAFAFA', outline: 'none', boxSizing: 'border-box', transition: 'border-color 0.15s, background 0.15s' }} disabled={saving || imageUploading} />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: priceError ? '#EF4444' : '#9A9AA8', marginBottom: '6px', transition: 'color 0.15s' }}>Precio (ARS)</label>
-                  <input type="number" value={price} onChange={e => { setPrice(e.target.value); setPriceError(false) }} placeholder="8000" style={{ width: '100%', borderRadius: '12px', border: priceError ? '1.5px solid #EF4444' : '1px solid rgba(0,0,0,0.1)', padding: '11px 14px', fontSize: '13px', color: '#0A0A0F', background: priceError ? '#FFF5F5' : '#FAFAFA', outline: 'none', boxSizing: 'border-box', transition: 'border-color 0.15s, background 0.15s' }} disabled={saving || imageUploading} />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#9A9AA8', marginBottom: '6px' }}>Categoría</label>
-                  <NubaSelect
-                    value={categoryId}
-                    onChange={setCategoryId}
-                    disabled={saving || imageUploading}
-                    fullWidth
-                    ariaLabel="Categoría"
-                    options={[
-                      { value: '', label: 'Sin categoría' },
-                      ...categories.map(c => ({ value: c.id, label: c.name })),
-                    ]}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#9A9AA8', marginBottom: '6px' }}>
-                    Descripción <span style={{ fontWeight: 400, color: '#C8C8D0' }}>· opcional</span>
-                  </label>
-                  <input type="text" value={description} onChange={e => setDescription(e.target.value)} placeholder="Detalle visible en el catálogo" style={{ width: '100%', borderRadius: '12px', border: '1px solid rgba(0,0,0,0.1)', padding: '11px 14px', fontSize: '13px', color: '#0A0A0F', background: '#FAFAFA', outline: 'none', boxSizing: 'border-box' }} disabled={saving || imageUploading} />
-                </div>
-                <div style={{ borderRadius: '16px', border: '1px solid rgba(0,0,0,0.07)', overflow: 'hidden' }}>
-                  {/* Header foto */}
-                  <div style={{ padding: '12px 14px', background: '#FAFAFA', borderBottom: '1px solid rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <span style={{ fontSize: '11px', fontWeight: 600, color: '#9A9AA8' }}>
-                      Foto <span style={{ fontWeight: 400, color: '#C8C8D0' }}>· opcional</span>
-                    </span>
-                    {(pendingImagePreviewUrl || (editingCatalogId && products.find(x => x.id === editingCatalogId)?.image_url)) && (
-                      <button
-                        type="button"
-                        disabled={saving || imageUploading}
-                        onClick={() => {
-                          if (editingCatalogId) void onClearCatalogImage(editingCatalogId)
-                          else clearPendingImage()
-                        }}
-                        style={{ background: 'none', border: 'none', padding: 0, fontSize: '11px', fontWeight: 600, color: '#EF4444', cursor: saving || imageUploading ? 'not-allowed' : 'pointer', opacity: saving || imageUploading ? 0.4 : 1 }}
-                      >
-                        Quitar
-                      </button>
-                    )}
-                  </div>
-
-                  <input
-                    id="catalog-item-photo-product"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif"
-                    style={{ display: 'none' }}
-                    disabled={saving || imageUploading}
-                    onChange={e => {
-                      const f = e.target.files?.[0] ?? null
-                      e.currentTarget.value = ''
-                      if (!f) return
-                      if (editingCatalogId) void onReplaceCatalogImage(f, editingCatalogId)
-                      else pickPendingImageForCreate(f)
-                    }}
-                  />
-
-                  {/* Image area */}
-                  {(pendingImagePreviewUrl ?? (editingCatalogId ? products.find(x => x.id === editingCatalogId)?.image_url : null)) ? (
-                    <div style={{ position: 'relative', width: '100%', height: '140px', background: '#F5F5F7' }}>
-                      <img
-                        src={(pendingImagePreviewUrl ?? products.find(x => x.id === editingCatalogId)?.image_url) || ''}
-                        alt=""
-                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                      />
-                      {imageUploading && (
-                        <div style={{ position: 'absolute', inset: 0, background: 'rgba(255,255,255,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                          <span style={{ fontSize: '12px', color: '#6B7280', fontWeight: 600 }}>Subiendo…</span>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <label
-                      htmlFor="catalog-item-photo-product"
-                      style={{ display: 'block', cursor: saving || imageUploading ? 'not-allowed' : 'pointer' }}
-                    >
-                      <div
-                        style={{ height: '110px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '8px', background: '#FFFFFF', transition: 'background 0.15s' }}
-                        onMouseEnter={e => { if (!saving && !imageUploading) (e.currentTarget as HTMLDivElement).style.background = '#FAFAFA' }}
-                        onMouseLeave={e => { (e.currentTarget as HTMLDivElement).style.background = '#FFFFFF' }}
-                      >
-                        <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#F5F5F7', border: '1px solid rgba(0,0,0,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#C8C8D0' }}>
-                          <CatalogCameraPlaceholderIcon size={18} />
-                        </div>
-                        <span style={{ fontSize: '12px', fontWeight: 600, color: '#6B7280' }}>{imageUploading ? 'Subiendo…' : 'Subir foto'}</span>
-                      </div>
-                    </label>
-                  )}
-
-                  {/* Footer action when image exists */}
-                  {(pendingImagePreviewUrl || (editingCatalogId && products.find(x => x.id === editingCatalogId)?.image_url)) && (
-                    <div style={{ padding: '10px 14px', borderTop: '1px solid rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <label
-                        htmlFor="catalog-item-photo-product"
-                        style={{ fontSize: '12px', fontWeight: 600, color: '#6B7280', cursor: saving || imageUploading ? 'not-allowed' : 'pointer', opacity: saving || imageUploading ? 0.5 : 1 }}
-                      >
-                        {imageUploading ? 'Subiendo…' : 'Cambiar foto'}
-                      </label>
-                      <span style={{ fontSize: '11px', color: '#C8C8D0' }}>JPG, PNG, WebP · 5 MB</span>
-                    </div>
-                  )}
-                  {!(pendingImagePreviewUrl || (editingCatalogId && products.find(x => x.id === editingCatalogId)?.image_url)) && (
-                    <div style={{ padding: '8px 14px', borderTop: '1px solid rgba(0,0,0,0.05)', background: '#FAFAFA' }}>
-                      <span style={{ fontSize: '11px', color: '#C8C8D0' }}>JPG, PNG, WebP u HEIC · Máx. 5 MB</span>
-                    </div>
-                  )}
-                </div>
-                {formError && (
-                  <div style={{ background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.15)', borderRadius: '10px', padding: '10px 14px', fontSize: '13px', color: '#DC2626' }}>
-                    {formError}
-                  </div>
-                )}
-              </div>
-            </div>
-            <div style={{ padding: '16px 24px', borderTop: '1px solid rgba(0,0,0,0.06)', flexShrink: 0, background: '#FFFFFF' }}>
-              <button
-                type="button"
-                onClick={handleSaveProduct}
-                disabled={saving || imageUploading}
-                style={{ width: '100%', borderRadius: '100px', ...organizerAccentFilledButtonStyle(), border: 'none', padding: '13px', fontSize: '14px', fontWeight: 600, cursor: saving || imageUploading ? 'not-allowed' : 'pointer', opacity: saving || imageUploading ? 0.6 : 1, letterSpacing: '-0.01em' }}
-              >
-                {saving ? 'Guardando…' : editingCatalogId ? 'Guardar cambios' : 'Crear producto'}
-              </button>
-            </div>
-          </>
-        )}
-
-        {drawerContent === 'combo' && (
-          <>
-            <div style={{ flex: 1, overflowY: 'auto', padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
-            <section className="flex flex-col gap-3">
-              <p className="text-[11px] font-semibold text-gray-400">Datos del combo</p>
-              <input type="text" value={comboName} onChange={e => { setComboName(e.target.value); setFormError(''); setComboNameError(false) }} placeholder="Nombre visible para el cliente" disabled={saving || imageUploading}
-                style={{
-                  width: '100%', borderRadius: '10px', padding: '10px 14px', fontSize: '13px', outline: 'none',
-                  border: comboNameError ? '1.5px solid #EF4444' : '1px solid rgba(0,0,0,0.1)',
-                  background: comboNameError ? '#FFF5F5' : '#FAFAFA',
-                  color: '#0A0A0F', transition: 'border-color 0.15s, background 0.15s',
-                }}
-              />
-              <input type="number" value={comboPrice} onChange={e => { setComboPrice(e.target.value); setFormError(''); setComboPriceError(false) }} placeholder="Precio del combo (ARS)" disabled={saving || imageUploading}
-                style={{
-                  width: '100%', borderRadius: '10px', padding: '10px 14px', fontSize: '13px', outline: 'none',
-                  border: comboPriceError ? '1.5px solid #EF4444' : '1px solid rgba(0,0,0,0.1)',
-                  background: comboPriceError ? '#FFF5F5' : '#FAFAFA',
-                  color: '#0A0A0F', transition: 'border-color 0.15s, background 0.15s',
-                }}
-              />
-              <input type="text" value={comboDesc} onChange={e => setComboDesc(e.target.value)} placeholder="Descripción (opcional)" className={inputClass} disabled={saving || imageUploading} />
-            </section>
-
-            <section>
-              <div style={{ borderRadius: '16px', border: '1px solid rgba(0,0,0,0.07)', overflow: 'hidden' }}>
-                {/* Header */}
-                <div style={{ padding: '12px 14px', background: '#FAFAFA', borderBottom: '1px solid rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: '11px', fontWeight: 600, color: '#9A9AA8' }}>
-                    Foto <span style={{ fontWeight: 400, color: '#C8C8D0' }}>· opcional</span>
-                  </span>
-                  {(pendingImagePreviewUrl || (editingCatalogId && products.find(x => x.id === editingCatalogId)?.image_url)) && (
-                    <button
-                      type="button"
-                      disabled={saving || imageUploading}
-                      onClick={() => {
-                        if (editingCatalogId) void onClearCatalogImage(editingCatalogId)
-                        else clearPendingImage()
-                      }}
-                      style={{ background: 'none', border: 'none', padding: 0, fontSize: '11px', fontWeight: 600, color: '#EF4444', cursor: saving || imageUploading ? 'not-allowed' : 'pointer', opacity: saving || imageUploading ? 0.4 : 1 }}
-                    >
-                      Quitar
-                    </button>
-                  )}
-                </div>
-
-                <input
-                  id="catalog-item-photo-combo"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif"
-                  style={{ display: 'none' }}
-                  disabled={saving || imageUploading}
-                  onChange={e => {
-                    const f = e.target.files?.[0] ?? null
-                    e.currentTarget.value = ''
-                    if (!f) return
-                    if (editingCatalogId) void onReplaceCatalogImage(f, editingCatalogId)
-                    else pickPendingImageForCreate(f)
-                  }}
+        {drawerContent === 'product' && (() => {
+          const busy = saving || imageUploading
+          const previewUrl = pendingImagePreviewUrl ?? (editingCatalogId ? products.find(x => x.id === editingCatalogId)?.image_url ?? null : null)
+          return (
+            <>
+              <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+                <PhotoField
+                  inputId="catalog-item-photo-product"
+                  previewUrl={previewUrl}
+                  uploading={imageUploading}
+                  disabled={saving}
+                  onPick={f => (editingCatalogId ? void onReplaceCatalogImage(f, editingCatalogId) : pickPendingImageForCreate(f))}
+                  onRemove={() => (editingCatalogId ? void onClearCatalogImage(editingCatalogId) : clearPendingImage())}
                 />
 
-                {/* Image area */}
-                {(pendingImagePreviewUrl ?? (editingCatalogId ? products.find(x => x.id === editingCatalogId)?.image_url : null)) ? (
-                  <div style={{ position: 'relative', width: '100%', height: '140px', background: '#F5F5F7' }}>
-                    <img
-                      src={(pendingImagePreviewUrl ?? products.find(x => x.id === editingCatalogId)?.image_url) || ''}
-                      alt=""
-                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                <DrawerField label="Nombre" htmlFor="product-name" error={nameError && 'Poné un nombre para el producto'}>
+                  <input
+                    id="product-name"
+                    type="text"
+                    value={name}
+                    onChange={e => { setName(e.target.value); setNameError(false) }}
+                    placeholder="Ej: Cerveza Heineken 500 ml"
+                    disabled={busy}
+                    className={fieldClass(nameError)}
+                  />
+                </DrawerField>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <DrawerField label="Precio" htmlFor="product-price" error={priceError && 'Poné un precio mayor a 0'}>
+                    <PriceInput
+                      id="product-price"
+                      value={price}
+                      onChange={v => { setPrice(v); setPriceError(false) }}
+                      placeholder="0"
+                      error={priceError}
+                      disabled={busy}
                     />
-                    {imageUploading && (
-                      <div style={{ position: 'absolute', inset: 0, background: 'rgba(255,255,255,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <span style={{ fontSize: '12px', color: '#6B7280', fontWeight: 600 }}>Subiendo…</span>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <label
-                    htmlFor="catalog-item-photo-combo"
-                    style={{ display: 'block', cursor: saving || imageUploading ? 'not-allowed' : 'pointer' }}
-                  >
-                    <div
-                      style={{ height: '110px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '8px', background: '#FFFFFF', transition: 'background 0.15s' }}
-                      onMouseEnter={e => { if (!saving && !imageUploading) (e.currentTarget as HTMLDivElement).style.background = '#FAFAFA' }}
-                      onMouseLeave={e => { (e.currentTarget as HTMLDivElement).style.background = '#FFFFFF' }}
-                    >
-                      <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#F5F5F7', border: '1px solid rgba(0,0,0,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#C8C8D0' }}>
-                        <CatalogCameraPlaceholderIcon size={18} />
-                      </div>
-                      <span style={{ fontSize: '12px', fontWeight: 600, color: '#6B7280' }}>{imageUploading ? 'Subiendo…' : 'Subir foto'}</span>
-                    </div>
-                  </label>
-                )}
-
-                {/* Footer */}
-                {(pendingImagePreviewUrl || (editingCatalogId && products.find(x => x.id === editingCatalogId)?.image_url)) ? (
-                  <div style={{ padding: '10px 14px', borderTop: '1px solid rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <label
-                      htmlFor="catalog-item-photo-combo"
-                      style={{ fontSize: '12px', fontWeight: 600, color: '#6B7280', cursor: saving || imageUploading ? 'not-allowed' : 'pointer', opacity: saving || imageUploading ? 0.5 : 1 }}
-                    >
-                      {imageUploading ? 'Subiendo…' : 'Cambiar foto'}
-                    </label>
-                    <span style={{ fontSize: '11px', color: '#C8C8D0' }}>JPG, PNG, WebP · 5 MB</span>
-                  </div>
-                ) : (
-                  <div style={{ padding: '8px 14px', borderTop: '1px solid rgba(0,0,0,0.05)', background: '#FAFAFA' }}>
-                    <span style={{ fontSize: '11px', color: '#C8C8D0' }}>JPG, PNG, WebP u HEIC · Máx. 5 MB</span>
-                  </div>
-                )}
-              </div>
-            </section>
-
-            {comboPickerItems.length > 0 && (
-            <section>
-              <div style={{ borderRadius: '16px', border: '1px solid rgba(0,0,0,0.07)', overflow: 'hidden' }}>
-                {/* Header */}
-                <div style={{ padding: '12px 14px', background: '#FAFAFA', borderBottom: '1px solid rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: '11px', fontWeight: 600, color: '#9A9AA8' }}>Qué incluye</span>
-                  <span style={{ fontSize: '11px', color: '#C8C8D0', fontWeight: 600 }}>{comboPickerItems.length} ítem{comboPickerItems.length === 1 ? '' : 's'}</span>
+                  </DrawerField>
+                  <DrawerField label="Categoría">
+                    <NubaSelect
+                      value={categoryId}
+                      onChange={setCategoryId}
+                      disabled={busy}
+                      fullWidth
+                      ariaLabel="Categoría"
+                      options={[
+                        { value: '', label: 'Sin categoría' },
+                        ...categories.map(c => ({ value: c.id, label: c.name })),
+                      ]}
+                    />
+                  </DrawerField>
                 </div>
 
-                <ul style={{ display: 'flex', flexDirection: 'column' }}>
-                  {comboPickerItems.map((entry, idx) => {
-                    const rowProduct = comboDrawerSingles.find(s => s.id === entry.product_id)
-                    const title = entry.displayName ?? rowProduct?.name ?? 'Producto'
-                    const unit = rowProduct?.price
-                    const lineTotal = unit != null ? unit * entry.quantity : null
-                    return (
-                      <li
-                        key={entry.product_id}
-                        style={{
-                          display: 'flex', alignItems: 'center', gap: '12px',
-                          padding: '12px 14px',
-                          borderTop: idx === 0 ? 'none' : '1px solid rgba(0,0,0,0.05)',
-                          background: '#FFFFFF',
-                        }}
-                      >
-                        {/* Info */}
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <p style={{ fontSize: '13px', fontWeight: 600, color: '#0A0A0F', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</p>
-                          <p style={{ fontSize: '11px', color: '#9A9AA8', margin: '2px 0 0 0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {rowProduct
-                              ? <>{formatPrice(rowProduct.price)} c/u{rowProduct.category_name ? ` · ${rowProduct.category_name}` : ''}</>
-                              : <span style={{ fontStyle: 'italic' }}>Precio no disponible</span>
-                            }
-                          </p>
-                          {lineTotal != null && (
-                            <p style={{ fontSize: '11px', fontWeight: 600, color: '#6B7280', margin: '4px 0 0 0' }}>
-                              {formatPrice(lineTotal)}
-                            </p>
-                          )}
-                        </div>
+                <DrawerField label="Descripción" htmlFor="product-desc" optional>
+                  <textarea
+                    id="product-desc"
+                    value={description}
+                    onChange={e => setDescription(e.target.value)}
+                    placeholder="Se muestra en el catálogo"
+                    rows={3}
+                    disabled={busy}
+                    className={cn(fieldClass(), 'h-auto resize-none py-2.5 leading-snug')}
+                  />
+                </DrawerField>
 
-                        {/* Qty stepper */}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0', border: '1px solid rgba(0,0,0,0.08)', borderRadius: '20px', background: '#F5F5F7', padding: '2px', flexShrink: 0 }}>
-                          <button
-                            type="button"
-                            disabled={saving}
-                            aria-label="Menos cantidad"
-                            onClick={() => bumpComboItemQty(entry.product_id, -1)}
-                            style={{ width: '28px', height: '28px', borderRadius: '50%', border: 'none', background: 'transparent', color: '#0A0A0F', fontSize: '16px', lineHeight: 1, cursor: saving ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: saving ? 0.4 : 1 }}
-                          >
-                            −
-                          </button>
-                          <span style={{ minWidth: '24px', textAlign: 'center', fontSize: '13px', fontWeight: 600, color: '#0A0A0F', fontVariantNumeric: 'tabular-nums' }}>{entry.quantity}</span>
-                          <button
-                            type="button"
-                            disabled={saving}
-                            aria-label="Más cantidad"
-                            onClick={() => bumpComboItemQty(entry.product_id, 1)}
-                            style={{ width: '28px', height: '28px', borderRadius: '50%', border: 'none', background: 'transparent', color: '#0A0A0F', fontSize: '16px', lineHeight: 1, cursor: saving ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: saving ? 0.4 : 1 }}
-                          >
-                            +
-                          </button>
-                        </div>
-
-                        {/* Quitar */}
-                        <button
-                          type="button"
-                          disabled={saving}
-                          onClick={() => removeComboItem(entry.product_id)}
-                          style={{ background: 'none', border: 'none', padding: '4px', cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.4 : 1, color: '#C8C8D0', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, borderRadius: '6px', transition: 'color 0.15s' }}
-                          onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.color = '#EF4444' }}
-                          onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.color = '#C8C8D0' }}
-                          aria-label="Quitar del combo"
-                        >
-                          <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                            <path d="M2 3.5h10M5 3.5V2.5a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 .5.5v1M3.5 3.5l.75 7.5h5.5l.75-7.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
-                          </svg>
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
+                {formError && (
+                  <p role="alert" className="rounded-xl border border-red-100 bg-red-50/70 px-3.5 py-2.5 text-[13px] text-red-700">{formError}</p>
+                )}
               </div>
-            </section>
-            )}
+              <div className="flex shrink-0 items-center justify-end gap-2 border-t border-gray-100 px-6 py-4">
+                <button
+                  type="button"
+                  onClick={closeDrawer}
+                  className="h-10 rounded-xl px-4 text-[13px] font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveProduct}
+                  disabled={busy}
+                  style={organizerAccentFilledButtonStyle()}
+                  className="h-10 rounded-xl px-5 text-[13px] font-medium shadow-[0_1px_2px_rgba(16,24,40,0.08)] transition-[filter,opacity] hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {saving ? 'Guardando…' : editingCatalogId ? 'Guardar cambios' : 'Crear producto'}
+                </button>
+              </div>
+            </>
+          )
+        })()}
 
-            <section className="flex flex-col gap-2">
-              <p className="text-[11px] font-semibold text-gray-400">Sumar desde el catálogo</p>
-              <input
-                type="text"
-                value={comboPickerQuery}
-                onChange={e => { setComboPickerQuery(e.target.value); setFormError('') }}
-                placeholder="Buscar por nombre, categoría o precio…"
-                className={inputClass}
-                disabled={saving || comboDrawerSinglesLoading || comboDrawerSingles.length === 0}
-                autoComplete="off"
-                aria-label="Buscar productos para el combo"
-              />
-              <div className="rounded-2xl border border-gray-100 bg-gray-50/50 overflow-hidden">
-                <ul className="max-h-52 overflow-y-auto divide-y divide-gray-100">
-                  {comboDrawerSinglesLoading ? (
-                    <li className="px-3 py-6 text-xs text-gray-400 text-center">Cargando productos…</li>
-                  ) : comboDrawerSingles.length === 0 ? (
-                    <li className="px-3 py-4 text-xs text-gray-400 text-center">No hay productos simples para elegir.</li>
-                  ) : pickerFilteredSingles.length === 0 ? (
-                    <li className="px-3 py-4 text-xs text-gray-400 text-center">Sin coincidencias con esa búsqueda.</li>
+        {drawerContent === 'combo' && (() => {
+          const busy = saving || imageUploading
+          const noSingles = !editingCatalogId && !comboDrawerSinglesLoading && comboDrawerSingles.length === 0
+          const separateTotal = comboPickerItems.reduce((sum, entry) => {
+            const p = comboDrawerSingles.find(x => x.id === entry.product_id)
+            return sum + (p ? p.price * entry.quantity : 0)
+          }, 0)
+          const comboPriceNum = comboPrice.trim() && Number(comboPrice) > 0 ? Number(comboPrice) : null
+          const previewUrl = pendingImagePreviewUrl ?? (editingCatalogId ? products.find(x => x.id === editingCatalogId)?.image_url ?? null : null)
+          return (
+            <>
+              <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
+                <PhotoField
+                  inputId="catalog-item-photo-combo"
+                  previewUrl={previewUrl}
+                  uploading={imageUploading}
+                  disabled={saving}
+                  onPick={f => (editingCatalogId ? void onReplaceCatalogImage(f, editingCatalogId) : pickPendingImageForCreate(f))}
+                  onRemove={() => (editingCatalogId ? void onClearCatalogImage(editingCatalogId) : clearPendingImage())}
+                />
+
+                <div className="space-y-4">
+                  <DrawerField label="Nombre" htmlFor="combo-name" error={comboNameError && 'Poné un nombre para el combo'}>
+                    <input
+                      id="combo-name"
+                      type="text"
+                      value={comboName}
+                      onChange={e => { setComboName(e.target.value); setFormError(''); setComboNameError(false) }}
+                      placeholder="Ej: Combo previa"
+                      disabled={busy}
+                      className={fieldClass(comboNameError)}
+                    />
+                  </DrawerField>
+                  <DrawerField label="Precio del combo" htmlFor="combo-price" error={comboPriceError && 'Poné un precio mayor a 0'}>
+                    <PriceInput
+                      id="combo-price"
+                      value={comboPrice}
+                      onChange={v => { setComboPrice(v); setFormError(''); setComboPriceError(false) }}
+                      placeholder="0"
+                      error={comboPriceError}
+                      disabled={busy}
+                    />
+                  </DrawerField>
+                  <DrawerField label="Descripción" htmlFor="combo-desc" optional>
+                    <textarea
+                      id="combo-desc"
+                      value={comboDesc}
+                      onChange={e => setComboDesc(e.target.value)}
+                      placeholder="Se muestra en el catálogo"
+                      rows={2}
+                      disabled={busy}
+                      className={cn(fieldClass(), 'h-auto resize-none py-2.5 leading-snug')}
+                    />
+                  </DrawerField>
+                </div>
+
+                {/* Qué incluye */}
+                <section>
+                  <div className="mb-1.5 flex items-baseline justify-between">
+                    <p className="text-[12px] font-medium text-gray-700">Qué incluye</p>
+                    {comboPickerItems.length > 0 && (
+                      <span className="text-[11.5px] tabular-nums text-gray-400">
+                        {comboPickerItems.reduce((n, i) => n + i.quantity, 0)} unidades
+                      </span>
+                    )}
+                  </div>
+                  {comboPickerItems.length === 0 ? (
+                    <p className="rounded-xl border border-dashed border-gray-200 px-4 py-5 text-center text-[12px] text-gray-400">
+                      Todavía no sumaste productos. Elegilos abajo.
+                    </p>
                   ) : (
-                    pickerFilteredSingles.map(p => (
-                      <li key={p.id}>
-                        <button
-                          type="button"
-                          disabled={saving}
-                          className="w-full text-left px-3 py-3 flex gap-3 items-center hover:bg-white active:bg-gray-100 transition-colors min-h-[52px]"
-                          onClick={() => addSingleToCombo(p.id)}
-                        >
-                          <span className="flex-1 min-w-0">
-                            <span className="block text-sm font-semibold text-gray-900 truncate">{p.name}</span>
-                            <span className="block text-[11px] text-gray-400 truncate mt-0.5">
-                              {formatPrice(p.price)}
-                              {p.category_name ? ` · ${p.category_name}` : ''}
-                            </span>
-                          </span>
-                          <span className="text-[11px] font-semibold text-gray-900 shrink-0 px-2 py-1 rounded-full bg-gray-100">
-                            +
-                          </span>
-                        </button>
-                      </li>
-                    ))
+                    <div className="overflow-hidden rounded-xl border border-gray-200">
+                      <ul className="divide-y divide-gray-100">
+                        {comboPickerItems.map(entry => {
+                          const rowProduct = comboDrawerSingles.find(x => x.id === entry.product_id)
+                          const title = entry.displayName ?? rowProduct?.name ?? 'Producto'
+                          return (
+                            <li key={entry.product_id} className="group flex items-center gap-3 px-3.5 py-2.5">
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-[13px] font-medium text-gray-900">{title}</p>
+                                <p className="truncate text-[11.5px] text-gray-400">
+                                  {rowProduct ? `${formatPrice(rowProduct.price)} c/u` : 'Precio no disponible'}
+                                  {rowProduct && entry.quantity > 1 ? ` · ${formatPrice(rowProduct.price * entry.quantity)}` : ''}
+                                </p>
+                              </div>
+                              <div className="flex shrink-0 items-center rounded-lg border border-gray-200">
+                                <button
+                                  type="button"
+                                  disabled={saving}
+                                  aria-label="Menos cantidad"
+                                  onClick={() => bumpComboItemQty(entry.product_id, -1)}
+                                  className="flex size-7 items-center justify-center text-gray-500 transition-colors hover:text-gray-900 disabled:opacity-40"
+                                >
+                                  <Minus size={13} strokeWidth={2} aria-hidden />
+                                </button>
+                                <span className="min-w-[22px] text-center text-[13px] font-medium tabular-nums text-gray-900">{entry.quantity}</span>
+                                <button
+                                  type="button"
+                                  disabled={saving}
+                                  aria-label="Más cantidad"
+                                  onClick={() => bumpComboItemQty(entry.product_id, 1)}
+                                  className="flex size-7 items-center justify-center text-gray-500 transition-colors hover:text-gray-900 disabled:opacity-40"
+                                >
+                                  <Plus size={13} strokeWidth={2} aria-hidden />
+                                </button>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={saving}
+                                onClick={() => removeComboItem(entry.product_id)}
+                                aria-label="Quitar del combo"
+                                className="rounded-lg p-1.5 text-gray-300 transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
+                              >
+                                <Trash2 size={14} strokeWidth={1.75} aria-hidden />
+                              </button>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                      <ComboSavings separateTotal={separateTotal} comboPrice={comboPriceNum} />
+                    </div>
                   )}
-                </ul>
-              </div>
-              <p className="text-[11px] text-gray-400 leading-snug">
-                Cada toque suma una unidad del mismo producto; después ajustás la cantidad con − / + en la lista de arriba.
-              </p>
-            </section>
+                </section>
 
-            {formError && (
-              <div style={{ background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.15)', borderRadius: '10px', padding: '10px 14px', fontSize: '13px', color: '#DC2626' }}>
-                {formError}
+                {/* Sumar productos */}
+                <section>
+                  <p className="mb-1.5 text-[12px] font-medium text-gray-700">Sumar productos</p>
+                  <div className="overflow-hidden rounded-xl border border-gray-200">
+                    <div className="relative border-b border-gray-100">
+                      <Search size={14} strokeWidth={1.75} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden />
+                      <input
+                        type="text"
+                        value={comboPickerQuery}
+                        onChange={e => { setComboPickerQuery(e.target.value); setFormError('') }}
+                        placeholder="Buscar por nombre, categoría o precio"
+                        disabled={saving || comboDrawerSinglesLoading || comboDrawerSingles.length === 0}
+                        autoComplete="off"
+                        aria-label="Buscar productos para el combo"
+                        className="h-10 w-full bg-white pl-9 pr-3 text-[13px] text-gray-900 outline-none placeholder:text-gray-300 disabled:opacity-60"
+                      />
+                    </div>
+                    <ul className="max-h-56 divide-y divide-gray-100 overflow-y-auto">
+                      {comboDrawerSinglesLoading ? (
+                        <li className="px-3 py-6 text-center text-[12px] text-gray-400">Cargando productos…</li>
+                      ) : comboDrawerSingles.length === 0 ? (
+                        <li className="px-3 py-5 text-center text-[12px] text-gray-400">No hay productos simples para elegir.</li>
+                      ) : pickerFilteredSingles.length === 0 ? (
+                        <li className="px-3 py-5 text-center text-[12px] text-gray-400">Sin coincidencias con esa búsqueda.</li>
+                      ) : (
+                        pickerFilteredSingles.map(p => {
+                          const inCombo = comboPickerItems.find(i => i.product_id === p.id)?.quantity ?? 0
+                          return (
+                            <li key={p.id}>
+                              <button
+                                type="button"
+                                disabled={saving}
+                                onClick={() => addSingleToCombo(p.id)}
+                                className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-gray-50 active:bg-gray-100"
+                              >
+                                <span className="min-w-0 flex-1">
+                                  <span className="block truncate text-[13px] text-gray-900">{p.name}</span>
+                                  <span className="block truncate text-[11.5px] text-gray-400">
+                                    {formatPrice(p.price)}
+                                    {p.category_name ? ` · ${p.category_name}` : ''}
+                                  </span>
+                                </span>
+                                {inCombo > 0 && <span className="text-[11.5px] tabular-nums text-gray-400">×{inCombo}</span>}
+                                <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-500">
+                                  <Plus size={13} strokeWidth={2} aria-hidden />
+                                </span>
+                              </button>
+                            </li>
+                          )
+                        })
+                      )}
+                    </ul>
+                  </div>
+                  <p className="mt-1.5 text-[11.5px] text-gray-400">Cada toque suma una unidad. La cantidad la ajustás arriba.</p>
+                </section>
+
+                {formError && (
+                  <p role="alert" className="rounded-xl border border-red-100 bg-red-50/70 px-3.5 py-2.5 text-[13px] text-red-700">{formError}</p>
+                )}
+                {noSingles && (
+                  <p className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[12px] text-amber-900">
+                    Creá al menos un producto simple antes de armar un combo.
+                  </p>
+                )}
               </div>
-            )}
-            {!editingCatalogId && !comboDrawerSinglesLoading && comboDrawerSingles.length === 0 && (
-              <div style={{ background: 'rgba(245,158,11,0.06)', border: '1px solid rgba(245,158,11,0.2)', borderRadius: '10px', padding: '10px 14px', fontSize: '12px', color: '#92400E' }}>
-                Creá al menos un producto simple antes de armar un combo.
+              <div className="flex shrink-0 items-center justify-end gap-2 border-t border-gray-100 px-6 py-4">
+                <button
+                  type="button"
+                  onClick={closeDrawer}
+                  className="h-10 rounded-xl px-4 text-[13px] font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveCombo}
+                  disabled={busy || (!editingCatalogId && (comboDrawerSinglesLoading || comboDrawerSingles.length === 0))}
+                  style={organizerAccentFilledButtonStyle()}
+                  className="h-10 rounded-xl px-5 text-[13px] font-medium shadow-[0_1px_2px_rgba(16,24,40,0.08)] transition-[filter,opacity] hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {saving ? 'Guardando…' : editingCatalogId ? 'Guardar cambios' : 'Crear combo'}
+                </button>
               </div>
-            )}
-            </div>
-            <div style={{ padding: '16px 24px', borderTop: '1px solid rgba(0,0,0,0.06)', flexShrink: 0, background: '#FFFFFF' }}>
-              <button
-                type="button"
-                onClick={handleSaveCombo}
-                disabled={saving || imageUploading || (!editingCatalogId && (comboDrawerSinglesLoading || comboDrawerSingles.length === 0))}
-                style={{ width: '100%', borderRadius: '100px', ...organizerAccentFilledButtonStyle(), border: 'none', padding: '13px', fontSize: '14px', fontWeight: 600, cursor: saving || imageUploading ? 'not-allowed' : 'pointer', opacity: (saving || imageUploading || (!editingCatalogId && (comboDrawerSinglesLoading || comboDrawerSingles.length === 0))) ? 0.6 : 1, letterSpacing: '-0.01em' }}
-              >
-                {saving ? 'Guardando…' : editingCatalogId ? 'Guardar cambios' : 'Crear combo'}
-              </button>
-            </div>
-          </>
-        )}
+            </>
+          )
+        })()}
       </div>
 
       {/* Bulk action bar */}
@@ -2121,7 +1756,7 @@ export function ProductsView({ eventId }: { eventId: string }) {
         aria-label="Acciones masivas"
         aria-hidden={selectedIds.size === 0}
         >
-          <span style={{ fontSize: '13px', fontWeight: 600, letterSpacing: '-0.01em' }}>
+          <span style={{ fontSize: '13px', fontWeight: 500, letterSpacing: '-0.01em' }}>
             {selectedIds.size} seleccionado{selectedIds.size === 1 ? '' : 's'}
           </span>
           <span style={{ width: '1px', height: '20px', background: 'rgba(0,0,0,0.08)' }} />
@@ -2129,7 +1764,7 @@ export function ProductsView({ eventId }: { eventId: string }) {
             type="button"
             onClick={() => runBulkAction('activate')}
             disabled={bulkSubmitting}
-            style={{ background: 'transparent', border: 'none', color: '#6B7280', fontSize: '13px', fontWeight: 600, cursor: bulkSubmitting ? 'not-allowed' : 'pointer', padding: '6px 4px' }}
+            style={{ background: 'transparent', border: 'none', color: '#6B7280', fontSize: '13px', fontWeight: 500, cursor: bulkSubmitting ? 'not-allowed' : 'pointer', padding: '6px 4px' }}
           >
             Activar
           </button>
@@ -2137,7 +1772,7 @@ export function ProductsView({ eventId }: { eventId: string }) {
             type="button"
             onClick={() => runBulkAction('pause')}
             disabled={bulkSubmitting}
-            style={{ background: 'transparent', border: 'none', color: '#6B7280', fontSize: '13px', fontWeight: 600, cursor: bulkSubmitting ? 'not-allowed' : 'pointer', padding: '6px 4px' }}
+            style={{ background: 'transparent', border: 'none', color: '#6B7280', fontSize: '13px', fontWeight: 500, cursor: bulkSubmitting ? 'not-allowed' : 'pointer', padding: '6px 4px' }}
           >
             Pausar
           </button>
@@ -2166,7 +1801,7 @@ export function ProductsView({ eventId }: { eventId: string }) {
                 setSelectedIds(new Set())
                 setDrawerMode('combo')
               }}
-              style={{ background: 'transparent', border: '1px solid rgba(0,0,0,0.12)', color: '#6B7280', fontSize: '13px', fontWeight: 600, cursor: bulkSubmitting ? 'not-allowed' : 'pointer', padding: '6px 14px', borderRadius: '100px', whiteSpace: 'nowrap', opacity: catalogTab === 'products' && selectedIds.size >= 2 ? 1 : 0, transition: 'background 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s' }}
+              style={{ background: 'transparent', border: '1px solid rgba(0,0,0,0.12)', color: '#6B7280', fontSize: '13px', fontWeight: 500, cursor: bulkSubmitting ? 'not-allowed' : 'pointer', padding: '6px 14px', borderRadius: '100px', whiteSpace: 'nowrap', opacity: catalogTab === 'products' && selectedIds.size >= 2 ? 1 : 0, transition: 'background 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s' }}
               onMouseEnter={e => { e.currentTarget.style.background = ORGANIZER_ACCENT_BACKGROUND; e.currentTarget.style.borderColor = 'transparent'; e.currentTarget.style.color = ORGANIZER_ACCENT_FOREGROUND }}
               onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.borderColor = 'rgba(0,0,0,0.12)'; e.currentTarget.style.color = '#6B7280' }}
             >
@@ -2177,7 +1812,7 @@ export function ProductsView({ eventId }: { eventId: string }) {
             type="button"
             onClick={() => setBulkConfirm('delete')}
             disabled={bulkSubmitting}
-            style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', color: '#DC2626', fontSize: '13px', fontWeight: 600, cursor: bulkSubmitting ? 'not-allowed' : 'pointer', padding: '6px 14px', borderRadius: '100px' }}
+            style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', color: '#DC2626', fontSize: '13px', fontWeight: 500, cursor: bulkSubmitting ? 'not-allowed' : 'pointer', padding: '6px 14px', borderRadius: '100px' }}
           >
             Eliminar
           </button>
@@ -2196,123 +1831,152 @@ export function ProductsView({ eventId }: { eventId: string }) {
         isOpen={promoModalProduct !== null}
         onClose={closePromoModal}
         containerClassName="z-[75]"
-        className="!p-0 overflow-hidden max-w-sm w-full"
+        className="!p-0 max-w-md w-full"
       >
-        {promoModalProduct && (
-          <div style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}>
-
-            {/* Header */}
-            <div style={{ padding: '22px 20px 18px', borderBottom: '1px solid rgba(0,0,0,0.06)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px' }}>
-                <div style={{ width: '32px', height: '32px', borderRadius: '9px', background: ORGANIZER_ACCENT_BACKGROUND, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  <BadgePercent size={15} strokeWidth={1.5} style={{ color: ORGANIZER_ACCENT_FOREGROUND }} aria-hidden />
-                </div>
-                <div style={{ minWidth: 0 }}>
-                  <p style={{ fontSize: '15px', fontWeight: 600, color: '#0A0A0F', margin: 0, letterSpacing: '-0.02em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {promoModalProduct.name}
+        {promoModalProduct && (() => {
+          const existing = promotionsByProductId[promoModalProduct.id]
+          const promoNum = Number(promoPrice.replace(',', '.'))
+          const validPromo = promoPrice.trim() !== '' && promoNum > 0 && promoNum < promoModalProduct.price
+          const pct = validPromo ? Math.round((1 - promoNum / promoModalProduct.price) * 100) : null
+          return (
+            <div>
+              {/* Encabezado */}
+              <div className="flex items-start gap-3 border-b border-gray-100 px-5 py-4">
+                <span
+                  className="flex size-9 shrink-0 items-center justify-center rounded-xl"
+                  style={{ backgroundColor: 'color-mix(in srgb, var(--organizer-accent, #C6FF00) 50%, transparent)', color: '#000' }}
+                >
+                  <BadgePercent size={16} strokeWidth={1.75} aria-hidden />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h2 className="truncate text-[16px] font-medium tracking-tight text-gray-900">{existing ? 'Editar promoción' : 'Nueva promoción'}</h2>
+                  <p className="truncate text-[12.5px] text-gray-500">
+                    {promoModalProduct.name} · {formatPrice(promoModalProduct.price)}
                   </p>
-                  <p style={{ fontSize: '12px', color: '#9A9AA8', margin: 0 }}>Promoción del catálogo</p>
                 </div>
-              </div>
-            </div>
-
-            {/* Precio de referencia */}
-            <div style={{ margin: '16px 20px 0', padding: '10px 14px', background: '#F9F9FB', border: '1px solid rgba(0,0,0,0.06)', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-              <span style={{ fontSize: '12px', color: '#9A9AA8' }}>Precio de lista</span>
-              <span style={{ fontSize: '14px', fontWeight: 600, color: '#0A0A0F', letterSpacing: '-0.01em' }}>{formatPrice(promoModalProduct.price)}</span>
-            </div>
-
-            {/* Campos */}
-            <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#9A9AA8', marginBottom: '6px' }}>Etiqueta visible</label>
-                <input
-                  type="text"
-                  value={promoBadge}
-                  onChange={e => { setPromoBadge(e.target.value); setPromoError('') }}
-                  placeholder="-20%, 2×1, Promo finde…"
-                  maxLength={80}
+                <button
+                  type="button"
+                  onClick={() => closePromoModal()}
                   disabled={promoSaving}
-                  style={{ width: '100%', borderRadius: '12px', border: '1px solid rgba(0,0,0,0.1)', padding: '11px 14px', fontSize: '13px', color: '#0A0A0F', background: '#FAFAFA', outline: 'none', boxSizing: 'border-box', transition: 'border-color 0.15s' }}
-                />
+                  aria-label="Cerrar"
+                  className="-mr-1.5 rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-900"
+                >
+                  <X size={16} strokeWidth={2} />
+                </button>
               </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#9A9AA8', marginBottom: '6px' }}>
-                  Precio promo <span style={{ fontWeight: 400, color: '#C8C8D0' }}>· opcional</span>
+              {/* Campos */}
+              <div className="space-y-4 px-5 py-5">
+                <DrawerField
+                  label="Etiqueta"
+                  htmlFor="promo-badge"
+                  hint={
+                    <span className="inline-flex items-center gap-1.5">
+                      Así se ve en el catálogo
+                      <span
+                        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
+                        style={{ backgroundColor: 'color-mix(in srgb, var(--organizer-accent, #C6FF00) 50%, transparent)', color: '#000' }}
+                      >
+                        <BadgePercent size={11} strokeWidth={2} aria-hidden />
+                        {promoBadge.trim() || 'Promo'}
+                      </span>
+                    </span>
+                  }
+                >
+                  <input
+                    id="promo-badge"
+                    type="text"
+                    value={promoBadge}
+                    onChange={e => { setPromoBadge(e.target.value); setPromoError('') }}
+                    placeholder="-20%, 2×1, Promo finde…"
+                    maxLength={80}
+                    disabled={promoSaving}
+                    className={fieldClass()}
+                  />
+                </DrawerField>
+
+                <DrawerField
+                  label="Precio promo"
+                  htmlFor="promo-price"
+                  optional
+                  hint={
+                    pct != null
+                      ? <>Se muestra tachado el de lista ({formatPrice(promoModalProduct.price)}). Descuento del {pct}%.</>
+                      : 'Tiene que ser menor al precio de lista para mostrarse tachado.'
+                  }
+                >
+                  <div className="relative">
+                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[13px] text-gray-400">$</span>
+                    <input
+                      id="promo-price"
+                      type="text"
+                      inputMode="decimal"
+                      value={promoPrice}
+                      onChange={e => { setPromoPrice(e.target.value.replace(/[^0-9.,]/g, '')); setPromoError('') }}
+                      placeholder="0"
+                      disabled={promoSaving}
+                      className={cn(fieldClass(), 'pl-6 tabular-nums')}
+                    />
+                  </div>
+                </DrawerField>
+
+                <div className="grid gap-3">
+                  <DrawerField label="Desde" optional>
+                    <DateTimeField value={promoStarts} onChange={setPromoStarts} disabled={promoSaving} placeholder="Ya" />
+                  </DrawerField>
+                  <DrawerField label="Hasta" optional>
+                    <DateTimeField value={promoEnds} onChange={setPromoEnds} disabled={promoSaving} placeholder="Sin fin" />
+                  </DrawerField>
+                </div>
+
+                <label className={cn('flex items-center justify-between gap-3 rounded-xl border border-gray-200 px-3.5 py-3', promoSaving ? 'cursor-not-allowed' : 'cursor-pointer')}>
+                  <span>
+                    <span className="block text-[13px] font-medium text-gray-900">Activa</span>
+                    <span className="block text-[11.5px] text-gray-400">Se muestra al cliente dentro de las fechas.</span>
+                  </span>
+                  <ToggleSwitch checked={promoActive} disabled={promoSaving} onChange={() => setPromoActive(v => !v)} />
                 </label>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={promoPrice}
-                  onChange={e => { setPromoPrice(e.target.value.replace(/[^0-9.,]/g, '')); setPromoError('') }}
-                  placeholder="Si es menor al de lista, se muestra tachado"
-                  disabled={promoSaving}
-                  style={{ width: '100%', borderRadius: '12px', border: '1px solid rgba(0,0,0,0.1)', padding: '11px 14px', fontSize: '13px', color: '#0A0A0F', background: '#FAFAFA', outline: 'none', boxSizing: 'border-box', transition: 'border-color 0.15s' }}
-                />
+
+                {promoError && (
+                  <p role="alert" className="rounded-xl border border-red-100 bg-red-50/70 px-3.5 py-2.5 text-[13px] text-red-700">{promoError}</p>
+                )}
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#9A9AA8', marginBottom: '6px' }}>Inicio <span style={{ fontWeight: 400, color: '#C8C8D0' }}>· opc.</span></label>
-                  <DateTimeField value={promoStarts} onChange={setPromoStarts} disabled={promoSaving} placeholder="Sin fecha de inicio" />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#9A9AA8', marginBottom: '6px' }}>Fin <span style={{ fontWeight: 400, color: '#C8C8D0' }}>· opc.</span></label>
-                  <DateTimeField value={promoEnds} onChange={setPromoEnds} disabled={promoSaving} placeholder="Sin fecha de fin" />
-                </div>
-              </div>
-
-              <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', padding: '10px 14px', background: '#F9F9FB', border: '1px solid rgba(0,0,0,0.06)', borderRadius: '12px', cursor: promoSaving ? 'not-allowed' : 'pointer' }}>
-                <div>
-                  <p style={{ fontSize: '13px', fontWeight: 600, color: '#0A0A0F', margin: 0 }}>Activa en el catálogo</p>
-                  <p style={{ fontSize: '11px', color: '#9A9AA8', margin: '2px 0 0 0' }}>Si está en fechas válidas se muestra al cliente</p>
-                </div>
-                <ToggleSwitch checked={promoActive} disabled={promoSaving} onChange={() => setPromoActive(v => !v)} />
-              </label>
-
-              {promoError && (
-                <div style={{ background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.15)', borderRadius: '10px', padding: '10px 14px', fontSize: '13px', color: '#DC2626' }}>
-                  {promoError}
-                </div>
-              )}
-            </div>
-
-            {/* Acciones */}
-            <div style={{ padding: '0 20px 20px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <button
-                type="button"
-                disabled={promoSaving}
-                onClick={() => void savePromo()}
-                style={{ width: '100%', borderRadius: '100px', border: 'none', ...organizerAccentFilledButtonStyle(), fontSize: '14px', fontWeight: 600, padding: '12px 18px', cursor: promoSaving ? 'not-allowed' : 'pointer', opacity: promoSaving ? 0.65 : 1 }}
-              >
-                {promoSaving ? 'Guardando…' : 'Guardar promoción'}
-              </button>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                {promotionsByProductId[promoModalProduct.id] && (
+              {/* Acciones */}
+              <div className="flex items-center gap-2 border-t border-gray-100 px-5 py-4">
+                {existing && (
                   <button
                     type="button"
                     disabled={promoSaving}
                     onClick={() => void deletePromo()}
-                    style={{ flex: 1, borderRadius: '100px', border: '1px solid rgba(239,68,68,0.2)', background: 'rgba(239,68,68,0.04)', color: '#DC2626', fontSize: '13px', fontWeight: 600, padding: '10px 14px', cursor: promoSaving ? 'not-allowed' : 'pointer', opacity: promoSaving ? 0.5 : 1 }}
+                    className="h-10 rounded-xl px-3 text-[13px] font-medium text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50"
                   >
                     Quitar promo
                   </button>
                 )}
-                <button
-                  type="button"
-                  disabled={promoSaving}
-                  onClick={() => closePromoModal()}
-                  style={{ flex: 1, borderRadius: '100px', border: 'none', background: '#F5F5F7', color: '#6B7280', fontSize: '13px', fontWeight: 600, padding: '10px 14px', cursor: promoSaving ? 'not-allowed' : 'pointer' }}
-                >
-                  Cancelar
-                </button>
+                <div className="ml-auto flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={promoSaving}
+                    onClick={() => closePromoModal()}
+                    className="h-10 rounded-xl px-4 text-[13px] font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={promoSaving}
+                    onClick={() => void savePromo()}
+                    style={organizerAccentFilledButtonStyle()}
+                    className="h-10 rounded-xl px-5 text-[13px] font-medium shadow-[0_1px_2px_rgba(16,24,40,0.08)] transition-[filter,opacity] hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {promoSaving ? 'Guardando…' : 'Guardar'}
+                  </button>
+                </div>
               </div>
             </div>
-
-          </div>
-        )}
+          )
+        })()}
       </Modal>
 
       {/* Bulk delete confirm */}
@@ -2330,13 +1994,13 @@ export function ProductsView({ eventId }: { eventId: string }) {
               </svg>
             </div>
             <div>
-              <p style={{ fontSize: '16px', fontWeight: 600, color: '#0A0A0F', margin: 0, letterSpacing: '-0.02em' }}>
+              <p style={{ fontSize: '16px', fontWeight: 500, color: '#0A0A0F', margin: 0, letterSpacing: '-0.02em' }}>
                 Eliminar {selectedIds.size} {selectedIds.size === 1 ? 'ítem' : 'ítems'}
               </p>
               <p style={{ fontSize: '14px', color: '#6B7280', margin: '8px 0 0 0', lineHeight: 1.6 }}>
                 {selectedIds.size === 1
                   ? 'Este ítem será eliminado permanentemente. Los combos que queden vacíos se pausarán.'
-                  : <>Estos <span style={{ fontWeight: 600, color: '#0A0A0F' }}>{selectedIds.size} ítems</span> serán eliminados permanentemente. Los combos que queden vacíos se pausarán.</>
+                  : <>Estos <span style={{ fontWeight: 500, color: '#0A0A0F' }}>{selectedIds.size} ítems</span> serán eliminados permanentemente. Los combos que queden vacíos se pausarán.</>
                 }
               </p>
             </div>
@@ -2346,7 +2010,7 @@ export function ProductsView({ eventId }: { eventId: string }) {
               type="button"
               disabled={bulkSubmitting}
               onClick={() => setBulkConfirm(null)}
-              style={{ flex: 1, borderRadius: '100px', border: '1px solid rgba(0,0,0,0.1)', background: '#FFFFFF', color: '#6B7280', fontSize: '13px', fontWeight: 600, padding: '8px 16px', cursor: bulkSubmitting ? 'not-allowed' : 'pointer', opacity: bulkSubmitting ? 0.5 : 1 }}
+              style={{ flex: 1, borderRadius: '100px', border: '1px solid rgba(0,0,0,0.1)', background: '#FFFFFF', color: '#6B7280', fontSize: '13px', fontWeight: 500, padding: '8px 16px', cursor: bulkSubmitting ? 'not-allowed' : 'pointer', opacity: bulkSubmitting ? 0.5 : 1 }}
             >
               Cancelar
             </button>
@@ -2354,7 +2018,7 @@ export function ProductsView({ eventId }: { eventId: string }) {
               type="button"
               disabled={bulkSubmitting}
               onClick={() => void runBulkAction('delete')}
-              style={{ flex: 1, borderRadius: '100px', border: 'none', background: '#DC2626', color: '#FFFFFF', fontSize: '13px', fontWeight: 600, padding: '8px 18px', cursor: bulkSubmitting ? 'not-allowed' : 'pointer', opacity: bulkSubmitting ? 0.6 : 1 }}
+              style={{ flex: 1, borderRadius: '100px', border: 'none', background: '#DC2626', color: '#FFFFFF', fontSize: '13px', fontWeight: 500, padding: '8px 18px', cursor: bulkSubmitting ? 'not-allowed' : 'pointer', opacity: bulkSubmitting ? 0.6 : 1 }}
             >
               {bulkSubmitting ? 'Eliminando…' : 'Eliminar'}
             </button>
@@ -2378,16 +2042,16 @@ export function ProductsView({ eventId }: { eventId: string }) {
                 </svg>
               </div>
               <div>
-                <p style={{ fontSize: '16px', fontWeight: 600, color: '#0A0A0F', margin: 0, letterSpacing: '-0.02em' }}>
+                <p style={{ fontSize: '16px', fontWeight: 500, color: '#0A0A0F', margin: 0, letterSpacing: '-0.02em' }}>
                   {deleteTarget.kind === 'category' ? 'Eliminar categoría' : deleteTarget.variant === 'combo' ? 'Eliminar combo' : 'Eliminar producto'}
                 </p>
                 <p style={{ fontSize: '14px', color: '#6B7280', margin: '8px 0 0 0', lineHeight: 1.6 }}>
                   {deleteTarget.kind === 'category' ? (
-                    <>«<span style={{ fontWeight: 600, color: '#0A0A0F' }}>{deleteTarget.name}</span>» y todos sus productos perderán la categoría.</>
+                    <>«<span style={{ fontWeight: 500, color: '#0A0A0F' }}>{deleteTarget.name}</span>» y todos sus productos perderán la categoría.</>
                   ) : deleteTarget.variant === 'combo' ? (
-                    <>«<span style={{ fontWeight: 600, color: '#0A0A0F' }}>{deleteTarget.name}</span>» será eliminado permanentemente.</>
+                    <>«<span style={{ fontWeight: 500, color: '#0A0A0F' }}>{deleteTarget.name}</span>» será eliminado permanentemente.</>
                   ) : (
-                    <>«<span style={{ fontWeight: 600, color: '#0A0A0F' }}>{deleteTarget.name}</span>» será eliminado. Si forma parte de combos, será removido de ellos. Los combos que queden vacíos se pausarán automáticamente.</>
+                    <>«<span style={{ fontWeight: 500, color: '#0A0A0F' }}>{deleteTarget.name}</span>» será eliminado. Si forma parte de combos, será removido de ellos. Los combos que queden vacíos se pausarán automáticamente.</>
                   )}
                 </p>
               </div>
@@ -2399,7 +2063,7 @@ export function ProductsView({ eventId }: { eventId: string }) {
                 type="button"
                 disabled={deleteSubmitting}
                 onClick={() => setDeleteTarget(null)}
-                style={{ flex: 1, borderRadius: '100px', border: '1px solid rgba(0,0,0,0.1)', background: '#FFFFFF', color: '#6B7280', fontSize: '13px', fontWeight: 600, padding: '8px 16px', cursor: deleteSubmitting ? 'not-allowed' : 'pointer', opacity: deleteSubmitting ? 0.5 : 1 }}
+                style={{ flex: 1, borderRadius: '100px', border: '1px solid rgba(0,0,0,0.1)', background: '#FFFFFF', color: '#6B7280', fontSize: '13px', fontWeight: 500, padding: '8px 16px', cursor: deleteSubmitting ? 'not-allowed' : 'pointer', opacity: deleteSubmitting ? 0.5 : 1 }}
               >
                 Cancelar
               </button>
@@ -2407,7 +2071,7 @@ export function ProductsView({ eventId }: { eventId: string }) {
                 type="button"
                 disabled={deleteSubmitting}
                 onClick={confirmDeleteTarget}
-                style={{ flex: 1, borderRadius: '100px', border: 'none', background: '#DC2626', color: '#FFFFFF', fontSize: '13px', fontWeight: 600, padding: '8px 18px', cursor: deleteSubmitting ? 'not-allowed' : 'pointer', opacity: deleteSubmitting ? 0.6 : 1 }}
+                style={{ flex: 1, borderRadius: '100px', border: 'none', background: '#DC2626', color: '#FFFFFF', fontSize: '13px', fontWeight: 500, padding: '8px 18px', cursor: deleteSubmitting ? 'not-allowed' : 'pointer', opacity: deleteSubmitting ? 0.6 : 1 }}
               >
                 {deleteSubmitting ? 'Eliminando…' : 'Eliminar'}
               </button>

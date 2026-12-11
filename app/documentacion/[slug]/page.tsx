@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 
 import { DocArticleView } from '@/components/organizer/docs/DocArticleView'
-import { DOC_ARTICLES, getDocArticle } from '@/lib/docs/organizerDocs'
+import { DOC_ARTICLES, DOC_SLUG_ALIASES, getDocArticle } from '@/lib/docs/organizerDocs'
 import { pageMeta } from '@/lib/seo'
 
 type Props = {
@@ -23,8 +23,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function DocArticlePage({ params, searchParams }: Props) {
   const { slug } = await params
-  if (!getDocArticle(slug)) notFound()
   const { evento } = await searchParams
   const eventId = typeof evento === 'string' && evento.trim() ? evento.trim() : undefined
+  const alias = DOC_SLUG_ALIASES[slug]
+  if (alias) redirect(eventId ? `/documentacion/${alias}?evento=${encodeURIComponent(eventId)}` : `/documentacion/${alias}`)
+  if (!getDocArticle(slug)) notFound()
   return <DocArticleView eventId={eventId} slug={slug} />
 }

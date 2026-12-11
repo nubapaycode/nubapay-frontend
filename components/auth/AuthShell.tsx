@@ -61,9 +61,9 @@ export const AUTH_CSS = `
     gap: 8px;
     text-decoration: none;
   }
-  .nba-brand-word { font-size: 18px; font-weight: 600; letter-spacing: -0.03em; color: #0A0A0F; }
+  .nba-brand-word { font-size: 18px; font-weight: 500; letter-spacing: -0.03em; color: #0A0A0F; }
   .nba-brand-tag {
-    font-size: 10px; font-weight: 600; letter-spacing: 0.12em;
+    font-size: 10px; font-weight: 500; letter-spacing: 0.12em;
     text-transform: uppercase; color: rgba(10,10,15,0.32);
   }
 
@@ -108,13 +108,13 @@ export const AUTH_CSS = `
     box-sizing: border-box;
   }
   .nba-eyebrow {
-    font-size: 10px; font-weight: 600; letter-spacing: 0.14em;
+    font-size: 10px; font-weight: 500; letter-spacing: 0.14em;
     text-transform: uppercase; color: rgba(10,10,15,0.42);
   }
   .nba-stub-logo { max-height: 29px; max-width: 169px; width: auto; object-fit: contain; display: block; }
-  .nba-stub-note { font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(10,10,15,0.3); white-space: nowrap; }
+  .nba-stub-note { font-size: 10px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(10,10,15,0.3); white-space: nowrap; }
   .nba-stub-chip {
-    font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
+    font-size: 10px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase;
     background: ${ACCENT}; color: ${ACCENT_INK};
     padding: 5px 11px; border-radius: 100px; white-space: nowrap;
   }
@@ -131,7 +131,7 @@ export const AUTH_CSS = `
   .nba-title {
     font-family: ${DISPLAY_FONT};
     font-size: 32px;
-    font-weight: 600;
+    font-weight: 500;
     letter-spacing: -0.045em;
     line-height: 1;
     color: #0A0A0F;
@@ -167,7 +167,7 @@ export const AUTH_CSS = `
   .nba-row > * { flex: 1; min-width: 0; }
   .nba-field { display: flex; flex-direction: column; gap: 6px; }
   .nba-label {
-    font-size: 10px; font-weight: 600; letter-spacing: 0.12em;
+    font-size: 10px; font-weight: 500; letter-spacing: 0.12em;
     text-transform: uppercase; color: rgba(10,10,15,0.5);
   }
   .nba-input {
@@ -234,7 +234,7 @@ export const AUTH_CSS = `
     width: 32px; height: 32px; border-radius: 100px;
     background: ${ACCENT}; color: ${ACCENT_INK};
   }
-  .nba-success strong { color: #0A0A0F; font-weight: 600; word-break: break-word; }
+  .nba-success strong { color: #0A0A0F; font-weight: 500; word-break: break-word; }
   .nba-note { font-size: 13px; line-height: 1.5; color: #9A9AA8; margin: 14px 0 0; }
 
   /* ── CTA: mismo pill con flecha que la landing ── */
@@ -250,7 +250,7 @@ export const AUTH_CSS = `
     color: ${ACCENT_INK};
     font-family: ${DISPLAY_FONT};
     font-size: 16px;
-    font-weight: 600;
+    font-weight: 500;
     letter-spacing: -0.02em;
     cursor: pointer;
     margin-top: 6px;
@@ -276,7 +276,7 @@ export const AUTH_CSS = `
   }
   .nba-foot-link {
     background: none; border: none; padding: 0;
-    font: inherit; font-weight: 600; color: #0A0A0F;
+    font: inherit; font-weight: 500; color: #0A0A0F;
     cursor: pointer; text-decoration: none;
   }
   .nba-foot-link:hover { text-decoration: underline; text-underline-offset: 3px; }

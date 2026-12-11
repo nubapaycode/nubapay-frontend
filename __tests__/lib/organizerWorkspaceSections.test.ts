@@ -23,7 +23,35 @@ describe('visibleSectionTabs', () => {
     expect(visibleSectionTabs('catalogo', staff())).toEqual([])
   })
 
-  it('el permiso de productos habilita Productos y Bloques', () => {
-    expect(segments(visibleSectionTabs('catalogo', staff({ products: true })))).toEqual(['productos', 'bloques'])
+  it('el permiso de productos habilita Productos, Bloques y Tickets', () => {
+    expect(segments(visibleSectionTabs('catalogo', staff({ products: true })))).toEqual([
+      'productos',
+      'bloques',
+      'tickets',
+    ])
+  })
+
+  it('las pestañas del catálogo respetan los módulos del evento', () => {
+    expect(segments(visibleSectionTabs('catalogo', { ...owner, modules: ['tickets'] }))).toEqual(['tickets'])
+    expect(segments(visibleSectionTabs('catalogo', { ...owner, modules: ['catalogo'] }))).toEqual([
+      'productos',
+      'bloques',
+    ])
+  })
+
+  it('Pedidos agrupa pedidos y arrepentimientos con el permiso de pedidos', () => {
+    expect(segments(visibleSectionTabs('pedidos', staff({ orders: true })))).toEqual(['pedidos', 'arrepentimientos'])
+    expect(visibleSectionTabs('pedidos', staff())).toEqual([])
+  })
+
+  it('un staff con pedidos ve Compradores y Cortesías, pero no Avisos', () => {
+    expect(segments(visibleSectionTabs('clientes', staff({ orders: true })))).toEqual(['clientes', 'cortesias'])
+    expect(segments(visibleSectionTabs('clientes', owner))).toEqual(['clientes', 'cortesias', 'avisos'])
+  })
+
+  it('Configuración: el dueño ve todo y un staff solo Tienda si tiene ese permiso', () => {
+    expect(segments(visibleSectionTabs('configuracion', owner))).toEqual(['configuracion', 'tienda'])
+    expect(segments(visibleSectionTabs('configuracion', staff({ storefront: true })))).toEqual(['tienda'])
+    expect(visibleSectionTabs('configuracion', staff())).toEqual([])
   })
 })

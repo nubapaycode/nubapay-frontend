@@ -126,7 +126,7 @@ describe('PickupPointsView', () => {
 
     it('avisa qué productos en venta no están en ningún punto', async () => {
       render(<PickupPointsView eventId={eventId} />)
-      const alert = await screen.findByRole('status')
+      const alert = await screen.findByText(/productos en venta no están en ningún punto/).then(el => el.closest('[role="status"]') as HTMLElement)
       expect(alert).toHaveTextContent('2 productos en venta no están en ningún punto')
       expect(alert).toHaveTextContent('Fernet')
       expect(alert).toHaveTextContent('Agua')

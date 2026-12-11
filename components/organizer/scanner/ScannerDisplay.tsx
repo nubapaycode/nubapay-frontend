@@ -77,22 +77,22 @@ export function ScannerDisplay() {
           className="h-[2.2vw] min-h-[20px] w-auto"
           style={{ filter: !msg || !ok ? 'invert(1)' : undefined }}
         />
-        <span className="text-[1.6vw] font-semibold tabular-nums opacity-60">{clock}</span>
+        <span className="text-[1.6vw] font-medium tabular-nums opacity-60">{clock}</span>
       </header>
 
       <main className="flex min-h-0 flex-1 flex-col items-center justify-center px-[4vw] text-center">
         {!msg ? (
           <div className="nb-display-in flex flex-col items-center">
             <QrCode className="mb-[2.4vw] size-[8vw]" strokeWidth={1.5} style={{ color: ACCENT }} aria-hidden />
-            <p className="text-[6vw] font-semibold leading-none tracking-tight">Mostrá tu QR</p>
+            <p className="text-[6vw] font-medium leading-none tracking-tight">Mostrá tu QR</p>
             <p className="mt-[1.6vw] text-[2.2vw] text-white/50">Acercalo al lector para ingresar</p>
           </div>
         ) : (
           <div key={msg.at} className="nb-display-in flex max-w-full flex-col items-center">
-            <p className="max-w-full truncate text-[14vw] font-black uppercase leading-none tracking-wide tabular-nums">
+            <p className="max-w-full truncate text-[14vw] font-medium uppercase leading-none tracking-wide tabular-nums">
               {msg.headline}
             </p>
-            {!ok && msg.reason && <p className="mt-[2.4vw] text-[3.4vw] font-semibold leading-tight">{msg.reason}</p>}
+            {!ok && msg.reason && <p className="mt-[2.4vw] text-[3.4vw] font-medium leading-tight">{msg.reason}</p>}
             {(msg.detail || msg.name) && (
               <p className={cn('max-w-full truncate text-[2.4vw] font-medium opacity-75', ok ? 'mt-[2.4vw]' : 'mt-[1vw]')}>
                 {[msg.detail, msg.name].filter(Boolean).join(' · ')}
@@ -106,7 +106,7 @@ export function ScannerDisplay() {
         {history.length > 0 && (
           <ol aria-label="Últimas lecturas" className="flex min-w-0 gap-[2vw] opacity-60">
             {history.map(h => (
-              <li key={h.at} className="flex shrink-0 items-center gap-[0.6vw] text-[1.5vw] font-semibold uppercase tabular-nums">
+              <li key={h.at} className="flex shrink-0 items-center gap-[0.6vw] text-[1.5vw] font-medium uppercase tabular-nums">
                 <span
                   className="size-[0.9vw] min-h-2 min-w-2 rounded-full"
                   style={{ background: msg?.result === h.result ? 'currentColor' : RESULT_BG[h.result] }}
@@ -121,7 +121,7 @@ export function ScannerDisplay() {
           <button
             type="button"
             onClick={goFullscreen}
-            className="ml-auto inline-flex shrink-0 items-center gap-2 rounded-xl bg-white/15 px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-white/25"
+            className="ml-auto inline-flex shrink-0 items-center gap-2 rounded-xl bg-white/15 px-4 py-2.5 text-sm font-medium transition-colors hover:bg-white/25"
           >
             <Maximize size={16} aria-hidden />
             Pantalla completa

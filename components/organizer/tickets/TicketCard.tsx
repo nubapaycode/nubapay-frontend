@@ -25,7 +25,7 @@ export function ticketAvailability(t: TicketLike) {
   return { soldOut, pct, remaining, low }
 }
 
-function StatusPill({ t }: { t: TicketLike }) {
+export function StatusPill({ t }: { t: TicketLike }) {
   const { soldOut, low, remaining } = ticketAvailability(t)
   const [label, cls] = !t.is_active
     ? ['Pausado', 'bg-gray-100 text-gray-500']
@@ -34,10 +34,10 @@ function StatusPill({ t }: { t: TicketLike }) {
       : low
         ? [`Quedan ${remaining}`, 'bg-amber-50 text-amber-800']
         : ['En venta', 'bg-emerald-50 text-emerald-700']
-  return <span className={cn('whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold', cls)}>{label}</span>
+  return <span className={cn('whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium', cls)}>{label}</span>
 }
 
-function CardMenu({
+export function CardMenu({
   name,
   onEdit,
   onDuplicate,
@@ -151,7 +151,7 @@ export function TicketCard({
   return (
     <div
       className={cn(
-        'group relative flex min-h-[148px] rounded-2xl border border-gray-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-[box-shadow,opacity,transform] duration-200',
+        'group relative flex min-h-[148px] rounded-2xl border border-line bg-white transition-[box-shadow,opacity,transform] duration-200 shadow-card',
         actions && 'hover:shadow-[0_6px_20px_-8px_rgba(16,24,40,0.18)]',
         !t.is_active && 'opacity-70',
         dragging && 'scale-[0.99] opacity-50',
@@ -176,13 +176,13 @@ export function TicketCard({
                   <ParkingIcon iconKey={t.icon} size={16} strokeWidth={1.75} />
                 </span>
               )}
-              <h3 className={cn('truncate text-[15px] font-semibold tracking-tight', t.name.trim() ? 'text-gray-900' : 'text-gray-300')}>
+              <h3 className={cn('truncate text-[15px] font-medium tracking-tight', t.name.trim() ? 'text-gray-900' : 'text-gray-300')}>
                 {name}
               </h3>
               {isAccount ? (
                 <span
                   className={cn(
-                    'whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold',
+                    'whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium',
                     t.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-500',
                   )}
                 >
@@ -213,23 +213,23 @@ export function TicketCard({
               'Sin límite de lugares por evento'
             ) : (
               <>
-                <span className="font-semibold tabular-nums text-gray-900">{formatCount(t.stock)}</span> lugares por evento
+                <span className="font-medium tabular-nums text-gray-900">{formatCount(t.stock)}</span> lugares por evento
               </>
             )}
           </div>
         ) : (
         <div className="mt-auto pl-1">
           <div className="mb-1.5 flex items-baseline justify-between gap-2 text-[12px]">
-            <span className={cn('tabular-nums', soldOut ? 'font-semibold text-red-600' : 'text-gray-500')}>
+            <span className={cn('tabular-nums', soldOut ? 'font-medium text-red-600' : 'text-gray-500')}>
               {t.stock == null ? (
                 <>
-                  <span className="font-semibold text-gray-900">{formatCount(t.sold)}</span> vendidos · sin límite
+                  <span className="font-medium text-gray-900">{formatCount(t.sold)}</span> vendidos · sin límite
                 </>
               ) : soldOut ? (
                 `Agotado · ${formatCount(t.reserved ?? t.sold)}/${formatCount(t.stock)}`
               ) : (
                 <>
-                  <span className="font-semibold text-gray-900">{formatCount(t.sold)}</span> de {formatCount(t.stock)} vendidos
+                  <span className="font-medium text-gray-900">{formatCount(t.sold)}</span> de {formatCount(t.stock)} vendidos
                 </>
               )}
             </span>
@@ -246,10 +246,10 @@ export function TicketCard({
           {actions && t.sold > 0 && (
             <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-gray-500">
               <span>
-                <Money value={t.revenue ?? 0} className="font-semibold tabular-nums text-gray-900" /> recaudado
+                <Money value={t.revenue ?? 0} className="font-medium tabular-nums text-gray-900" /> recaudado
               </span>
               <span title={isParking ? "Vehículos ya escaneados en el ingreso" : "Entradas ya escaneadas en el ingreso"}>
-                <span className="font-semibold tabular-nums text-gray-900">{formatCount(t.redeemed ?? 0)}</span> ingresaron
+                <span className="font-medium tabular-nums text-gray-900">{formatCount(t.redeemed ?? 0)}</span> ingresaron
                 <span className="tabular-nums text-gray-400"> · {attendancePct}%</span>
               </span>
             </div>
@@ -267,15 +267,15 @@ export function TicketCard({
       {/* Talón */}
       <div className="flex w-[128px] shrink-0 flex-col items-center justify-center gap-2 px-3 py-4 text-center sm:w-[148px]">
         <span className="text-[11px] text-gray-400">Precio</span>
-        <Money value={t.price || 0} className="text-[22px] font-semibold leading-none tracking-tight tabular-nums text-gray-900" />
+        <Money value={t.price || 0} className="text-[22px] font-medium leading-none tracking-tight tabular-nums text-gray-900" />
         {actions ? (
-          <label className="mt-1 flex items-center gap-2 text-[11px] font-semibold text-gray-500">
+          <label className="mt-1 flex items-center gap-2 text-[11px] font-medium text-gray-500">
             <ToggleSwitch checked={t.is_active} disabled={actions.toggling} onChange={actions.onToggle} />
             <span className="sr-only">{t.is_active ? `Pausar ${t.name}` : `Poner en venta ${t.name}`}</span>
             <span aria-hidden>{t.is_active ? 'En venta' : 'Pausado'}</span>
           </label>
         ) : variant === 'inherited' ? (
-          <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-500">Del estacionamiento</span>
+          <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500">Del estacionamiento</span>
         ) : (
           <span className="text-[11px] text-gray-400">Vista previa</span>
         )}

@@ -46,7 +46,7 @@ export function ParkingOwnerShell({ children }: { children: React.ReactNode }) {
   }, [])
 
   return (
-    <div className="flex h-[100dvh] max-h-[100dvh] min-h-0 w-full flex-row overflow-hidden bg-gray-100">
+    <div className="flex h-[100dvh] max-h-[100dvh] min-h-0 w-full flex-row overflow-hidden bg-white">
       <EventOrganizerSidebar
         eventTitle={account.name}
         basePath={PARKING_OWNER_HOME}
@@ -68,7 +68,7 @@ export function ParkingOwnerShell({ children }: { children: React.ReactNode }) {
           router.replace('/')
         }}
       />
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white md:rounded-tl-3xl md:rounded-bl-3xl">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white">
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-24 md:pb-0">
           {/* Mismo margen que las páginas del panel de un evento. */}
           <main className="w-full min-w-0 max-w-none p-4 pt-10 md:p-6 md:pl-[35px] md:pr-8 md:pt-[64px]">{children}</main>

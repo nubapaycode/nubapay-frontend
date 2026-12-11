@@ -1,5 +1,6 @@
 'use client'
 
+import { ArrowLeft } from 'lucide-react'
 import { buyBlockedLabel, buyBlockedMessage } from '@/lib/buyerAvailability'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
@@ -111,7 +112,7 @@ export function CartView({
           </svg>
         </div>
         <div>
-          <p className="mb-1 text-[17px] font-semibold tracking-tight" style={{ color: BUYER_COLORS.text, letterSpacing: '-0.02em' }}>
+          <p className="mb-1 text-[17px] font-medium tracking-tight" style={{ color: BUYER_COLORS.text, letterSpacing: '-0.02em' }}>
             Tu carrito está vacío
           </p>
           <p className="text-[14px]" style={{ color: BUYER_COLORS.muted }}>
@@ -121,10 +122,10 @@ export function CartView({
         <button
           type="button"
           onClick={() => router.push(catalogPath)}
-          className="rounded-full px-5 py-2.5 text-[14px] font-semibold transition-opacity active:opacity-80"
+          className="rounded-full px-5 py-2.5 text-[14px] font-medium transition-opacity active:opacity-80"
           style={{ background: BUYER_COLORS.subtleFill, color: BUYER_COLORS.text }}
         >
-          ← Volver al catálogo
+          <span className="inline-flex items-center gap-1.5"><ArrowLeft size={15} aria-hidden />Volver al catálogo</span>
         </button>
       </div>
     )
@@ -165,7 +166,7 @@ export function CartView({
           </svg>
         </button>
         <span
-          className="absolute left-1/2 -translate-x-1/2 text-[16px] font-semibold tracking-tight"
+          className="absolute left-1/2 -translate-x-1/2 text-[16px] font-medium tracking-tight"
           style={{ color: BUYER_COLORS.text, letterSpacing: '-0.02em' }}
         >
           Tu carrito
@@ -177,7 +178,7 @@ export function CartView({
 
         {!paymentsEnabled && (
           <div
-            className="rounded-[14px] px-4 py-3 text-center text-[13px] font-semibold"
+            className="rounded-[14px] px-4 py-3 text-center text-[13px] font-medium"
             style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', color: '#DC2626' }}
           >
             {buyBlockedMessage(purchaseClosed, 'pay')}
@@ -201,7 +202,7 @@ export function CartView({
         {carouselProducts.length > 0 && (
           <>
           <div className="mt-2">
-            <p className="mb-3 text-[18px] font-semibold" style={{ color: '#000000' }}>
+            <p className="mb-3 text-[18px] font-medium" style={{ color: '#000000' }}>
               Aprovechá y lleváte
             </p>
             <div className="-mx-4 overflow-x-auto px-4" style={{ scrollbarWidth: 'none' }}>
@@ -222,7 +223,7 @@ export function CartView({
                         {product.promoLabel?.trim() && (
                           <div className="absolute left-1.5 top-1.5 z-[1]">
                             <span
-                              className="inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                              className="inline-block rounded-full px-2 py-0.5 text-[10px] font-medium"
                               style={{ background: BUYER_COLORS.accent, color: BUYER_COLORS.accentText }}
                             >
                               {product.promoLabel}
@@ -267,10 +268,10 @@ export function CartView({
                         className="cursor-pointer px-2.5 pb-2.5 pt-2"
                         onClick={() => router.push(`/catalogo/${catalogSlug}/producto/${product.id}`)}
                       >
-                        <p className="line-clamp-2 text-[12px] font-semibold leading-tight" style={{ color: BUYER_COLORS.text }}>
+                        <p className="line-clamp-2 text-[12px] font-medium leading-tight" style={{ color: BUYER_COLORS.text }}>
                           {product.name}
                         </p>
-                        <p className="mt-0.5 text-[12px] font-semibold" style={{ color: BUYER_COLORS.text }}>
+                        <p className="mt-0.5 text-[12px] font-medium" style={{ color: BUYER_COLORS.text }}>
                           {formatPrice(product.price)}
                         </p>
                       </div>
@@ -287,7 +288,7 @@ export function CartView({
         <button
           type="button"
           onClick={() => router.push(catalogPath)}
-          className="flex h-[50px] w-full items-center justify-center rounded-full text-[15px] font-semibold transition-opacity active:opacity-75"
+          className="flex h-[50px] w-full items-center justify-center rounded-full text-[15px] font-medium transition-opacity active:opacity-75"
           style={{ background: BUYER_COLORS.subtleFill, color: BUYER_COLORS.text }}
         >
           Buscar más productos
@@ -298,24 +299,24 @@ export function CartView({
 
         {/* Resumen */}
         <div className="flex flex-col gap-3 pb-2">
-          <p className="text-[18px] font-semibold" style={{ color: '#000000' }}>Resumen</p>
+          <p className="text-[18px] font-medium" style={{ color: '#000000' }}>Resumen</p>
           <div className="flex items-center justify-between">
-            <span className="text-[15px] font-semibold" style={{ color: '#000000' }}>Productos</span>
+            <span className="text-[15px] font-medium" style={{ color: '#000000' }}>Productos</span>
             <div className="flex items-center gap-2">
               {hasDiscount && (
                 <span className="text-[14px] line-through" style={{ color: BUYER_COLORS.muted }}>
                   {formatPrice(listTotal)}
                 </span>
               )}
-              <span className="text-[15px] font-semibold" style={{ color: BUYER_COLORS.text }}>
+              <span className="text-[15px] font-medium" style={{ color: BUYER_COLORS.text }}>
                 {formatPrice(total)}
               </span>
             </div>
           </div>
           {serviceFee > 0 && (
             <div className="flex items-center justify-between">
-              <span className="text-[15px] font-semibold" style={{ color: '#000000' }}>Costo de servicio</span>
-              <span className="text-[15px] font-semibold" style={{ color: BUYER_COLORS.text }}>
+              <span className="text-[15px] font-medium" style={{ color: '#000000' }}>Costo de servicio</span>
+              <span className="text-[15px] font-medium" style={{ color: BUYER_COLORS.text }}>
                 {formatPrice(serviceFee)}
               </span>
             </div>
@@ -344,16 +345,16 @@ export function CartView({
                 <>
                   <span className="text-[14px]" style={{ color: BUYER_COLORS.muted }}>Sin descuento</span>
                   <span
-                    className="text-right text-[14px] font-semibold line-through"
+                    className="text-right text-[14px] font-medium line-through"
                     style={{ color: BUYER_COLORS.muted }}
                   >
                     {formatPrice(listTotal)}
                   </span>
                 </>
               )}
-              <span className="text-[22px] font-semibold" style={{ color: '#000000' }}>Total</span>
+              <span className="text-[22px] font-medium" style={{ color: '#000000' }}>Total</span>
               <span
-                className="text-right text-[22px] font-semibold tracking-tight"
+                className="text-right text-[22px] font-medium tracking-tight"
                 style={{ color: BUYER_COLORS.text, letterSpacing: '-0.03em' }}
               >
                 {formatPrice(grandTotal)}
@@ -363,7 +364,7 @@ export function CartView({
               type="button"
               onClick={handleGoToCheckout}
               disabled={goingToCheckout || !paymentsEnabled}
-              className="flex h-[54px] w-full items-center justify-center rounded-full text-[17px] font-semibold tracking-tight transition-opacity active:opacity-85 disabled:opacity-40"
+              className="flex h-[54px] w-full items-center justify-center rounded-full text-[17px] font-medium tracking-tight transition-opacity active:opacity-85 disabled:opacity-40"
               style={{ background: BUYER_COLORS.accent, color: BUYER_COLORS.accentText }}
             >
               {paymentsEnabled ? 'Ir a pagar' : buyBlockedLabel(purchaseClosed)}

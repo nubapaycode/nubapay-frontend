@@ -131,7 +131,7 @@ export function FormBuilderView() {
               href={`/acreditacion/${event.slug}`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-black/10 px-3.5 py-2 text-[13px] font-semibold text-[#0A0A0F] hover:bg-gray-50"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-black/10 px-3.5 py-2 text-[13px] font-medium text-[#0A0A0F] hover:bg-gray-50"
             >
               <Eye size={14} aria-hidden /> Vista previa
             </a>
@@ -212,7 +212,7 @@ export function FormBuilderView() {
       {adding ? (
         <div className="mt-4 rounded-2xl border border-black/[0.08] bg-white p-4">
           <div className="mb-3 flex items-center justify-between">
-            <p className="text-[14px] font-semibold text-[#0A0A0F]">¿Qué tipo de campo?</p>
+            <p className="text-[14px] font-medium text-[#0A0A0F]">¿Qué tipo de campo?</p>
             <button type="button" onClick={() => setAdding(false)} className="rounded-lg p-1 text-[#55555F] hover:bg-gray-100" aria-label="Cerrar">
               <X size={16} aria-hidden />
             </button>
@@ -229,7 +229,7 @@ export function FormBuilderView() {
                 >
                   <Icon size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-[#55555F]" aria-hidden />
                   <span>
-                    <span className="block text-[13px] font-semibold text-[#0A0A0F]">{opt.label}</span>
+                    <span className="block text-[13px] font-medium text-[#0A0A0F]">{opt.label}</span>
                     <span className="block text-[12px] text-[#8A8A96]">{opt.description}</span>
                   </span>
                 </button>
@@ -241,7 +241,7 @@ export function FormBuilderView() {
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-black/15 py-3.5 text-[13px] font-semibold text-[#55555F] hover:bg-gray-50"
+          className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-black/15 py-3.5 text-[13px] font-medium text-[#55555F] hover:bg-gray-50"
         >
           <Plus size={15} aria-hidden /> Agregar campo
         </button>
@@ -286,7 +286,7 @@ function FieldEditor({ field, locked, onChange }: { field: FormField; locked: bo
           <button
             type="button"
             onClick={() => onChange({ options: [...options, `Opción ${options.length + 1}`] })}
-            className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#0A0A0F] hover:underline"
+            className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-[#0A0A0F] hover:underline"
           >
             <Plus size={14} aria-hidden /> Agregar opción
           </button>

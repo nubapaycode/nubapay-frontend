@@ -3,7 +3,7 @@
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 
-import { Spinner } from '@/components/ui/Spinner'
+import { NubapayLoader } from '@/components/ui/NubapayLoader'
 import { eventsPaths } from '@/lib/api'
 import { authHeadersJson, getAuthToken, getAuthUser } from '@/lib/authSession'
 import { browserFetch } from '@/lib/browserFetch'
@@ -57,8 +57,8 @@ export default function OrganizerDashboardEntryPage() {
   }, [router])
 
   return (
-    <div className="flex min-h-[50vh] items-center justify-center bg-gray-100">
-      <Spinner size="lg" className="text-gray-900" />
+    <div className="flex min-h-[50vh] items-center justify-center bg-white">
+      <NubapayLoader />
     </div>
   )
 }

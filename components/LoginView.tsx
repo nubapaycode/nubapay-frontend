@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { AuthError, AuthField, AuthShell, AuthSubmit, Mark } from '@/components/auth/AuthShell'
 import { useOrganizerPublicTheme } from '@/components/organizer/OrganizerThemeBridge'
 
-import { Spinner } from '@/components/ui/Spinner'
+import { NubapayLoader } from '@/components/ui/NubapayLoader'
 import { authPaths } from '@/lib/api'
 import { type AuthUser, getAuthToken, getAuthUser, setAuthSession } from '@/lib/authSession'
 import { browserFetch } from '@/lib/browserFetch'
@@ -152,7 +152,7 @@ export function LoginView({ initialMode = 'login' }: { initialMode?: Mode }) {
   if (redirecting) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gray-100">
-        <Spinner size="lg" className="text-gray-900" />
+        <NubapayLoader />
       </div>
     )
   }

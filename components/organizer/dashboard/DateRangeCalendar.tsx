@@ -88,7 +88,7 @@ export function DateRangeCalendar({
         >
           <ChevronLeft size={16} strokeWidth={2} aria-hidden />
         </button>
-        <p className="text-[13px] font-semibold text-gray-900" aria-live="polite">
+        <p className="text-[13px] font-medium text-gray-900" aria-live="polite">
           {monthTitle(view.year, view.month)}
         </p>
         <button
@@ -102,7 +102,7 @@ export function DateRangeCalendar({
         </button>
       </div>
 
-      <div className="grid grid-cols-7 text-center text-[11px] font-semibold text-gray-400">
+      <div className="grid grid-cols-7 text-center text-[11px] font-medium text-gray-400">
         {WEEKDAYS.map(d => (
           <span key={d} className="py-1">
             {d}
@@ -143,7 +143,7 @@ export function DateRangeCalendar({
                 className={cn(
                   'relative z-[1] flex size-9 items-center justify-center rounded-full text-[13px] tabular-nums transition-colors',
                   edge
-                    ? 'bg-gray-900 font-semibold text-white'
+                    ? 'bg-gray-900 font-medium text-white'
                     : future
                       ? 'cursor-not-allowed text-gray-300'
                       : 'text-gray-700 hover:bg-gray-200/80',

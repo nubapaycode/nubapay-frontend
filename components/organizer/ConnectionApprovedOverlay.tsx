@@ -82,7 +82,7 @@ export function ConnectionApprovedOverlay({
       </div>
 
       <div className="nb-approved-text">
-        <p className="text-base font-semibold text-white">{title}</p>
+        <p className="text-base font-medium text-white">{title}</p>
         {subtitle && <p className="mt-1 text-[13px] text-white/80">{subtitle}</p>}
       </div>
     </div>

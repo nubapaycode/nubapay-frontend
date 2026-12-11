@@ -1,344 +1,473 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { CalendarClock, CircleAlert, Mail, Power, Type } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
 
-import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeading'
-import { Spinner } from '@/components/ui/Spinner'
+import { DrawerField, fieldClass } from '@/components/organizer/catalog/CatalogDrawerParts'
+import { DateTimeField } from '@/components/organizer/DateTimeField'
+import { ORGANIZER_MOTION_CSS } from '@/components/organizer/motionStyles'
+import { usePageTitleClass } from '@/components/organizer/PageTitleContext'
+import { SettingsSection, SwitchRow } from '@/components/organizer/settings/SettingsParts'
+import { SkeletonRegion } from '@/components/organizer/skeletons'
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useToast } from '@/components/ui/Toast'
 import { parseApiDate } from '@/lib/dateTime'
+import { PICKUP_POINTS_ENABLED } from '@/lib/features'
+import { organizerAccentFilledButtonStyle } from '@/lib/organizerAccentCss'
 import { fetchOrganizerEventDetail, patchOrganizerEvent } from '@/lib/organizerEvents'
 import type { OrganizerEventDetail } from '@/lib/types/organizer'
-import { PICKUP_POINTS_ENABLED } from '@/lib/features'
+import { cn } from '@/lib/utils'
 
-const inputClass =
-  'w-full rounded-xl border border-gray-200 px-3.5 py-3 text-sm text-gray-900 placeholder:text-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent transition'
-
-/**
- * El backend guarda y devuelve la fecha en UTC pero sin sufijo de zona
- * ("2026-07-15T18:00:00"); sin la "Z" el navegador la leería como hora local
- * y la mostraría corrida (3 h en Argentina).
- */
-function parseServerDate(iso: string): Date {
-  return parseApiDate(iso)
-}
+const NAME_MAX = 120
+const DESC_MAX = 500
+const CUTOFF_PRESETS = [1, 2, 6, 24]
 
 /** true si ambas fechas son el mismo instante (o ambas vacías). */
 function sameInstant(a: string | null, b: string | null): boolean {
   if (!a || !b) return !a && !b
-  return parseServerDate(a).getTime() === parseServerDate(b).getTime()
+  return parseApiDate(a).getTime() === parseApiDate(b).getTime()
 }
 
-/** Convierte ISO string a valor para <input type="datetime-local"> */
-function toDatetimeLocal(iso: string | null | undefined): string {
+/**
+ * ISO del backend (UTC sin "Z") → "2026-12-01T20:00" en hora local, el formato del selector de fecha.
+ */
+function toLocalInput(iso: string | null | undefined): string {
   if (!iso) return ''
-  const d = parseServerDate(iso)
+  const d = parseApiDate(iso)
   if (isNaN(d.getTime())) return ''
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-/** Convierte valor de datetime-local a ISO string o null si vacío */
-function fromDatetimeLocal(v: string): string | null {
+function fromLocalInput(v: string): string | null {
   if (!v) return null
   const d = new Date(v)
   return isNaN(d.getTime()) ? null : d.toISOString()
 }
 
+const WHEN_FMT = new Intl.DateTimeFormat('es-AR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+
+/** "6 h", "2 días y 4 h". */
+function formatDuration(ms: number): string {
+  const totalH = Math.round(ms / 3_600_000)
+  if (totalH < 1) return `${Math.max(1, Math.round(ms / 60_000))} min`
+  const days = Math.floor(totalH / 24)
+  const h = totalH % 24
+  if (!days) return `${h} h`
+  const d = `${days} ${days === 1 ? 'día' : 'días'}`
+  return h ? `${d} y ${h} h` : d
+}
+
+type Draft = {
+  name: string
+  description: string
+  startsAt: string
+  endsAt: string
+  cutoffEnabled: boolean
+  cutoffHours: string
+  isActive: boolean
+  notifyPickupPoint: boolean
+}
+
+function draftFrom(ev: OrganizerEventDetail): Draft {
+  return {
+    name: ev.name,
+    description: ev.description ?? '',
+    startsAt: toLocalInput(ev.starts_at),
+    endsAt: toLocalInput(ev.ends_at),
+    cutoffEnabled: ev.purchase_cutoff_hours != null,
+    cutoffHours: ev.purchase_cutoff_hours != null ? String(ev.purchase_cutoff_hours) : '',
+    isActive: ev.is_active,
+    notifyPickupPoint: ev.notify_pickup_point,
+  }
+}
+
+/** null = sin cierre. NaN = valor inválido. */
+function cutoffValue(d: Draft): number | null {
+  if (!d.cutoffEnabled) return null
+  const n = Number(d.cutoffHours)
+  return d.cutoffHours.trim() !== '' && Number.isInteger(n) && n >= 0 && n <= 8760 ? n : NaN
+}
+
+function ConfigSkeleton({ pageTitleClass }: { pageTitleClass: string }) {
+  const block = (rows: ReactNode) => (
+    <div className="grid gap-4 border-t border-gray-100 py-8 first:border-t-0 first:pt-0 md:grid-cols-[240px_minmax(0,1fr)] md:gap-10">
+      <div className="flex gap-3 md:block">
+        <Skeleton className="size-8 shrink-0 rounded-lg md:mb-3" />
+        <div className="w-full space-y-2">
+          <Skeleton className="h-3.5 w-24" />
+          <Skeleton className="h-3 w-full max-w-[200px]" />
+          <Skeleton className="h-3 w-32" />
+        </div>
+      </div>
+      <div className="space-y-4 rounded-2xl border border-line bg-white p-5 shadow-card">{rows}</div>
+    </div>
+  )
+  const field = (h = 'h-10') => (
+    <div className="space-y-1.5">
+      <Skeleton className="h-3 w-20" />
+      <Skeleton className={cn(h, 'w-full rounded-xl')} />
+    </div>
+  )
+  const toggle = (
+    <div className="flex items-start justify-between gap-4">
+      <div className="w-full space-y-2">
+        <Skeleton className="h-3.5 w-40" />
+        <Skeleton className="h-3 w-full max-w-[320px]" />
+      </div>
+      <Skeleton className="h-[22px] w-10 shrink-0 rounded-full" />
+    </div>
+  )
+  return (
+    <SkeletonRegion label="Cargando configuración" className="mx-auto w-full max-w-[920px]">
+      <Skeleton className={cn('mb-6 h-7 w-40', pageTitleClass)} />
+      {block(
+        <>
+          {field()}
+          {field('h-24')}
+        </>,
+      )}
+      {block(<div className="grid gap-4 sm:grid-cols-2"><>
+            {field()}
+            {field()}
+          </></div>)}
+      {block(
+        <>
+          {toggle}
+          {toggle}
+        </>,
+      )}
+    </SkeletonRegion>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// ConfigView
+// ---------------------------------------------------------------------------
+
 export function ConfigView({ eventId }: { eventId: string }) {
+  const pageTitleClass = usePageTitleClass()
   const [event, setEvent] = useState<OrganizerEventDetail | null>(null)
+  const [draft, setDraft] = useState<Draft | null>(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [tried, setTried] = useState(false)
   const { show: showToast, ToastPortal } = useToast()
 
-  const [nameDraft, setNameDraft] = useState('')
-  const [descDraft, setDescDraft] = useState('')
-  const [startsAtDraft, setStartsAtDraft] = useState('')
-  const [endsAtDraft, setEndsAtDraft] = useState('')
-  const [cutoffEnabledDraft, setCutoffEnabledDraft] = useState(false)
-  const [cutoffHoursDraft, setCutoffHoursDraft] = useState('')
-  const [isActiveDraft, setIsActiveDraft] = useState(false)
-  const [notifyPickupPointDraft, setNotifyPickupPointDraft] = useState(false)
-  const [saving, setSaving] = useState(false)
-
-  const load = useCallback(async () => {
-    const res = await fetchOrganizerEventDetail(eventId)
-    if (res.ok) {
-      const ev = res.event
-      setEvent(ev)
-      setNameDraft(ev.name)
-      setDescDraft(ev.description ?? '')
-      setStartsAtDraft(toDatetimeLocal(ev.starts_at))
-      setEndsAtDraft(toDatetimeLocal(ev.ends_at))
-      setCutoffEnabledDraft(ev.purchase_cutoff_hours != null)
-      setCutoffHoursDraft(ev.purchase_cutoff_hours != null ? String(ev.purchase_cutoff_hours) : '')
-      setIsActiveDraft(ev.is_active)
-      setNotifyPickupPointDraft(ev.notify_pickup_point)
-    } else {
-      showToast(res.error, 'error')
+  useEffect(() => {
+    let cancelled = false
+    fetchOrganizerEventDetail(eventId).then(res => {
+      if (cancelled) return
+      if (res.ok) {
+        setEvent(res.event)
+        setDraft(draftFrom(res.event))
+      } else setLoadError(res.error)
+      setLoading(false)
+    })
+    return () => {
+      cancelled = true
     }
-    setLoading(false)
-  }, [eventId]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [eventId])
 
-  useEffect(() => { void load() }, [load])
+  if (loading) return <ConfigSkeleton pageTitleClass={pageTitleClass} />
 
-  /** null = sin cierre. NaN = valor inválido (se valida al guardar). */
-  const cutoffValue = (): number | null => {
-    if (!cutoffEnabledDraft) return null
-    const n = Number(cutoffHoursDraft)
-    return cutoffHoursDraft.trim() !== '' && Number.isInteger(n) && n >= 0 && n <= 8760 ? n : NaN
+  if (!event || !draft) {
+    return (
+      <div className="mx-auto w-full max-w-[920px]">
+        <ToastPortal />
+        <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-800">
+          {loadError || 'No se pudo cargar el evento.'}
+        </p>
+      </div>
+    )
   }
 
-  const handleSave = async () => {
-    const name = nameDraft.trim()
-    if (!name) { showToast('El nombre del evento no puede estar vacío.', 'error'); return }
-    const cutoff = cutoffValue()
-    if (cutoff !== null && Number.isNaN(cutoff)) {
-      showToast('Ingresá las horas de cierre como un número entero (0 a 8760).', 'error'); return
-    }
-    if (cutoff !== null && !startsAtDraft) {
-      showToast('Para cerrar la compra antes del evento, definí la fecha de inicio.', 'error'); return
-    }
+  const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft(d => (d ? { ...d, [key]: value } : d))
+
+  // --- Validaciones (se muestran debajo de cada campo) ---
+  const name = draft.name.trim()
+  const cutoff = cutoffValue(draft)
+  const startMs = draft.startsAt ? new Date(draft.startsAt).getTime() : null
+  const endMs = draft.endsAt ? new Date(draft.endsAt).getTime() : null
+  const nameErr = !name ? 'El evento necesita un nombre.' : ''
+  const datesErr = startMs != null && endMs != null && endMs <= startMs ? 'El fin tiene que ser después del inicio.' : ''
+  const cutoffErr =
+    cutoff !== null && Number.isNaN(cutoff)
+      ? 'Poné un número entero de horas (0 a 8760).'
+      : cutoff !== null && !draft.startsAt
+        ? 'Definí la fecha de inicio para que el cierre funcione.'
+        : ''
+  const invalid = !!(nameErr || datesErr || cutoffErr)
+
+  const hasChanges =
+    name !== event.name ||
+    (draft.description.trim() || null) !== event.description ||
+    !sameInstant(fromLocalInput(draft.startsAt), event.starts_at) ||
+    !sameInstant(fromLocalInput(draft.endsAt), event.ends_at) ||
+    !Object.is(cutoff, event.purchase_cutoff_hours ?? null) ||
+    draft.isActive !== event.is_active ||
+    draft.notifyPickupPoint !== event.notify_pickup_point
+
+  // Cuándo cierra la compra, para mostrarlo en palabras.
+  const closesAt = cutoff != null && !Number.isNaN(cutoff) && startMs != null ? new Date(startMs - cutoff * 3_600_000) : null
+
+  const save = async () => {
+    setTried(true)
+    if (invalid) return
     setSaving(true)
     const res = await patchOrganizerEvent(eventId, {
       name,
-      description: descDraft.trim() || null,
-      starts_at: fromDatetimeLocal(startsAtDraft),
-      ends_at: fromDatetimeLocal(endsAtDraft),
+      description: draft.description.trim() || null,
+      starts_at: fromLocalInput(draft.startsAt),
+      ends_at: fromLocalInput(draft.endsAt),
       purchase_cutoff_hours: cutoff,
-      is_active: isActiveDraft,
-      notify_pickup_point: notifyPickupPointDraft,
+      is_active: draft.isActive,
+      notify_pickup_point: draft.notifyPickupPoint,
     })
     setSaving(false)
-    if (!res.ok) { showToast(res.error, 'error'); return }
+    if (!res.ok) {
+      showToast(res.error, 'error')
+      return
+    }
     setEvent(res.event)
+    setDraft(draftFrom(res.event))
+    setTried(false)
     window.dispatchEvent(new CustomEvent('nubapay-event-updated', { detail: { name: res.event.name } }))
     showToast('Cambios guardados.', 'success')
   }
 
-  const hasChanges =
-    event !== null && (
-      nameDraft.trim() !== event.name ||
-      (descDraft.trim() || null) !== event.description ||
-      !sameInstant(fromDatetimeLocal(startsAtDraft), event.starts_at) ||
-      !sameInstant(fromDatetimeLocal(endsAtDraft), event.ends_at) ||
-      !Object.is(cutoffValue(), event.purchase_cutoff_hours ?? null) ||
-      isActiveDraft !== event.is_active ||
-      notifyPickupPointDraft !== event.notify_pickup_point
-    )
-
-  if (loading) {
-    return (
-      <div className="max-w-2xl flex flex-col items-center justify-center py-24 gap-3 mx-auto px-4">
-        <Spinner size="lg" className="text-gray-900" />
-        <p className="text-sm text-gray-400">Cargando…</p>
-      </div>
-    )
-  }
-
-  if (!event) {
-    return (
-      <div className="max-w-2xl mx-auto p-4 md:p-6">
-        <ToastPortal />
-        <p className="text-sm text-gray-400">No se pudo cargar el evento.</p>
-      </div>
-    )
+  const discard = () => {
+    setDraft(draftFrom(event))
+    setTried(false)
   }
 
   return (
-    <div className="max-w-2xl mx-auto p-4 md:p-6 space-y-8">
+    <div className="mx-auto w-full max-w-[920px] pb-20">
+      <style>{ORGANIZER_MOTION_CSS}</style>
       <ToastPortal />
+      <h1 className={cn('mb-6 text-[26px] font-medium tracking-tight text-gray-900', pageTitleClass)}>Configuración</h1>
 
-      <OrganizerToolHeading
-        title="Configuración"
-        description="Información general del evento."
-      />
-
-      <section className="rounded-2xl border border-gray-100 bg-white overflow-hidden shadow-sm">
-        <div className="px-5 py-4 border-b border-gray-100 flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center shrink-0">
-            <svg width="15" height="15" viewBox="0 0 15 15" fill="none" aria-hidden>
-              <path d="M7.5 1.5a6 6 0 1 1 0 12 6 6 0 0 1 0-12z" stroke="#6B7280" strokeWidth="1.4" />
-              <path d="M7.5 6.5v4M7.5 4.5v.5" stroke="#6B7280" strokeWidth="1.4" strokeLinecap="round" />
-            </svg>
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-gray-900">Información del evento</p>
-            <p className="text-xs text-gray-400 mt-0.5">Nombre, descripción y fechas visibles al público</p>
-          </div>
-        </div>
-
-        <div className="px-5 py-5 space-y-4">
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-gray-500" htmlFor="cfg-name">Nombre del evento</label>
-            <input
-              id="cfg-name"
-              className={inputClass}
-              value={nameDraft}
-              onChange={e => setNameDraft(e.target.value)}
-              placeholder="Festival de verano 2026"
-              maxLength={120}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-gray-500" htmlFor="cfg-desc">
-              Descripción <span className="text-gray-300">(opcional)</span>
-            </label>
-            <textarea
-              id="cfg-desc"
-              className={inputClass + ' resize-none'}
-              rows={3}
-              value={descDraft}
-              onChange={e => setDescDraft(e.target.value)}
-              placeholder="Una descripción breve del evento…"
-              maxLength={500}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-gray-500" htmlFor="cfg-starts">
-                Inicio <span className="text-gray-300">(opcional)</span>
-              </label>
+      <form
+        noValidate
+        onSubmit={e => {
+          e.preventDefault()
+          void save()
+        }}
+      >
+        <SettingsSection
+          icon={<Type size={15} strokeWidth={1.8} />}
+          title="Evento"
+          description="Cómo se llama y de qué se trata. Se ve en la tienda, los emails y los QR."
+        >
+          <div className="space-y-4">
+            <DrawerField label="Nombre del evento" htmlFor="cfg-name" error={(tried || !name) && nameErr}>
               <input
-                id="cfg-starts"
-                type="datetime-local"
-                className={inputClass}
-                value={startsAtDraft}
-                onChange={e => setStartsAtDraft(e.target.value)}
+                id="cfg-name"
+                className={fieldClass(!!nameErr)}
+                value={draft.name}
+                onChange={e => set('name', e.target.value)}
+                placeholder="Festival de verano 2026"
+                maxLength={NAME_MAX}
               />
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-gray-500" htmlFor="cfg-ends">
-                Fin <span className="text-gray-300">(opcional)</span>
-              </label>
-              <input
-                id="cfg-ends"
-                type="datetime-local"
-                className={inputClass}
-                value={endsAtDraft}
-                onChange={e => setEndsAtDraft(e.target.value)}
+            </DrawerField>
+            <DrawerField
+              label="Descripción"
+              htmlFor="cfg-desc"
+              optional
+              hint={
+                <span className="flex justify-between gap-3">
+                  <span>Un par de líneas alcanzan.</span>
+                  <span className="tabular-nums">
+                    {draft.description.length}/{DESC_MAX}
+                  </span>
+                </span>
+              }
+            >
+              <textarea
+                id="cfg-desc"
+                rows={4}
+                className={cn(fieldClass(), 'h-auto resize-none py-2.5 leading-relaxed')}
+                value={draft.description}
+                onChange={e => set('description', e.target.value)}
+                placeholder="Una descripción breve del evento…"
+                maxLength={DESC_MAX}
               />
-            </div>
+            </DrawerField>
           </div>
+        </SettingsSection>
 
-          {/* Cierre de compra X horas antes del inicio */}
-          <div className="rounded-xl border border-gray-100 px-4 py-3 space-y-3">
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <p className="text-sm font-semibold text-gray-900">Cerrar la compra antes del evento</p>
-                <p className="text-xs text-gray-400 mt-0.5">
-                  El catálogo deja de aceptar pedidos unas horas antes del inicio. Los pedidos ya creados no se afectan
+        <SettingsSection
+          icon={<CalendarClock size={15} strokeWidth={1.8} />}
+          title="Fechas"
+          description="Cuándo empieza y termina. El inicio también marca el cierre de la compra, si lo activás."
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <DrawerField label="Inicio" optional>
+              <DateTimeField value={draft.startsAt} onChange={v => set('startsAt', v)} placeholder="Sin fecha" />
+            </DrawerField>
+            <DrawerField label="Fin" optional>
+              <DateTimeField value={draft.endsAt} onChange={v => set('endsAt', v)} placeholder="Sin fecha" />
+            </DrawerField>
+          </div>
+          {datesErr ? (
+            <p role="alert" className="mt-3 flex items-center gap-1.5 text-[12px] text-red-600">
+              <CircleAlert size={13} aria-hidden />
+              {datesErr}
+            </p>
+          ) : startMs != null && endMs != null ? (
+            <p className="mt-3 text-[12px] text-gray-500">
+              Dura <span className="font-medium text-gray-700">{formatDuration(endMs - startMs)}</span>.
+            </p>
+          ) : null}
+        </SettingsSection>
+
+        <SettingsSection
+          icon={<Power size={15} strokeWidth={1.8} />}
+          title="Venta"
+          description="Si la tienda acepta pedidos y hasta cuándo."
+        >
+          <div className="divide-y divide-gray-100">
+            <SwitchRow
+              title="Evento activo"
+              description={
+                draft.isActive ? (
+                  <>
+                    <span className="mr-1.5 inline-block size-1.5 rounded-full bg-emerald-500 align-middle" aria-hidden />
+                    La tienda está aceptando pedidos.
+                  </>
+                ) : (
+                  <>
+                    <span className="mr-1.5 inline-block size-1.5 rounded-full bg-gray-300 align-middle" aria-hidden />
+                    Pausado: la tienda se ve, pero no acepta pedidos nuevos.
+                  </>
+                )
+              }
+              checked={draft.isActive}
+              onChange={() => set('isActive', !draft.isActive)}
+            />
+            <SwitchRow
+              title="Cerrar la compra antes del evento"
+              description="La tienda deja de aceptar pedidos unas horas antes del inicio. Los pedidos ya hechos no cambian."
+              checked={draft.cutoffEnabled}
+              onChange={() => {
+                setDraft(d => (d ? { ...d, cutoffEnabled: !d.cutoffEnabled, cutoffHours: d.cutoffHours || '2' } : d))
+              }}
+            >
+              <div className="rounded-xl bg-gray-50 p-4">
+                <div className="flex flex-wrap items-end gap-3">
+                  <div className="w-32">
+                    <label htmlFor="cfg-cutoff" className="mb-1.5 block text-[12px] font-medium text-gray-700">
+                      Horas antes del inicio
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="cfg-cutoff"
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={8760}
+                        step={1}
+                        className={cn(fieldClass(!!cutoffErr && !!draft.startsAt), 'pr-8 tabular-nums')}
+                        value={draft.cutoffHours}
+                        onChange={e => set('cutoffHours', e.target.value)}
+                      />
+                      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[12px] text-gray-400">h</span>
+                    </div>
+                  </div>
+                  <div className="flex gap-1.5 pb-0.5">
+                    {CUTOFF_PRESETS.map(h => (
+                      <button
+                        key={h}
+                        type="button"
+                        onClick={() => set('cutoffHours', String(h))}
+                        aria-pressed={draft.cutoffHours === String(h)}
+                        className={cn(
+                          'h-9 rounded-lg border px-2.5 text-[12.5px] font-medium tabular-nums transition-colors',
+                          draft.cutoffHours === String(h)
+                            ? 'border-gray-900 bg-gray-900 text-white'
+                            : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:text-gray-900',
+                        )}
+                      >
+                        {h} h
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {cutoffErr ? (
+                  <p role="alert" className={cn('mt-3 text-[12px]', draft.startsAt ? 'text-red-600' : 'text-amber-700')}>
+                    {cutoffErr}
+                  </p>
+                ) : closesAt ? (
+                  <p className="mt-3 text-[12.5px] text-gray-700">
+                    La compra cierra el <span className="font-medium">{WHEN_FMT.format(closesAt)}</span>
+                  </p>
+                ) : null}
+                <p className="mt-2 flex gap-1.5 text-[12px] leading-relaxed text-gray-500">
+                  <Mail size={13} className="mt-0.5 shrink-0 text-gray-400" aria-hidden />
+                  <span>
+                    Cuando cierre, te mandamos por email un resumen con las compras y las estadísticas del evento, con un CSV adjunto de
+                    todos los pedidos.
+                  </span>
                 </p>
               </div>
+            </SwitchRow>
+          </div>
+        </SettingsSection>
+
+        {PICKUP_POINTS_ENABLED && (
+          <SettingsSection
+            icon={<Mail size={15} strokeWidth={1.8} />}
+            title="Emails"
+            description="Qué incluye el email que recibe el comprador."
+          >
+            <SwitchRow
+              title="Avisar el punto de retiro"
+              description="El email de confirmación del pedido dice en qué punto lo retira."
+              checked={draft.notifyPickupPoint}
+              onChange={() => set('notifyPickupPoint', !draft.notifyPickupPoint)}
+            />
+          </SettingsSection>
+        )}
+
+        {/* Barra de guardado: aparece abajo solo cuando hay cambios. */}
+        {/* Pegada al fondo de la pantalla, centrada sobre el contenido (no ocupa lugar: alto 0). */}
+        <div className="sticky bottom-4 z-30 h-0">
+          <div
+            className={cn(
+              'absolute inset-x-0 bottom-0 flex justify-center transition-[opacity,transform] duration-300',
+              hasChanges ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-4 opacity-0',
+            )}
+            style={{ transitionTimingFunction: 'cubic-bezier(0.22,1,0.36,1)' }}
+            aria-hidden={!hasChanges}
+          >
+            <div className="flex w-full max-w-[560px] items-center gap-3 rounded-2xl border border-gray-200 bg-white/95 py-2.5 pl-4 pr-2.5 shadow-[0_12px_40px_-12px_rgba(16,24,40,0.35)] backdrop-blur">
+              <span className="flex min-w-0 flex-1 items-center gap-2 text-[13px] text-gray-700">
+                <span className="size-1.5 shrink-0 rounded-full bg-amber-400" aria-hidden />
+                <span className="truncate">{invalid && tried ? 'Revisá los campos marcados.' : 'Tenés cambios sin guardar.'}</span>
+              </span>
               <button
                 type="button"
-                role="switch"
-                aria-checked={cutoffEnabledDraft}
-                aria-label="Cerrar la compra antes del evento"
-                onClick={() => {
-                  setCutoffEnabledDraft(v => !v)
-                  if (!cutoffHoursDraft) setCutoffHoursDraft('2')
-                }}
-                className={`relative inline-flex h-6 w-10 shrink-0 cursor-pointer rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 ${
-                  cutoffEnabledDraft ? 'bg-gray-900' : 'bg-gray-200'
-                }`}
+                onClick={discard}
+                disabled={saving}
+                tabIndex={hasChanges ? 0 : -1}
+                className="h-9 rounded-xl px-3 text-[13px] font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:opacity-50"
               >
-                <span
-                  className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform duration-200 mt-0.5 ${
-                    cutoffEnabledDraft ? 'translate-x-4' : 'translate-x-0.5'
-                  }`}
-                />
+                Descartar
+              </button>
+              <button
+                type="submit"
+                disabled={saving || !hasChanges}
+                tabIndex={hasChanges ? 0 : -1}
+                style={organizerAccentFilledButtonStyle()}
+                className="h-9 rounded-xl px-4 text-[13px] font-medium shadow-[0_1px_2px_rgba(16,24,40,0.08)] transition-[filter,opacity] hover:brightness-95 disabled:opacity-50"
+              >
+                {saving ? 'Guardando…' : 'Guardar cambios'}
               </button>
             </div>
-            {cutoffEnabledDraft && (
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-gray-500" htmlFor="cfg-cutoff">
-                  Horas antes del inicio
-                </label>
-                <input
-                  id="cfg-cutoff"
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  max={8760}
-                  step={1}
-                  className={inputClass}
-                  value={cutoffHoursDraft}
-                  onChange={e => setCutoffHoursDraft(e.target.value)}
-                />
-                {!startsAtDraft && (
-                  <p className="text-xs text-amber-600">Definí la fecha de inicio para que el cierre funcione.</p>
-                )}
-                <p className="text-xs text-gray-400">
-                  Cuando cierre, te mandamos por email un resumen con las compras y las estadísticas del evento, con un
-                  CSV adjunto de todos los pedidos.
-                </p>
-              </div>
-            )}
           </div>
-
-          {/* Toggle is_active */}
-          <div className="flex items-center justify-between gap-4 rounded-xl border border-gray-100 px-4 py-3">
-            <div>
-              <p className="text-sm font-semibold text-gray-900">Evento activo</p>
-              <p className="text-xs text-gray-400 mt-0.5">
-                Cuando está inactivo, el catálogo público no acepta nuevos pedidos
-              </p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={isActiveDraft}
-              onClick={() => setIsActiveDraft(v => !v)}
-              className={`relative inline-flex h-6 w-10 shrink-0 cursor-pointer rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 ${
-                isActiveDraft ? 'bg-gray-900' : 'bg-gray-200'
-              }`}
-            >
-              <span
-                className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform duration-200 mt-0.5 ${
-                  isActiveDraft ? 'translate-x-4' : 'translate-x-0.5'
-                }`}
-              />
-            </button>
-          </div>
-
-          {/* Toggle notify_pickup_point (solo con Puntos de retiro encendido) */}
-          {PICKUP_POINTS_ENABLED && (
-          <div className="flex items-center justify-between gap-4 rounded-xl border border-gray-100 px-4 py-3">
-            <div>
-              <p className="text-sm font-semibold text-gray-900">Avisar punto de retiro en email</p>
-              <p className="text-xs text-gray-400 mt-0.5">
-                Cuando está activo, el email de confirmación del pedido incluye el nombre del punto de retiro asignado
-              </p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={notifyPickupPointDraft}
-              onClick={() => setNotifyPickupPointDraft(v => !v)}
-              className={`relative inline-flex h-6 w-10 shrink-0 cursor-pointer rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 ${
-                notifyPickupPointDraft ? 'bg-gray-900' : 'bg-gray-200'
-              }`}
-            >
-              <span
-                className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform duration-200 mt-0.5 ${
-                  notifyPickupPointDraft ? 'translate-x-4' : 'translate-x-0.5'
-                }`}
-              />
-            </button>
-          </div>
-          )}
-
-          <button
-            type="button"
-            onClick={() => void handleSave()}
-            disabled={saving || !hasChanges}
-            className="w-full rounded-full bg-gray-900 text-white text-sm font-semibold py-3 hover:bg-gray-800 disabled:opacity-40 disabled:pointer-events-none transition-colors"
-          >
-            {saving ? 'Guardando…' : 'Guardar cambios'}
-          </button>
         </div>
-      </section>
+      </form>
     </div>
   )
 }

@@ -114,7 +114,7 @@ const EMBED_CROP_TOP = 80
 const inputClass =
   'w-full rounded-[14px] border px-4 py-3.5 text-[15px] outline-none transition-shadow focus:ring-2'
 const primaryButton =
-  'flex h-[52px] w-full items-center justify-center gap-2.5 rounded-full text-[15px] font-semibold text-white transition-opacity disabled:opacity-50'
+  'flex h-[52px] w-full items-center justify-center gap-2.5 rounded-full text-[15px] font-medium text-white transition-opacity disabled:opacity-50'
 
 function expiry(card: WalletCard): string {
   if (!card.exp_month || !card.exp_year) return ''
@@ -597,7 +597,7 @@ export function MobbexWalletPanel({
             maxLength={6}
             value={code}
             onChange={e => setCode(e.target.value.replace(/\D/g, ''))}
-            className={`${inputClass} text-center text-[24px] font-semibold tracking-[0.4em]`}
+            className={`${inputClass} text-center text-[24px] font-medium tracking-[0.4em]`}
             style={{ borderColor: BUYER_COLORS.border, background: BUYER_COLORS.subtleFill }}
             aria-label="Código de verificación"
           />
@@ -624,7 +624,7 @@ export function MobbexWalletPanel({
       {step === 'confirming' && (
         <div className="flex flex-col items-center gap-3 py-6 text-center">
           <Spinner size="md" />
-          <p className="text-[14px] font-semibold">Confirmando tu pago…</p>
+          <p className="text-[14px] font-medium">Confirmando tu pago…</p>
           <p className="text-[12px]" style={{ color: BUYER_COLORS.muted }}>
             No cierres esta página.
           </p>
@@ -651,7 +651,7 @@ export function MobbexWalletPanel({
 
           {checkout.cards.length > 0 ? (
             <>
-              <p className="text-[13px] font-semibold">Tus tarjetas guardadas</p>
+              <p className="text-[13px] font-medium">Tus tarjetas guardadas</p>
               <div className="flex flex-col gap-2" role="radiogroup" aria-label="Tarjetas guardadas">
                 {checkout.cards.map((c, i) => {
                   const active = i === selected
@@ -673,7 +673,7 @@ export function MobbexWalletPanel({
                       }}
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[14px] font-semibold">
+                        <span className="block text-[14px] font-medium">
                           {c.brand || 'Tarjeta'} •••• {c.last4}
                         </span>
                         <span className="block text-[12px]" style={{ color: BUYER_COLORS.muted }}>
@@ -740,7 +740,7 @@ export function MobbexWalletPanel({
             <button
               type="button"
               onClick={() => void openEmbedded()}
-              className="flex h-[48px] w-full items-center justify-center gap-2 rounded-full text-[14px] font-semibold transition-opacity active:opacity-80"
+              className="flex h-[48px] w-full items-center justify-center gap-2 rounded-full text-[14px] font-medium transition-opacity active:opacity-80"
               style={
                 checkout.cards.length > 0
                   ? { border: `1.5px solid ${BUYER_COLORS.border}`, background: '#fff', color: BUYER_COLORS.text }
@@ -823,7 +823,7 @@ export function MobbexWalletPanel({
             <button
               type="button"
               onClick={backToCards}
-              className="self-start text-[13px] font-semibold underline"
+              className="self-start text-[13px] font-medium underline"
               style={{ color: BUYER_COLORS.text }}
             >
               {checkout.cards.length > 0 ? 'Volver a mis tarjetas' : 'Volver'}
@@ -842,7 +842,7 @@ export function MobbexWalletPanel({
       )}
 
       {error && (
-        <p role="alert" className="text-[13px] font-semibold" style={{ color: '#DC2626' }}>
+        <p role="alert" className="text-[13px] font-medium" style={{ color: '#DC2626' }}>
           {error}
         </p>
       )}

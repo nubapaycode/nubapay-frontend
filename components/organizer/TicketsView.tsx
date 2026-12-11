@@ -1,13 +1,15 @@
 'use client'
 
-import { AlertTriangle, Bike, Car, Crown, Info, Motorbike, Plus, Ticket, Timer, Van } from 'lucide-react'
+import { AlertTriangle, Bike, Car, Crown, Info, Motorbike, Plus, Ticket, Timer, Van, X } from 'lucide-react'
 import Link from 'next/link'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { Money, formatCount } from '@/components/organizer/dashboard/AnimatedNumber'
 import { ParkingMapsCard } from '@/components/organizer/tickets/ParkingMapsCard'
+import { ParkingSettings } from '@/components/organizer/tickets/ParkingSettings'
 import { ParkingReservations } from '@/components/organizer/tickets/ParkingReservations'
 import { ShareLinkCard } from '@/components/organizer/tickets/ShareLinkCard'
+import { TICKET_ROW_GRID, TicketRow, TicketRowHeader } from '@/components/organizer/tickets/TicketRow'
 import { TicketCard } from '@/components/organizer/tickets/TicketCard'
 import {
   EMPTY_TICKET_FORM,
@@ -32,6 +34,9 @@ import {
 } from '@/lib/organizerWorkspace'
 import { organizerAccentFilledButtonStyle } from '@/lib/organizerAccentCss'
 import { cn } from '@/lib/utils'
+import { usePageTitleClass } from '@/components/organizer/PageTitleContext'
+import { SettingsSectionSkeleton, SkeletonRegion, TableSkeleton } from '@/components/organizer/skeletons'
+import { Skeleton } from '@/components/ui/Skeleton'
 
 type Template = { label: string; icon: React.ReactNode; form: Partial<TicketFormState> }
 
@@ -97,17 +102,115 @@ const COPY: Record<
   },
 }
 
-function TicketsSkeleton({ label }: { label: string }) {
+/** Card de entrada en gris: cuerpo con nombre y ocupación, línea punteada y talón con el precio. */
+function TicketCardSkeleton() {
   return (
-    <div aria-busy="true">
-      <p className="sr-only">{label}</p>
-      <div className="mb-6 h-[72px] animate-pulse rounded-2xl bg-gray-100" />
-      <div className="grid gap-3 xl:grid-cols-2">
-        {[0, 1, 2, 3].map(i => (
-          <div key={i} className="h-[148px] animate-pulse rounded-2xl bg-gray-100" />
-        ))}
+    <div className="flex min-h-[148px] rounded-2xl border border-line bg-white shadow-card">
+      <div className="flex min-w-0 flex-1 flex-col gap-3 p-4 pl-4">
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-4 w-32" />
+          <Skeleton className="h-5 w-16 rounded-full" />
+        </div>
+        <Skeleton className="h-3 w-48" />
+        <div className="mt-auto space-y-2">
+          <div className="flex justify-between">
+            <Skeleton className="h-3 w-28" />
+            <Skeleton className="h-3 w-8" />
+          </div>
+          <Skeleton className="h-1.5 w-full rounded-full" />
+          <Skeleton className="h-3 w-40" />
+        </div>
+      </div>
+      <div className="w-px shrink-0 border-l border-dashed border-gray-200" />
+      <div className="flex w-[128px] shrink-0 flex-col items-center justify-center gap-2 px-3 py-4 sm:w-[148px]">
+        <Skeleton className="h-2.5 w-10" />
+        <Skeleton className="h-5 w-16" />
+        <Skeleton className="mt-1 h-5 w-9 rounded-full" />
       </div>
     </div>
+  )
+}
+
+/** Skeleton con la forma de cada vista: entradas (cards), vehículos (ocupación y tabla) o configuración. */
+function TicketsSkeleton({ label, variant }: { label: string; variant: 'tickets' | 'vehicles' | 'settings' }) {
+  if (variant === 'settings') {
+    return (
+      <SkeletonRegion label={label} className="mx-auto max-w-2xl space-y-4">
+        <SettingsSectionSkeleton>
+          <div className="flex gap-5">
+            <div className="min-w-0 flex-1 space-y-3">
+              <Skeleton className="h-10 w-full rounded-xl" />
+              <div className="flex gap-2">
+                <Skeleton className="h-9 w-20 rounded-xl" />
+                <Skeleton className="h-9 w-32 rounded-xl" />
+              </div>
+            </div>
+            <Skeleton className="size-[112px] shrink-0 rounded-xl" />
+          </div>
+        </SettingsSectionSkeleton>
+        <SettingsSectionSkeleton>
+          <Skeleton className="h-56 w-full rounded-xl" />
+          <div className="mt-3 flex gap-2">
+            <Skeleton className="h-9 w-40 rounded-xl" />
+            <Skeleton className="h-9 w-36 rounded-xl" />
+          </div>
+        </SettingsSectionSkeleton>
+      </SkeletonRegion>
+    )
+  }
+  if (variant === 'vehicles') {
+    return (
+      <SkeletonRegion label={label}>
+        <section className="mb-4 rounded-2xl border border-line bg-white p-5 shadow-card">
+          <Skeleton className="h-3 w-28" />
+          <Skeleton className="mt-2 h-7 w-36" />
+          <Skeleton className="mt-3 h-2 w-full rounded-full" />
+          <div className="mt-4 grid grid-cols-2 gap-3 border-t border-gray-100 pt-4 sm:grid-cols-3">
+            {[0, 1, 2].map(i => (
+              <div key={i} className="space-y-1.5">
+                <Skeleton className="h-4 w-16" />
+                <Skeleton className="h-3 w-14" />
+              </div>
+            ))}
+          </div>
+        </section>
+        <div className="mb-3 flex items-center justify-between">
+          <Skeleton className="h-4 w-32" />
+          <Skeleton className="h-9 w-36 rounded-xl" />
+        </div>
+        <TableSkeleton
+          grid={TICKET_ROW_GRID}
+          rows={4}
+          rowClassName="py-3.5"
+          header={['', 'w-12', 'w-16', 'w-10', 'w-12', '']}
+          cells={[
+            { type: 'grip' },
+            { type: 'stack', avatar: 'square', w: ['w-24', 'w-32', 'w-20'], w2: ['w-16', 'w-20'] },
+            { type: 'bar', w: ['w-36', 'w-28'] },
+            { type: 'text', w: 'w-12' },
+            { type: 'switch' },
+            { type: 'dots' },
+          ]}
+        />
+      </SkeletonRegion>
+    )
+  }
+  return (
+    <SkeletonRegion label={label}>
+      <div className="mb-6 flex items-center gap-4 rounded-2xl border border-line bg-white p-4 shadow-card">
+        <Skeleton className="size-10 shrink-0 rounded-xl" />
+        <div className="min-w-0 flex-1 space-y-2">
+          <Skeleton className="h-3.5 w-40" />
+          <Skeleton className="h-3 w-64 max-w-full" />
+        </div>
+        <Skeleton className="h-9 w-24 rounded-xl" />
+      </div>
+      <div className="grid gap-3 xl:grid-cols-2">
+        {[0, 1, 2, 3].map(i => (
+          <TicketCardSkeleton key={i} />
+        ))}
+      </div>
+    </SkeletonRegion>
   )
 }
 
@@ -126,17 +229,14 @@ function ParkingOccupancy({
   const pct = capacity ? Math.min((sold / capacity) * 100, 100) : 0
   const full = capacity != null && sold >= capacity
   return (
-    <section
-      aria-label="Ocupación del estacionamiento"
-      className="nb-rise mb-4 rounded-2xl border border-gray-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
-    >
-      <p className="text-[12px] font-semibold text-gray-500">Lugares vendidos</p>
-      <p className="mt-1 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-gray-900">
+    <section aria-label="Ocupación del estacionamiento" className="nb-rise mb-4 rounded-2xl border border-line bg-white p-5 shadow-card">
+      <p className="text-[12px] font-medium text-gray-500">Lugares vendidos</p>
+      <p className="mt-1 text-[28px] font-medium leading-none tracking-tight tabular-nums text-gray-900">
         {formatCount(sold)}
         {capacity != null ? (
-          <span className="text-[16px] font-semibold text-gray-400"> de {formatCount(capacity)}</span>
+          <span className="text-[16px] font-medium text-gray-400"> de {formatCount(capacity)}</span>
         ) : (
-          <span className="text-[14px] font-semibold text-gray-400"> · sin límite de lugares</span>
+          <span className="text-[14px] font-medium text-gray-400"> · sin límite de lugares</span>
         )}
       </p>
       {capacity != null && (
@@ -149,19 +249,19 @@ function ParkingOccupancy({
       )}
       <div className="mt-4 grid grid-cols-2 gap-3 border-t border-gray-100 pt-4 text-[12px] text-gray-500 sm:grid-cols-3">
         <div>
-          <Money value={revenue} className="block text-[16px] font-semibold tabular-nums text-gray-900" />
+          <Money value={revenue} className="block text-[16px] font-medium tabular-nums text-gray-900" />
           recaudado
         </div>
         <div>
-          <span className="block text-[16px] font-semibold tabular-nums text-gray-900">
+          <span className="block text-[16px] font-medium tabular-nums text-gray-900">
             {formatCount(redeemed)}
-            <span className="text-[13px] font-semibold text-gray-400"> de {formatCount(sold)}</span>
+            <span className="text-[13px] font-medium text-gray-400"> de {formatCount(sold)}</span>
           </span>
           ingresaron
         </div>
         {capacity != null && (
           <div>
-            <span className="block text-[16px] font-semibold tabular-nums text-gray-900">{formatCount(Math.max(capacity - sold, 0))}</span>
+            <span className="block text-[16px] font-medium tabular-nums text-gray-900">{formatCount(Math.max(capacity - sold, 0))}</span>
             libres
           </div>
         )}
@@ -170,7 +270,8 @@ function ParkingOccupancy({
   )
 }
 
-type ParkingTab = 'vehicles' | 'reservations'
+/** Sub herramienta de Parking (cada una tiene su página en el sidebar). */
+export type ParkingView = 'vehicles' | 'reservations' | 'settings'
 
 /** En un evento de un estacionamiento, los tipos de vehículo se cargan en el panel del estacionamiento. */
 function InheritedParkingNotice() {
@@ -183,7 +284,7 @@ function InheritedParkingNotice() {
       {owner && (
         <Link
           href="/estacionamiento/vehiculos"
-          className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-xl bg-gray-900 px-4 text-[13px] font-semibold text-white transition-colors hover:bg-gray-800"
+          className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-xl bg-gray-900 px-4 text-[13px] font-medium text-white transition-colors hover:bg-gray-800"
         >
           Ir a Vehículos del estacionamiento
         </Link>
@@ -192,13 +293,18 @@ function InheritedParkingNotice() {
   )
 }
 
+const HIDE_UNLIMITED_KEY = 'nubapay_hide_unlimited_parking'
+
 export function TicketsView({
   eventId,
   kind = 'ticket',
   scope = 'event',
+  parkingView = 'vehicles',
 }: {
   eventId: string
   kind?: TicketKind
+  /** Parking de un evento: qué sub herramienta se muestra (Vehículos, Reservas o Configuración). */
+  parkingView?: ParkingView
   /**
    * `account`: se usa en el panel del estacionamiento sobre su evento base. Los tipos de vehículo se definen
    * una vez y los heredan todos los eventos; el cupo es por evento, así que no hay link de venta ni ocupación
@@ -206,6 +312,7 @@ export function TicketsView({
    */
   scope?: 'event' | 'account'
 }) {
+  const pageTitleClass = usePageTitleClass()
   const isAccount = scope === 'account' && kind === 'parking'
   const copy = isAccount
     ? {
@@ -217,6 +324,10 @@ export function TicketsView({
     : COPY[kind]
   const isParking = kind === 'parking'
   const [tickets, setTickets] = useState<WorkspaceTicket[]>([])
+  /** Aviso de parking sin límite: la cruz lo oculta por ahora; "No volver a mostrar" para siempre. */
+  const [unlimitedHidden, setUnlimitedHidden] = useState(
+    () => typeof window !== 'undefined' && window.localStorage.getItem(HIDE_UNLIMITED_KEY) === '1',
+  )
   // Tipos heredados del estacionamiento (solo en un evento): se muestran aparte y no se editan acá.
   const [inheritedTickets, setInheritedTickets] = useState<WorkspaceTicket[]>([])
   // Evento de un estacionamiento: los tipos de vehículo se cargan en el panel del estacionamiento, no acá.
@@ -233,9 +344,6 @@ export function TicketsView({
   const [editing, setEditing] = useState<WorkspaceTicket | null>(null)
   const [formInitial, setFormInitial] = useState<TicketFormState>(EMPTY_TICKET_FORM)
   const [formFocusStock, setFormFocusStock] = useState(false)
-  const [parkingTab, setParkingTab] = useState<ParkingTab>('vehicles')
-  const [reservationCount, setReservationCount] = useState<number | null>(null)
-  const onReservationCounts = useCallback((c: { all: number }) => setReservationCount(c.all), [])
 
   const [deleteTarget, setDeleteTarget] = useState<WorkspaceTicket | null>(null)
   const [deleteSubmitting, setDeleteSubmitting] = useState(false)
@@ -382,11 +490,61 @@ export function TicketsView({
   /** Parking sin límite de lugares: se avisa para no vender más de los que hay. */
   const unlimitedParking = isParking ? tickets.filter(t => t.stock == null && t.is_active) : []
 
+  const renderUnlimitedNotice = () =>
+    unlimitedParking.length > 0 && !unlimitedHidden && (
+      <div
+        role="note"
+        className="nb-rise relative mb-4 flex items-start gap-3 rounded-2xl border border-line bg-white p-4 pr-11 shadow-card"
+      >
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+          <AlertTriangle size={16} strokeWidth={1.75} aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] font-medium text-gray-900">
+            {unlimitedParking.length === 1
+              ? `${unlimitedParking[0].name} no tiene límite de lugares`
+              : `${unlimitedParking.map(t => t.name).join(', ')} no tienen límite de lugares`}
+          </p>
+          <p className="mt-0.5 text-[12.5px] text-gray-500">Definí cuántos hay para no vender de más.</p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {unlimitedParking.map(t => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => openEdit(t, true)}
+                className="inline-flex h-8 items-center rounded-lg bg-gray-900 px-3 text-[12px] font-medium text-white transition-colors hover:bg-gray-800"
+              >
+                Definir lugares de {t.name}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => {
+                window.localStorage.setItem(HIDE_UNLIMITED_KEY, '1')
+                setUnlimitedHidden(true)
+              }}
+              className="inline-flex h-8 items-center rounded-lg px-2.5 text-[12px] font-medium text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900"
+            >
+              No volver a mostrar
+            </button>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setUnlimitedHidden(true)}
+          aria-label="Cerrar aviso"
+          className="absolute right-2.5 top-2.5 rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-900"
+        >
+          <X size={15} strokeWidth={2} aria-hidden />
+        </button>
+      </div>
+    )
+
   const renderInherited = () =>
     inheritedTickets.length === 0 ? null : (
       <section className="mt-6" aria-label="Heredados del estacionamiento">
         <div className="mb-3 px-1">
-          <h2 className="text-[14px] font-semibold text-gray-900">Del estacionamiento</h2>
+          <h2 className="text-[14px] font-medium text-gray-900">Del estacionamiento</h2>
           <p className="mt-0.5 text-[12px] text-gray-500">
             Los define el dueño en su panel del estacionamiento. El cupo se cuenta por evento.
           </p>
@@ -408,14 +566,23 @@ export function TicketsView({
       <InheritedParkingNotice />
     ) : tickets.length === 0 ? (
       <div className="nb-rise rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-14 text-center">
-        <div className="mx-auto mb-5 flex h-14 w-24 items-center justify-center rounded-xl border border-gray-200 bg-gray-50 [mask:radial-gradient(circle_at_50%_0,transparent_7px,#000_7.5px)_top/100%_51%_no-repeat,radial-gradient(circle_at_50%_100%,transparent_7px,#000_7.5px)_bottom/100%_51%_no-repeat]">
+        <div className="relative mx-auto mb-5 flex h-14 w-24 items-center justify-center">
+          {/* Silueta de entrada: el borde también sigue los semicírculos de arriba y abajo. */}
+          <svg viewBox="0 0 96 56" className="absolute inset-0 size-full" aria-hidden>
+            <path
+              d="M12 0.5H41A7 7 0 0 0 55 0.5H84A11.5 11.5 0 0 1 95.5 12V44A11.5 11.5 0 0 1 84 55.5H55A7 7 0 0 0 41 55.5H12A11.5 11.5 0 0 1 0.5 44V12A11.5 11.5 0 0 1 12 0.5Z"
+              fill="#F9FAFB"
+              stroke="#E5E7EB"
+              strokeWidth="1"
+            />
+          </svg>
           {isParking ? (
-            <Car size={22} strokeWidth={1.5} className="text-gray-400" aria-hidden />
+            <Car size={22} strokeWidth={1.5} className="relative text-gray-400" aria-hidden />
           ) : (
-            <Ticket size={22} strokeWidth={1.5} className="text-gray-400" aria-hidden />
+            <Ticket size={22} strokeWidth={1.5} className="relative text-gray-400" aria-hidden />
           )}
         </div>
-        <p className="text-[16px] font-semibold text-gray-900">{copy.emptyTitle}</p>
+        <p className="text-[16px] font-medium text-gray-900">{copy.emptyTitle}</p>
         <p className="mx-auto mt-1 max-w-sm text-[13px] text-gray-500">{copy.emptyHint}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           {TEMPLATES[kind].map(t => (
@@ -423,7 +590,7 @@ export function TicketsView({
               key={t.label}
               type="button"
               onClick={() => openCreate(t.form)}
-              className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-[13px] font-semibold text-gray-700 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-[border-color,color,transform] hover:-translate-y-px hover:border-gray-300 hover:text-gray-900"
+              className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-[13px] font-medium text-gray-700 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-[border-color,color,transform] hover:-translate-y-px hover:border-gray-300 hover:text-gray-900"
             >
               <span className="text-gray-400">{t.icon}</span>
               {t.label}
@@ -433,7 +600,7 @@ export function TicketsView({
         <button
           type="button"
           onClick={() => openCreate()}
-          className="mt-4 text-[13px] font-semibold text-gray-500 underline-offset-4 transition-colors hover:text-gray-900 hover:underline"
+          className="mt-4 text-[13px] font-medium text-gray-500 underline-offset-4 transition-colors hover:text-gray-900 hover:underline"
         >
           {copy.createLink}
         </button>
@@ -442,23 +609,36 @@ export function TicketsView({
       <>
         {/* Totales de todos los tickets (en parking están en la tarjeta de ocupación) */}
         {isParking ? (
-          <div className="mb-3 flex items-baseline justify-between gap-3 px-1">
-            <h2 className="text-[14px] font-semibold text-gray-900">Tipos de vehículo</h2>
-            {tickets.length > 1 && (
-              <span className="hidden text-[11px] text-gray-400 md:inline">Arrastrá para cambiar el orden en que se muestran</span>
+          <div className="mb-3 flex items-center justify-between gap-3 px-1">
+            <div className="flex min-w-0 items-baseline gap-3">
+              <h2 className="text-[14px] font-medium text-gray-900">Tipos de vehículo</h2>
+              {tickets.length > 1 && (
+                <span className="hidden truncate text-[11px] text-gray-400 md:inline">Arrastrá para cambiar el orden</span>
+              )}
+            </div>
+            {!isAccount && !noOwnParking && (
+              <button
+                type="button"
+                onClick={() => openCreate()}
+                style={organizerAccentFilledButtonStyle()}
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-[13px] font-medium shadow-[0_1px_2px_rgba(16,24,40,0.08)] transition-[filter] hover:brightness-95"
+              >
+                <Plus size={15} strokeWidth={2.25} aria-hidden />
+                {copy.newButton}
+              </button>
             )}
           </div>
         ) : (
           <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-1 px-1 text-[13px] text-gray-500">
             <span>
-              <span className="font-semibold tabular-nums text-gray-900">{formatCount(totals.sold)}</span>
+              <span className="font-medium tabular-nums text-gray-900">{formatCount(totals.sold)}</span>
               {totals.capacity != null && <span className="tabular-nums"> de {formatCount(totals.capacity)}</span>} {copy.sold}
             </span>
             <span>
-              <Money value={totals.revenue} className="font-semibold tabular-nums text-gray-900" /> recaudado
+              <Money value={totals.revenue} className="font-medium tabular-nums text-gray-900" /> recaudado
             </span>
             <span>
-              <span className="font-semibold tabular-nums text-gray-900">{formatCount(totals.redeemed)}</span> ingresaron
+              <span className="font-medium tabular-nums text-gray-900">{formatCount(totals.redeemed)}</span> ingresaron
             </span>
             {tickets.length > 1 && (
               <span className="ml-auto hidden text-[11px] text-gray-400 md:inline">Arrastrá para cambiar el orden en que se muestran</span>
@@ -466,7 +646,14 @@ export function TicketsView({
           </div>
         )}
 
-        <ul className={cn('grid gap-3', !isParking && 'xl:grid-cols-2')}>
+        {isParking && <TicketRowHeader variant={isAccount ? 'account' : 'event'} />}
+        <ul
+          className={cn(
+            isParking
+              ? 'divide-y divide-gray-100 rounded-b-2xl border border-line bg-white shadow-card md:rounded-t-none max-md:rounded-t-2xl'
+              : 'grid gap-3 xl:grid-cols-2',
+          )}
+        >
           {tickets.map((t, i) => (
             <li
               key={t.id}
@@ -493,40 +680,77 @@ export function TicketsView({
               }}
               onDrop={e => e.preventDefault()}
             >
-              <TicketCard
-                ticket={t}
-                variant={isAccount ? 'account' : 'event'}
-                dragging={dragId === t.id}
-                dragHandleProps={
-                  tickets.length > 1
-                    ? {
-                        draggable: true,
-                        onDragStart: e => {
-                          e.dataTransfer.effectAllowed = 'move'
-                          dragOrderBefore.current = tickets
-                          setDragId(t.id)
-                        },
-                        onDragEnd: () => {
-                          const before = dragOrderBefore.current
-                          setDragId(null)
-                          dragOrderBefore.current = null
-                          if (before && before.map(x => x.id).join() !== tickets.map(x => x.id).join()) {
-                            void persistOrder(tickets, before)
-                          }
-                        },
-                      }
-                    : undefined
-                }
-                actions={{
-                  toggling: togglePending.has(t.id),
-                  onToggle: () => void toggleActive(t),
-                  onEdit: () => openEdit(t),
-                  onDuplicate: noOwnParking ? undefined : () => void duplicate(t),
-                  onMoveUp: i > 0 ? () => move(i, -1) : undefined,
-                  onMoveDown: i < tickets.length - 1 ? () => move(i, 1) : undefined,
-                  onDelete: () => setDeleteTarget(t),
-                }}
-              />
+              {isParking ? (
+                <TicketRow
+                  ticket={t}
+                  variant={isAccount ? 'account' : 'event'}
+                  dragging={dragId === t.id}
+                  dragHandleProps={
+                    tickets.length > 1
+                      ? {
+                          draggable: true,
+                          onDragStart: e => {
+                            e.dataTransfer.effectAllowed = 'move'
+                            dragOrderBefore.current = tickets
+                            setDragId(t.id)
+                          },
+                          onDragEnd: () => {
+                            const before = dragOrderBefore.current
+                            setDragId(null)
+                            dragOrderBefore.current = null
+                            if (before && before.map(x => x.id).join() !== tickets.map(x => x.id).join()) {
+                              void persistOrder(tickets, before)
+                            }
+                          },
+                        }
+                      : undefined
+                  }
+                  actions={{
+                    toggling: togglePending.has(t.id),
+                    onToggle: () => void toggleActive(t),
+                    onEdit: () => openEdit(t),
+                    onDuplicate: noOwnParking ? undefined : () => void duplicate(t),
+                    onMoveUp: i > 0 ? () => move(i, -1) : undefined,
+                    onMoveDown: i < tickets.length - 1 ? () => move(i, 1) : undefined,
+                    onDelete: () => setDeleteTarget(t),
+                  }}
+                />
+              ) : (
+                <TicketCard
+                  ticket={t}
+                  variant={isAccount ? 'account' : 'event'}
+                  dragging={dragId === t.id}
+                  dragHandleProps={
+                    tickets.length > 1
+                      ? {
+                          draggable: true,
+                          onDragStart: e => {
+                            e.dataTransfer.effectAllowed = 'move'
+                            dragOrderBefore.current = tickets
+                            setDragId(t.id)
+                          },
+                          onDragEnd: () => {
+                            const before = dragOrderBefore.current
+                            setDragId(null)
+                            dragOrderBefore.current = null
+                            if (before && before.map(x => x.id).join() !== tickets.map(x => x.id).join()) {
+                              void persistOrder(tickets, before)
+                            }
+                          },
+                        }
+                      : undefined
+                  }
+                  actions={{
+                    toggling: togglePending.has(t.id),
+                    onToggle: () => void toggleActive(t),
+                    onEdit: () => openEdit(t),
+                    onDuplicate: noOwnParking ? undefined : () => void duplicate(t),
+                    onMoveUp: i > 0 ? () => move(i, -1) : undefined,
+                    onMoveDown: i < tickets.length - 1 ? () => move(i, 1) : undefined,
+                    onDelete: () => setDeleteTarget(t),
+                  }}
+                />
+              )}
             </li>
           ))}
         </ul>
@@ -546,65 +770,84 @@ export function TicketsView({
         @media (prefers-reduced-motion: reduce) { .nb-rise, .nb-pop, .nb-grow { animation: none; } }
       `}</style>
 
+      {isParking && !isAccount ? (
+        <h1
+          className={cn(
+            'mb-5 text-[26px] font-medium tracking-tight text-gray-900',
+            parkingView === 'settings' && 'mx-auto max-w-2xl',
+            pageTitleClass,
+          )}
+        >
+          {parkingView === 'reservations' ? 'Reservas' : parkingView === 'settings' ? 'Configuración' : 'Vehículos'}
+        </h1>
+      ) : (
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div className="max-w-[620px]">
-          <h1 className="text-[26px] font-semibold tracking-tight text-gray-900">{copy.title}</h1>
-          <p className="mt-1 text-[13px] text-gray-500">{copy.intro}</p>
-        </div>
-        {!noOwnParking && (
-          <button
-            type="button"
-            onClick={() => openCreate()}
-            style={organizerAccentFilledButtonStyle()}
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-[14px] font-semibold shadow-[0_1px_2px_rgba(16,24,40,0.08)] transition-[filter] hover:brightness-95"
-          >
-            <Plus size={16} strokeWidth={2.25} aria-hidden />
-            {copy.newButton}
-          </button>
-        )}
-      </header>
-
-      {/* En el panel del estacionamiento las reservas están en Pedidos. */}
-      {isParking && !isAccount && (
-        <div role="tablist" aria-label="Secciones de parking" className="mb-5 flex gap-1 border-b border-gray-200">
-          {([
-            { key: 'vehicles' as const, label: 'Vehículos', count: null },
-            { key: 'reservations' as const, label: 'Reservas', count: reservationCount },
-          ]).map(({ key, label, count }) => {
-            const active = parkingTab === key
-            return (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setParkingTab(key)}
-                className={cn(
-                  '-mb-px flex items-center gap-2 border-b-2 px-3 pb-2.5 pt-1 text-[13px] transition-colors',
-                  active ? 'border-gray-900 font-semibold text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-900',
-                )}
-              >
-                {label}
-                {count != null && (
-                  <span
-                    className={cn(
-                      'rounded-md px-1.5 text-[11px] font-semibold tabular-nums',
-                      active ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-500',
-                    )}
-                  >
-                    {formatCount(count)}
-                  </span>
-                )}
-              </button>
-            )
-          })}
-        </div>
+          <div className="max-w-[620px]">
+            <h1 className={`text-[26px] font-medium tracking-tight text-gray-900 ${pageTitleClass}`}>{copy.title}</h1>
+            <p className="mt-1 text-[13px] text-gray-500">{copy.intro}</p>
+          </div>
+          {!noOwnParking && (
+            <button
+              type="button"
+              onClick={() => openCreate()}
+              style={organizerAccentFilledButtonStyle()}
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-[14px] font-medium shadow-[0_1px_2px_rgba(16,24,40,0.08)] transition-[filter] hover:brightness-95"
+            >
+              <Plus size={16} strokeWidth={2.25} aria-hidden />
+              {copy.newButton}
+            </button>
+          )}
+        </header>
       )}
 
-      {isParking && parkingTab === 'reservations' ? (
-        <ParkingReservations eventId={eventId} onCounts={onReservationCounts} />
+      {isParking && !isAccount && parkingView === 'reservations' ? (
+        <ParkingReservations eventId={eventId} />
       ) : loading ? (
-        <TicketsSkeleton label={copy.loading} />
+        <TicketsSkeleton
+          label={copy.loading}
+          variant={isParking ? (!isAccount && parkingView === 'settings' ? 'settings' : 'vehicles') : 'tickets'}
+        />
+      ) : isParking && !isAccount && parkingView === 'settings' ? (
+        // Lo que se configura una vez: el link de venta y dónde queda el estacionamiento.
+        <>
+          {error && (
+            <div role="alert" className="mx-auto mb-4 max-w-2xl rounded-xl border border-red-100 bg-red-50/70 px-4 py-2.5 text-[13px] text-red-700">
+              {error}
+            </div>
+          )}
+          <ParkingSettings
+            eventId={eventId}
+            publicUrl={publicUrl}
+            hasCover={hasCover}
+            fileName={`parking-${eventSlug}`}
+            mapsUrl={mapsUrl}
+            mapsResolved={mapsResolved}
+            onMapsSaved={(url, resolved) => {
+              setMapsUrl(url)
+              setMapsResolved(resolved)
+            }}
+            onError={setError}
+          />
+        </>
+      ) : isParking && !isAccount ? (
+        // Vehículos: ocupación y la tabla de tipos, a todo el ancho.
+        <div className="min-w-0">
+          {error && (
+            <div role="alert" className="mb-4 rounded-xl border border-red-100 bg-red-50/70 px-4 py-2.5 text-[13px] text-red-700">
+              {error}
+            </div>
+          )}
+          {tickets.length + inheritedTickets.length > 0 && (
+            <ParkingOccupancy sold={totals.sold} capacity={totals.capacity} revenue={totals.revenue} redeemed={totals.redeemed} />
+          )}
+          {renderUnlimitedNotice()}
+          {renderList()}
+          {renderInherited()}
+          <p className="mt-4 flex items-start gap-2 px-1 text-[12px] text-gray-500">
+            <Info size={14} strokeWidth={1.75} className="mt-px shrink-0 text-gray-400" aria-hidden />
+            Cada vehículo puede reservar un solo lugar. Al comprar se pide la patente, que no se puede repetir.
+          </p>
+        </div>
       ) : isParking ? (
         // Parking: lo que se mira seguido (ocupación y vehículos) a la izquierda; lo que se configura
         // una vez (link y ubicación) a la derecha. En mobile, la configuración queda al final.
@@ -620,31 +863,7 @@ export function TicketsView({
               <ParkingOccupancy sold={totals.sold} capacity={totals.capacity} revenue={totals.revenue} redeemed={totals.redeemed} />
             )}
 
-            {unlimitedParking.length > 0 && (
-              <div className="nb-rise mb-4 flex items-start gap-2.5 rounded-xl border border-amber-100 bg-amber-50/70 px-4 py-3 text-[13px] text-amber-900">
-                <AlertTriangle size={15} strokeWidth={1.75} className="mt-0.5 shrink-0 text-amber-600" aria-hidden />
-                <div className="min-w-0">
-                  <p>
-                    {unlimitedParking.length === 1
-                      ? `${unlimitedParking[0].name} no tiene límite de lugares.`
-                      : `${unlimitedParking.map(t => t.name).join(', ')} no tienen límite de lugares.`}{' '}
-                    Definí cuántos hay para no vender de más.
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {unlimitedParking.map(t => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => openEdit(t, true)}
-                        className="rounded-lg border border-amber-200 bg-white px-2.5 py-1 text-[12px] font-semibold text-amber-900 transition-colors hover:border-amber-300 hover:bg-amber-50"
-                      >
-                        Definir lugares de {t.name}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
+            {renderUnlimitedNotice()}
 
             {renderList()}
             {renderInherited()}
@@ -725,7 +944,7 @@ export function TicketsView({
           <button
             type="button"
             onClick={() => setDeleteTarget(null)}
-            className="rounded-xl px-4 py-2 text-[14px] font-semibold text-gray-600 transition-colors hover:bg-gray-100"
+            className="rounded-xl px-4 py-2 text-[14px] font-medium text-gray-600 transition-colors hover:bg-gray-100"
           >
             Cancelar
           </button>
@@ -733,7 +952,7 @@ export function TicketsView({
             type="button"
             onClick={() => void confirmDelete()}
             disabled={deleteSubmitting}
-            className="rounded-xl bg-red-600 px-5 py-2 text-[14px] font-semibold text-white transition-colors hover:bg-red-700 disabled:opacity-60"
+            className="rounded-xl bg-red-600 px-5 py-2 text-[14px] font-medium text-white transition-colors hover:bg-red-700 disabled:opacity-60"
           >
             {deleteSubmitting ? 'Eliminando…' : 'Eliminar'}
           </button>

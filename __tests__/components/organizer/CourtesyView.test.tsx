@@ -58,7 +58,7 @@ describe('CourtesyView', () => {
     await user.type(screen.getByLabelText('Email'), 'ana@x.com')
     await user.type(screen.getByLabelText('Patente'), 'AB123CD')
     await user.type(screen.getByLabelText('DNI del titular'), '30123456')
-    await user.click(screen.getByRole('button', { name: /Generar cortesía/ }))
+    await user.click(screen.getByRole('button', { name: 'Generar cortesía' }))
     await waitFor(() =>
       expect(createCourtesy).toHaveBeenCalledWith('ev', expect.objectContaining({
         kind: 'parking', ticket_id: 'auto', customer_name: 'Ana Pérez', customer_email: 'ana@x.com', vehicle_plate: 'AB123CD', customer_dni: '30123456',
@@ -84,7 +84,7 @@ describe('CourtesyView', () => {
     await user.type(screen.getByLabelText('Nombre y apellido'), 'Ana Pérez')
     await user.type(screen.getByLabelText('Email'), 'ana@x.com')
     await user.type(screen.getByLabelText(/Celular/), '11 5555-1234')
-    await user.click(screen.getByRole('button', { name: /Generar cortesía/ }))
+    await user.click(screen.getByRole('button', { name: 'Generar cortesía' }))
     await waitFor(() => expect(createCourtesy).toHaveBeenCalledWith('ev', expect.objectContaining({ customer_phone: '11 5555-1234' })))
     expect(await screen.findByRole('status')).toHaveTextContent('ana@x.com y por WhatsApp.')
   })
@@ -105,7 +105,7 @@ describe('CourtesyView', () => {
     render(<CourtesyView eventId="ev" modules={['parking']} />)
     await user.click(screen.getByRole('button', { name: /A nombre de alguien/ }))
     await waitFor(() => expect(screen.getByRole('radio', { name: 'Auto' })).toBeInTheDocument())
-    await user.click(screen.getByRole('button', { name: /Generar cortesía/ }))
+    await user.click(screen.getByRole('button', { name: 'Generar cortesía' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Esta patente ya tiene un lugar')
     expect(screen.getByLabelText('Patente')).toHaveClass('border-red-300')
   })
@@ -113,6 +113,7 @@ describe('CourtesyView', () => {
   it('en el panel del estacionamiento primero se elige el evento', async () => {
     const user = userEvent.setup()
     render(<CourtesyView eventId="base" modules={['parking']} events={[{ id: 'ev1', name: 'Festival Uno' }]} />)
+    await user.click(await screen.findByRole('button', { name: 'Generar cortesías' }))
     expect(screen.getByRole('button', { name: /Generar .*cortesías y descargar/ })).toBeDisabled()
     expect(fetchTickets).not.toHaveBeenCalled()
     await user.selectOptions(screen.getByLabelText('Evento'), 'ev1')
@@ -142,6 +143,7 @@ describe('CourtesyView', () => {
     jest.mocked(zipFiles).mockResolvedValue(new Blob(['zip']))
     const user = userEvent.setup()
     render(<CourtesyView eventId="ev" modules={['parking']} />)
+    await user.click(await screen.findByRole('button', { name: 'Generar cortesías' }))
     // No pide nombre ni email.
     expect(screen.queryByLabelText('Email')).not.toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('radio', { name: 'Auto' })).toBeInTheDocument())
@@ -160,6 +162,27 @@ describe('CourtesyView', () => {
     expect(courtesyPdf).toHaveBeenCalledTimes(2)
     expect(jest.mocked(zipFiles).mock.calls[0][0].map(f => f.name)).toEqual(['cortesia-1-pedido-1.pdf', 'cortesia-2-pedido-2.pdf'])
     expect(await screen.findByRole('status')).toHaveTextContent('Generamos 2 cortesías para Playa Norte')
+  })
+
+  it('lista los lotes y las cortesías a nombre en pestañas', async () => {
+    jest.mocked(fetchCourtesyBatches).mockResolvedValue({
+      ok: true,
+      data: [{ id: 'b1', event_id: 'ev', event_name: null, parking_lot_id: null, parking_lot_name: null, kind: 'ticket', item: 'General', quantity: 20, label: 'Prensa', used: 5, created_at: null }],
+    })
+    jest.mocked(fetchCourtesies).mockResolvedValue({
+      ok: true,
+      data: {
+        whatsappEnabled: false,
+        courtesies: [{ id: 'o1', order_number: 7, event_id: 'ev', event_name: null, parking_lot_id: null, parking_lot_name: null, customer_name: 'Ana Pérez', customer_email: 'ana@x.com', vehicle_plate: null, whatsapp: false, item: 'General', quantity: 2, status: 'delivered', created_at: null }],
+      },
+    })
+    const user = userEvent.setup()
+    render(<CourtesyView eventId="ev" modules={['tickets']} />)
+    expect(await screen.findByText('20 × General')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Descargar los QR de 20 × General' })).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: /A nombre/ }))
+    expect(screen.getByText('Ana Pérez')).toBeInTheDocument()
+    expect(screen.getAllByText('Usada').length).toBeGreaterThan(0)
   })
 
   it('sin parking ni entradas lo avisa', () => {

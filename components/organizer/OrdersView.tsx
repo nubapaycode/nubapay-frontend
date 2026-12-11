@@ -1,9 +1,10 @@
 'use client'
 
-import { Download, RotateCw, Search } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { FaceAvatar } from '@/components/ui/FaceAvatar'
+import { ArrowDown, ArrowUp, Download, RotateCw, Search } from 'lucide-react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 
-import { Money, formatCount } from '@/components/organizer/dashboard/AnimatedNumber'
+import { AnimatedCount, AnimatedMoney, Money, formatCount } from '@/components/organizer/dashboard/AnimatedNumber'
 import { FilterChip, PAYMENT_CONFIG } from '@/components/organizer/dashboard/Panels'
 import { OPEN_ORDER_EVENT } from '@/components/organizer/commandEvents'
 import { BulkActionsBar } from '@/components/organizer/orders/BulkActionsBar'
@@ -11,24 +12,23 @@ import { Checkbox } from '@/components/ui/Checkbox'
 import { FilterMenu } from '@/components/organizer/orders/FilterMenu'
 import { StatusSelect } from '@/components/organizer/orders/StatusSelect'
 import { OrderDetailSheet } from '@/components/organizer/orders/OrderDetailSheet'
+import { ORGANIZER_MOTION_CSS } from '@/components/organizer/motionStyles'
 import {
   PAY_LABEL,
   STATUS_TABS,
-  initials,
   itemsSummary,
   relativeTime,
   scanInfo,
   statusUi,
   type StatusFilter,
 } from '@/components/organizer/orders/orderUi'
-import { ProductScanSummaryView } from '@/components/organizer/ProductScanSummaryView'
 import { PaginationBar } from '@/components/ui/PaginationBar'
 import {
   downloadOrdersCsv,
   fetchAllCategories,
   fetchWorkspaceOrder,
   fetchWorkspaceOrders,
-  markOrderPaid,
+  markOrderPaid, resendOrderQr,
   patchOrderStatus,
 } from '@/lib/organizerWorkspace'
 import type {
@@ -38,21 +38,28 @@ import type {
   PaginationMeta,
   WorkspaceCategory,
 } from '@/lib/organizerWorkspace'
-import { AR_TIME_ZONE, formatArDateTime } from '@/lib/dateTime'
+import { formatArDateTime } from '@/lib/dateTime'
 import { getAuthUser } from '@/lib/authSession'
 import { cn } from '@/lib/utils'
+import { Skeleton } from '@/components/ui/Skeleton'
+import { SkeletonRegion, TableSkeleton } from '@/components/organizer/skeletons'
 import type { Order } from '@/types'
+import { usePageTitleClass } from '@/components/organizer/PageTitleContext'
 
 const PAGE_SIZE = 20
 const POLL_INTERVAL = 15_000
 
-type OrdersTab = 'orders' | 'scans'
-
-/** Columnas de la tabla de escritorio: header y filas comparten esta grilla. */
-const ORDERS_GRID = 'md:grid-cols-[92px_minmax(150px,1.2fr)_minmax(160px,1.6fr)_104px_112px_128px_96px]'
+/**
+ * Columnas de la tabla de escritorio (header y filas comparten esta grilla):
+ * # · cliente · productos · estado · retiro · total · hora. Los textos van a la izquierda y los números a la
+ * derecha, al final, así nunca quedan pegadas dos columnas con alineaciones opuestas.
+ */
+const ORDERS_GRID = 'md:grid-cols-[84px_minmax(180px,1.3fr)_minmax(140px,1fr)_128px_112px_88px_84px] md:gap-x-5'
+/** Igual, con la columna Patente después del cliente (solo si algún pedido de la página tiene patente). */
+const ORDERS_GRID_PLATE =
+  'md:grid-cols-[84px_minmax(170px,1.3fr)_96px_minmax(120px,1fr)_128px_112px_88px_84px] md:gap-x-5'
 
 type UrlState = {
-  tab: OrdersTab
   /** Estados elegidos; vacío = todos. */
   status: StatusFilter[]
   payment: DashboardPaymentKey | null
@@ -67,7 +74,6 @@ function readUrlState(): Partial<UrlState> {
   if (typeof window === 'undefined') return {}
   const p = new URLSearchParams(window.location.search)
   const out: Partial<UrlState> = {}
-  if (p.get('vista') === 'escaneos') out.tab = 'scans'
   const estado = p.get('estado')
   if (estado) {
     const sts = estado.split(',').filter((k): k is StatusFilter => k !== 'all' && STATUS_TABS.some(t => t.key === k))
@@ -88,7 +94,6 @@ function readUrlState(): Partial<UrlState> {
 function writeUrlState(s: UrlState) {
   const p = new URLSearchParams(window.location.search)
   for (const k of ['vista', 'estado', 'pago', 'sinpagar', 'categoria', 'q', 'pedido']) p.delete(k)
-  if (s.tab === 'scans') p.set('vista', 'escaneos')
   if (s.status.length) p.set('estado', s.status.join(','))
   if (s.payment) p.set('pago', s.payment)
   if (s.unpaid) p.set('sinpagar', '1')
@@ -103,7 +108,7 @@ function writeUrlState(s: UrlState) {
 function UnpaidBadge({ order }: { order: Order }) {
   if (order.paymentStatus === 'approved') return null
   return (
-    <span className="whitespace-nowrap rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-200">
+    <span className="whitespace-nowrap rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-inset ring-amber-200">
       Sin pagar
     </span>
   )
@@ -132,26 +137,30 @@ function ScanProgress({ order }: { order: Order }) {
 function StatusBadge({ status }: { status: string }) {
   const st = statusUi(status)
   return (
-    <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold', st.badge)}>
+    <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium', st.badge)}>
       <span className={cn('size-1.5 rounded-full', st.dot)} aria-hidden />
       {st.label}
     </span>
   )
 }
 
-function OrdersSkeleton() {
+function OrdersSkeleton({ grid }: { grid: string }) {
   return (
-    <div className="overflow-hidden rounded-2xl border border-gray-200/80 bg-white" aria-busy="true">
-      <p className="sr-only">Cargando pedidos…</p>
-      {Array.from({ length: 7 }, (_, i) => (
-        <div key={i} className="flex items-center gap-4 border-t border-gray-100 px-4 py-4 first:border-t-0">
-          <div className="h-3 w-8 animate-pulse rounded bg-gray-100" />
-          <div className="size-7 animate-pulse rounded-full bg-gray-100" />
-          <div className="h-3 flex-1 animate-pulse rounded bg-gray-100" />
-          <div className="h-3 w-16 animate-pulse rounded bg-gray-100" />
-        </div>
-      ))}
-    </div>
+    <SkeletonRegion label="Cargando pedidos">
+      <TableSkeleton
+        grid={grid}
+        header={['w-8', 'w-12', 'w-16', 'w-12', 'w-10', 'w-8', 'w-8']}
+        cells={[
+          { type: 'checkText', w: ['w-8', 'w-7', 'w-9'] },
+          { type: 'stack', avatar: 'round', w: ['w-28', 'w-24', 'w-32', 'w-20'], w2: ['w-36', 'w-32', 'w-40', 'w-28'] },
+          { type: 'text', w: ['w-32', 'w-24', 'w-36', 'w-20'] },
+          { type: 'pill', w: ['w-16', 'w-20', 'w-14'] },
+          { type: 'bar', w: 'w-14' },
+          { type: 'text', w: 'w-12', align: 'right' },
+          { type: 'text', w: 'w-10', align: 'right' },
+        ]}
+      />
+    </SkeletonRegion>
   )
 }
 
@@ -163,9 +172,8 @@ export function OrdersView({
   /** Filtros extra al lado del buscador (ej. el evento, en el panel del estacionamiento). */
   filterSlot?: React.ReactNode
 }) {
+  const pageTitleClass = usePageTitleClass()
   const [hydrated, setHydrated] = useState(false)
-  const [tab, setTab] = useState<OrdersTab>('orders')
-  const [scanRefresh, setScanRefresh] = useState(0)
   const [status, setStatus] = useState<StatusFilter[]>([])
   const [payment, setPayment] = useState<DashboardPaymentKey | null>(null)
   const [unpaid, setUnpaid] = useState(false)
@@ -183,7 +191,6 @@ export function OrdersView({
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
-  const [lastRefresh, setLastRefresh] = useState<Date | null>(null)
   const [categories, setCategories] = useState<WorkspaceCategory[]>([])
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -201,7 +208,6 @@ export function OrdersView({
   useEffect(() => {
     const s = readUrlState()
     queueMicrotask(() => {
-      if (s.tab) setTab(s.tab)
       if (s.status) setStatus(s.status)
       if (s.payment) setPayment(s.payment)
       if (s.unpaid) setUnpaid(true)
@@ -226,8 +232,8 @@ export function OrdersView({
 
   useEffect(() => {
     if (!hydrated) return
-    writeUrlState({ tab, status, payment, unpaid, cats, q: searchQ, orderId: selectedId })
-  }, [hydrated, tab, status, payment, unpaid, cats, searchQ, selectedId])
+    writeUrlState({ status, payment, unpaid, cats, q: searchQ, orderId: selectedId })
+  }, [hydrated, status, payment, unpaid, cats, searchQ, selectedId])
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -248,7 +254,6 @@ export function OrdersView({
     const onOpen = (e: Event) => {
       const id = (e as CustomEvent<{ id: string }>).detail?.id
       if (!id) return
-      setTab('orders')
       setExternalOrder(null)
       setSelectedId(id)
     }
@@ -300,7 +305,6 @@ export function OrdersView({
         setPagination(res.pagination)
         setStatusCounts(res.statusCounts)
         setSummary(res.summary)
-        setLastRefresh(new Date())
       }
       setLoading(false)
       setRefreshing(false)
@@ -315,10 +319,10 @@ export function OrdersView({
   }, [hydrated, load])
 
   useEffect(() => {
-    if (!hydrated || tab !== 'orders') return
+    if (!hydrated) return
     const id = window.setInterval(() => void load(true), POLL_INTERVAL)
     return () => window.clearInterval(id)
-  }, [hydrated, load, tab])
+  }, [hydrated, load])
 
   useEffect(() => {
     void fetchAllCategories(eventId).then(res => {
@@ -381,6 +385,8 @@ export function OrdersView({
     [eventId, load],
   )
 
+  const handleResendQr = useCallback((order: Order) => resendOrderQr(eventId, order.id), [eventId])
+
   const totalAll = statusCounts
     ? statusCounts.unredeemed + statusCounts.partially_delivered + statusCounts.delivered + statusCounts.cancelled
     : null
@@ -411,87 +417,32 @@ export function OrdersView({
     })
 
   const hasFilters = Boolean(searchQ || payment || unpaid || cats.length || status.length)
+  // La columna Patente aparece solo si algún pedido de la página tiene patente (eventos con parking).
+  const hasPlates = orders.some(o => Boolean(o.vehiclePlate))
+  const ordersGrid = hasPlates ? ORDERS_GRID_PLATE : ORDERS_GRID
   const redeemPct = summary && summary.units ? Math.round((summary.redeemed_units / summary.units) * 100) : null
 
   return (
     <div className="mx-auto max-w-[1180px]">
-      <style>{`
-        @keyframes nb-pop { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
-        @keyframes nb-fade { from { opacity: 0; } to { opacity: 1; } }
-        @keyframes nb-sheet-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
-        @keyframes nb-sheet-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
-        @keyframes nb-swap { from { opacity: 0.4; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-        @keyframes nb-flash { 0%, 30% { background-color: #FEF9C3; } 100% { background-color: transparent; } }
-        .nb-pop { animation: nb-pop 160ms ease-out both; transform-origin: top left; }
-        .nb-fade { animation: nb-fade 200ms ease-out both; }
-        .nb-sheet { animation: nb-sheet-up 280ms cubic-bezier(0.22,1,0.36,1) both; }
-        @media (min-width: 768px) { .nb-sheet { animation-name: nb-sheet-in; } }
-        .nb-swap { animation: nb-swap 220ms ease-out both; }
-        .nb-flash { animation: nb-flash 2.6s ease-out both; }
-        @media (prefers-reduced-motion: reduce) { .nb-pop, .nb-fade, .nb-sheet, .nb-swap, .nb-flash { animation: none; } }
-      `}</style>
+      <style>{ORGANIZER_MOTION_CSS}</style>
 
-      {/* Encabezado */}
-      <header className="mb-5 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[26px] font-semibold tracking-tight text-gray-900">Pedidos</h1>
-          <p className="mt-1 flex items-center gap-2 text-[13px] text-gray-400">
-            {tab === 'orders' ? (
-              <>
-                Se actualiza solo
-                {lastRefresh && (
-                  <span className="tabular-nums">
-                    · {lastRefresh.toLocaleTimeString('es-AR', { timeZone: AR_TIME_ZONE, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })}
-                  </span>
-                )}
-              </>
-            ) : (
-              'Comprados vs. escaneados por producto'
-            )}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <div role="tablist" aria-label="Vista de pedidos" className="inline-flex rounded-xl bg-gray-100 p-1">
-            {(
-              [
-                ['orders', 'Pedidos'],
-                ['scans', 'Escaneos'],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={tab === key}
-                onClick={() => {
-                  setTab(key)
-                  setSearchInput('')
-                }}
-                className={cn(
-                  'rounded-lg px-3.5 py-1.5 text-[13px] font-semibold transition-colors',
-                  tab === key ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-900',
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            onClick={() => (tab === 'orders' ? void load(true) : setScanRefresh(n => n + 1))}
-            disabled={tab === 'orders' && (refreshing || loading)}
-            aria-label="Actualizar"
-            title="Actualizar"
-            className="rounded-xl p-2 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:opacity-50"
-          >
-            <RotateCw size={16} strokeWidth={1.75} className={refreshing ? 'animate-spin' : ''} />
-          </button>
-        </div>
-      </header>
+      {/* El título lo muestra la barra superior en escritorio; en celular se ve acá. */}
+      <h1 className={`mb-5 text-[26px] font-medium tracking-tight text-gray-900 ${pageTitleClass}`}>Pedidos</h1>
+
+      {/* Totales del filtro actual: cambian con la búsqueda y los filtros de abajo. */}
+      <OrdersStats
+        loading={loading || !summary}
+        total={pagination.total}
+        summary={summary}
+        pendingOrders={statusCounts ? statusCounts.unredeemed + statusCounts.partially_delivered : null}
+        deliveredOrders={statusCounts?.delivered ?? null}
+        statusCounts={statusCounts}
+        redeemPct={redeemPct}
+      />
 
       {/* Buscador y filtros */}
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className={cn('relative w-full', tab === 'orders' ? 'md:w-auto md:min-w-[220px] md:flex-1' : 'md:max-w-[360px]')}>
+        <div className={'relative w-full md:w-auto md:min-w-[220px] md:flex-1'}>
           <Search size={15} strokeWidth={1.75} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden />
           <input
             ref={searchRef}
@@ -504,19 +455,19 @@ export function OrdersView({
                 e.currentTarget.blur()
               }
             }}
-            placeholder={tab === 'orders' ? 'Buscar pedido…' : 'Buscar producto…'}
-            aria-label={tab === 'orders' ? 'Buscar por cliente, producto o número de pedido' : 'Buscar producto'}
+            placeholder="Buscar pedido…"
+            aria-label="Buscar por cliente, producto o número de pedido"
             className="h-9 w-full rounded-xl border border-gray-200 bg-white pl-9 pr-10 text-[13px] text-gray-900 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-[border-color,box-shadow] placeholder:text-gray-400 focus:border-gray-400 focus:shadow-[0_0_0_3px_rgba(17,24,39,0.06)] focus:outline-none"
           />
           {!searchInput && (
-            <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md border border-gray-200 px-1.5 font-sans text-[10px] font-semibold text-gray-400">
+            <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md border border-gray-200 px-1.5 font-sans text-[10px] font-medium text-gray-400">
               /
             </kbd>
           )}
         </div>
         {filterSlot}
-        {tab === 'orders' && <StatusSelect value={status} onChange={setStatusF} countFor={countFor} />}
-        {tab === 'orders' && (
+        <StatusSelect value={status} onChange={setStatusF} countFor={countFor} />
+        {(
           <>
             <FilterMenu
               label="Pago"
@@ -530,7 +481,7 @@ export function OrdersView({
               onClick={() => setUnpaidF(!unpaid)}
               title="Mostrar también los pedidos que todavía no tienen el pago aprobado"
               className={cn(
-                'inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-[13px] font-semibold shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors',
+                'inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors',
                 unpaid
                   ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
                   : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50 hover:text-gray-900',
@@ -552,16 +503,26 @@ export function OrdersView({
               onClick={() => void exportCsv()}
               disabled={exporting || pagination.total === 0}
               title="Descargar los pedidos de este filtro en CSV (Excel / Sheets)"
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 text-[13px] font-semibold text-gray-700 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors hover:bg-gray-50 hover:text-gray-900 disabled:opacity-50"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 text-[13px] font-medium text-gray-700 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors hover:bg-gray-50 hover:text-gray-900 disabled:opacity-50"
             >
               <Download size={14} strokeWidth={1.75} className={exporting ? 'animate-bounce' : ''} aria-hidden />
               {exporting ? 'Exportando…' : 'Exportar'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void load(true)}
+              disabled={refreshing || loading}
+              aria-label="Actualizar"
+              title="Actualizar"
+              className="inline-flex size-9 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-500 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors hover:bg-gray-50 hover:text-gray-900 disabled:opacity-50"
+            >
+              <RotateCw size={15} strokeWidth={1.75} className={refreshing ? 'animate-spin' : ''} />
             </button>
           </>
         )}
       </div>
 
-      {tab === 'orders' && (payment || unpaid || cats.length > 0) && (
+      {(payment || unpaid || cats.length > 0) && (
         <div className="mb-3 flex flex-wrap items-center gap-2">
           {payment && <FilterChip label="Pago" value={PAY_LABEL[payment]} onClear={() => setPaymentF(null)} />}
           {unpaid && <FilterChip label="Incluye" value="Sin pagar" onClear={() => setUnpaidF(false)} />}
@@ -575,64 +536,37 @@ export function OrdersView({
               setUnpaidF(false)
               setCatsF([])
             }}
-            className="px-1 text-[12px] font-semibold text-gray-400 transition-colors hover:text-gray-900"
+            className="px-1 text-[12px] font-medium text-gray-400 transition-colors hover:text-gray-900"
           >
             Limpiar filtros
           </button>
         </div>
       )}
 
-      {tab === 'scans' && <ProductScanSummaryView key={scanRefresh} eventId={eventId} query={searchInput} />}
 
-      {tab === 'orders' && (
+      {(
         <>
-          {/* Totales del filtro actual (Mercury) */}
-          {summary && !loading && (
-            <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 px-1 text-[13px] text-gray-500">
-              <span>
-                <span className="font-semibold tabular-nums text-gray-900">{formatCount(pagination.total)}</span>{' '}
-                {pagination.total === 1 ? 'pedido' : 'pedidos'}
-              </span>
-              <span>
-                <Money value={summary.revenue} className="font-semibold tabular-nums text-gray-900" /> cobrado
-              </span>
-              {redeemPct != null && (
-                <span className="flex items-center gap-2">
-                  <span className="h-1.5 w-16 overflow-hidden rounded-full bg-gray-100">
-                    <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${redeemPct}%` }} />
-                  </span>
-                  <span>
-                    <span className="font-semibold tabular-nums text-gray-900">{redeemPct}%</span> retirado
-                    <span className="tabular-nums text-gray-400">
-                      {' '}
-                      ({formatCount(summary.redeemed_units)} de {formatCount(summary.units)} u.)
-                    </span>
-                  </span>
-                </span>
-              )}
-            </div>
-          )}
 
           {error && (
             <div className="mb-3 rounded-xl border border-red-100 bg-red-50/70 px-4 py-2.5 text-[13px] text-red-700">{error}</div>
           )}
 
           {loading ? (
-            <OrdersSkeleton />
+            <OrdersSkeleton grid={ordersGrid} />
           ) : orders.length === 0 ? (
-            <div className="rounded-2xl border border-gray-200/80 bg-white px-6 py-16 text-center">
+            <div className="rounded-2xl border border-line bg-white px-6 py-16 text-center shadow-card">
               <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-gray-50">
                 <Search size={20} strokeWidth={1.5} className="text-gray-300" aria-hidden />
               </div>
-              <p className="text-[15px] font-semibold text-gray-900">Sin pedidos</p>
+              <p className="text-[15px] font-medium text-gray-900">Sin pedidos</p>
               <p className="mt-1 text-[13px] text-gray-400">
                 {hasFilters ? 'Probá otra búsqueda o quitá filtros.' : 'Los pedidos pagados aparecerán acá.'}
               </p>
             </div>
           ) : (
-            <div className={cn('relative overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-opacity', refreshing && 'opacity-80')}>
+            <div className={cn('relative overflow-hidden rounded-2xl border border-line bg-white transition-opacity shadow-card', refreshing && 'opacity-80')}>
               {/* Encabezado de la tabla (escritorio) */}
-              <div className={cn('hidden gap-3 border-b border-gray-100 bg-gray-50/70 px-4 py-2.5 text-[11px] font-semibold text-gray-400 md:grid', ORDERS_GRID)}>
+              <div className={cn('hidden gap-3 border-b border-gray-100 bg-gray-50/70 px-4 py-2.5 text-[11px] font-medium text-gray-400 md:grid', ordersGrid)}>
                 <span className="flex items-center gap-3">
                   <Checkbox
                     label="Seleccionar todos los pedidos de la página"
@@ -643,14 +577,15 @@ export function OrdersView({
                   #
                 </span>
                 <span>Cliente</span>
+                {hasPlates && <span>Patente</span>}
                 <span>Productos</span>
+                <span>Estado</span>
                 <span>Retiro</span>
                 <span className="text-right">Total</span>
-                <span>Estado</span>
                 <span className="text-right">Hora</span>
               </div>
               <ul>
-                {orders.map(order => {
+                {orders.map((order, rowIndex) => {
                   const selected = order.id === selectedId
                   const payColor = PAYMENT_CONFIG.find(p => p.key === order.paymentMethod)?.color
                   const open = () => {
@@ -658,14 +593,18 @@ export function OrdersView({
                     setSelectedId(order.id)
                   }
                   return (
-                    <li key={order.id} className="border-t border-gray-100 first:border-t-0">
+                    <li
+                      key={order.id}
+                      className="nb-row border-t border-gray-100 first:border-t-0"
+                      style={{ animationDelay: `${Math.min(rowIndex, 12) * 25}ms` }}
+                    >
                       {/* Toda la fila abre el detalle con el mouse; el nº de pedido es el botón para teclado y lectores. */}
                       <div
                         onClick={open}
                         aria-current={selected || undefined}
                         className={cn(
                           'relative grid cursor-pointer grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1.5 px-4 py-3.5 transition-colors md:gap-y-0 md:py-3',
-                          ORDERS_GRID,
+                          ordersGrid,
                           selected ? 'bg-gray-50' : checked.has(order.id) ? 'bg-gray-50/60' : 'hover:bg-gray-50/70',
                           newIds.has(order.id) && 'nb-flash',
                         )}
@@ -686,7 +625,7 @@ export function OrdersView({
                               open()
                             }}
                             aria-label={`Ver detalle del pedido ${order.orderNumber != null ? `#${order.orderNumber}` : ''}`.trim()}
-                            className="rounded text-[13px] font-semibold tabular-nums text-gray-900 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-gray-900/20"
+                            className="rounded text-[13px] font-medium tabular-nums text-gray-900 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-gray-900/20"
                           >
                             {order.orderNumber != null ? `#${order.orderNumber}` : '—'}
                           </button>
@@ -701,27 +640,33 @@ export function OrdersView({
 
                         {/* Cliente */}
                         <div className="col-span-2 flex min-w-0 items-center gap-2.5 md:col-span-1">
-                          <span
-                            className="hidden size-7 shrink-0 items-center justify-center rounded-full bg-gray-100 text-[11px] font-semibold text-gray-500 md:flex"
-                            aria-hidden
-                          >
-                            {initials(order.customerName)}
-                          </span>
+                          <FaceAvatar
+                            seed={order.customerName || order.customerEmail || order.id}
+                            size={28}
+                            className="hidden md:inline-block"
+                          />
                           <div className="min-w-0">
-                            <p className={cn('truncate text-[13px] font-semibold', order.customerName ? 'text-gray-900' : 'text-gray-300')}>
+                            <p className={cn('truncate text-[13px] font-medium', order.customerName ? 'text-gray-900' : 'text-gray-300')}>
                               {order.customerName || 'Sin nombre'}
                             </p>
                             {order.customerEmail && <p className="truncate text-[11px] text-gray-400">{order.customerEmail}</p>}
                             {order.eventName && (
-                              <p className="truncate text-[11px] font-semibold text-gray-500">{order.eventName}</p>
+                              <p className="truncate text-[11px] font-medium text-gray-500">{order.eventName}</p>
                             )}
                             {order.vehiclePlate && (
-                              <p className="truncate text-[11px] text-gray-500">
-                                Patente <span className="font-semibold tracking-wide text-gray-700">{order.vehiclePlate}</span>
+                              <p className="truncate text-[11px] text-gray-500 md:hidden">
+                                Patente <span className="font-medium tracking-wide text-gray-700">{order.vehiclePlate}</span>
                               </p>
                             )}
                           </div>
                         </div>
+
+                        {/* Patente (escritorio; en celular va debajo del cliente) */}
+                        {hasPlates && (
+                          <span className="hidden truncate text-[13px] font-medium tracking-wide text-gray-700 md:block">
+                            {order.vehiclePlate || <span className="font-normal text-gray-300">—</span>}
+                          </span>
+                        )}
 
                         {/* Productos */}
                         <div className="col-span-2 min-w-0 md:col-span-1">
@@ -729,6 +674,12 @@ export function OrdersView({
                             {itemsSummary(order)}
                           </p>
                         </div>
+
+                        {/* Estado (escritorio) */}
+                        <span className="hidden flex-col items-start gap-1 md:flex">
+                          <StatusBadge status={order.status} />
+                          <UnpaidBadge order={order} />
+                        </span>
 
                         {/* Retiro */}
                         <div>
@@ -748,17 +699,11 @@ export function OrdersView({
                           <Money
                             value={order.total}
                             className={cn(
-                              'text-[13px] font-semibold tabular-nums',
+                              'text-[13px] font-medium tabular-nums',
                               order.status === 'cancelled' ? 'text-gray-400 line-through' : 'text-gray-900',
                             )}
                           />
                         </div>
-
-                        {/* Estado (escritorio) */}
-                        <span className="hidden flex-col items-start gap-1 md:flex">
-                          <StatusBadge status={order.status} />
-                          <UnpaidBadge order={order} />
-                        </span>
 
                         {/* Hora (escritorio) */}
                         <span className="hidden whitespace-nowrap text-right text-[12px] tabular-nums text-gray-400 md:block" title={formatArDateTime(order.createdAt)}>
@@ -780,13 +725,13 @@ export function OrdersView({
 
           {!loading && orders.length > 0 && (
             <p className="mt-3 hidden text-center text-[11px] text-gray-400 md:block">
-              Tocá un pedido para ver el detalle · ↑ ↓ para recorrerlos · <kbd className="font-sans">/</kbd> para buscar
+              Tocá un pedido para ver el detalle · <ArrowUp size={11} className="inline-block align-[-1px]" aria-label="arriba" /> <ArrowDown size={11} className="inline-block align-[-1px]" aria-label="abajo" /> para recorrerlos · <kbd className="font-sans">/</kbd> para buscar
             </p>
           )}
         </>
       )}
 
-      {tab === 'orders' && checkedOrders.length > 0 && (
+      {checkedOrders.length > 0 && (
         <BulkActionsBar
           orders={checkedOrders}
           exporting={exporting}
@@ -816,8 +761,195 @@ export function OrdersView({
           onNext={selectedIndex >= 0 && selectedIndex < orders.length - 1 ? () => setSelectedId(orders[selectedIndex + 1].id) : undefined}
           onCancelOrder={handleCancelOrder}
           onMarkPaid={isOwner ? handleMarkPaid : undefined}
+          onResendQr={handleResendQr}
         />
       )}
     </div>
+  )
+}
+
+/** Tarjetas de totales de Pedidos (del filtro actual): pedidos, cobrado, retirado y lo que falta entregar. */
+function OrdersStats({
+  loading,
+  total,
+  summary,
+  pendingOrders,
+  deliveredOrders,
+  statusCounts,
+  redeemPct,
+}: {
+  loading: boolean
+  total: number
+  summary: OrdersSummary | null
+  pendingOrders: number | null
+  deliveredOrders: number | null
+  statusCounts: OrdersStatusCounts | null
+  redeemPct: number | null
+}) {
+  const card = 'nb-rise flex min-w-0 flex-col rounded-xl border border-line bg-white px-3.5 py-2.5 shadow-card'
+  const label = 'text-[12px] text-gray-500'
+  const value = 'mt-1.5 text-[18px] font-medium leading-none tracking-tight tabular-nums text-gray-900'
+  const sub = 'mt-1.5 truncate text-[11.5px] text-gray-400'
+
+  if (loading || !summary) {
+    return (
+      <div className="mb-3 grid grid-cols-2 gap-2.5 md:grid-cols-4" aria-hidden>
+        {Array.from({ length: 4 }, (_, i) => (
+          <div key={i} className={card}>
+            <Skeleton className="h-3 w-16" />
+            <Skeleton className="mt-1.5 h-[18px] w-20" />
+            <Skeleton className="mt-1.5 h-2.5 w-24" />
+          </div>
+        ))}
+      </div>
+    )
+  }
+
+  const avg = total > 0 ? summary.revenue / total : 0
+  const leftUnits = Math.max(0, summary.units - summary.redeemed_units)
+
+  return (
+    <section aria-label="Totales de los pedidos" className="nb-stagger mb-3 grid grid-cols-2 gap-2.5 md:grid-cols-4">
+      <div className={cn(card, 'flex-row items-center justify-between gap-3')}>
+        <div className="flex min-w-0 flex-col">
+          <span className={label}>Pedidos</span>
+          <AnimatedCount value={total} duration={900} className={value} />
+          {deliveredOrders != null && (
+            <span className={sub}>
+              <AnimatedCount value={deliveredOrders} /> {deliveredOrders === 1 ? 'entregado' : 'entregados'}
+            </span>
+          )}
+        </div>
+        {statusCounts && (
+          <Donut
+            label="Pedidos por estado"
+            segments={[
+              { value: statusCounts.delivered, color: '#10B981', label: 'Entregados' },
+              { value: statusCounts.partially_delivered, color: '#A78BFA', label: 'Entrega parcial' },
+              { value: statusCounts.unredeemed, color: '#FBBF24', label: 'Sin retirar' },
+            ]}
+          />
+        )}
+      </div>
+      <div className={card}>
+        <span className={label}>Cobrado</span>
+        <AnimatedMoney value={summary.revenue} delay={60} duration={900} className={value} />
+        <span className={sub}>
+          {total > 0 ? (
+            <>
+              <AnimatedMoney value={Math.round(avg * 100) / 100} delay={60} /> por pedido
+            </>
+          ) : (
+            'Sin cobros todavía'
+          )}
+        </span>
+      </div>
+      <div className={cn(card, 'flex-row items-center justify-between gap-3')}>
+        <div className="flex min-w-0 flex-col">
+          <span className={label}>Retirado</span>
+          <AnimatedCount value={redeemPct ?? 0} suffix="%" delay={120} duration={900} className={value} />
+          <span className={sub}>
+            <AnimatedCount value={summary.redeemed_units} delay={120} /> de {formatCount(summary.units)} u.
+          </span>
+        </div>
+        <Donut
+          label={`${redeemPct ?? 0}% retirado`}
+          delay={120}
+          segments={[{ value: summary.redeemed_units, color: '#10B981', label: 'Retiradas' }]}
+          total={summary.units}
+        />
+      </div>
+      <div className={card}>
+        <span className={label}>Por entregar</span>
+        <span className={value}>
+          <AnimatedCount value={leftUnits} delay={180} duration={900} /> <span className="text-[12px] font-normal text-gray-400">u.</span>
+        </span>
+        <span className={sub}>
+          {pendingOrders == null
+            ? ''
+            : pendingOrders === 0
+              ? 'Todo entregado'
+              : `en ${formatCount(pendingOrders)} ${pendingOrders === 1 ? 'pedido' : 'pedidos'}`}
+        </span>
+      </div>
+    </section>
+  )
+}
+
+/**
+ * Torta (anillo) de las tarjetas de Pedidos: cada segmento es una parte del total, en gris lo que falta.
+ * Sin `total`, el total es la suma de los segmentos.
+ */
+function Donut({
+  segments,
+  total,
+  label,
+  size = 44,
+  delay = 0,
+}: {
+  segments: { value: number; color: string; label: string }[]
+  total?: number
+  label: string
+  size?: number
+  /** ms antes de dibujarse, para acompañar la entrada escalonada de las tarjetas. */
+  delay?: number
+}) {
+  const maskId = `nb-ring-${useId().replace(/:/g, '')}`
+  const stroke = 6
+  const r = (size - stroke) / 2
+  const c = 2 * Math.PI * r
+  const sum = total ?? segments.reduce((a, s) => a + s.value, 0)
+  // Un hueco chico entre segmentos para que se distingan (solo si hay más de uno con valor).
+  const visible = segments.filter(s => s.value > 0)
+  const gap = visible.length > 1 ? 2 : 0
+  let offset = 0
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox={`0 0 ${size} ${size}`}
+      className="shrink-0 -rotate-90"
+      role="img"
+      aria-label={label}
+    >
+      <title>{segments.map(s => `${s.label}: ${s.value}`).join(' · ')}</title>
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#F0F0EC" strokeWidth={stroke} />
+      {/* Máscara que se dibuja en sentido horario: el anillo se completa al cargar. */}
+      <mask id={maskId}>
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke="#fff"
+          strokeWidth={stroke + 4}
+          pathLength={1}
+          className="nb-sweep"
+          style={{ animationDelay: `${150 + delay}ms` }}
+        />
+      </mask>
+      <g mask={`url(#${maskId})`}>
+        {sum > 0 &&
+          visible.map(s => {
+            const len = Math.max((Math.min(s.value, sum) / sum) * c - gap, 0)
+            const el = (
+              <circle
+                key={s.label}
+                cx={size / 2}
+                cy={size / 2}
+                r={r}
+                fill="none"
+                stroke={s.color}
+                strokeWidth={stroke}
+                strokeDasharray={`${len} ${c}`}
+                strokeDashoffset={-offset}
+                className="transition-[stroke-dasharray,stroke-dashoffset] duration-500 ease-out motion-reduce:transition-none"
+              />
+            )
+            offset += len + gap
+            return el
+          })}
+      </g>
+    </svg>
   )
 }

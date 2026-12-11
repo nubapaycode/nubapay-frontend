@@ -17,10 +17,10 @@ export const EMPTY_TICKET_FORM: TicketFormState = { name: '', description: '', p
 
 export type TicketPayload = { name: string; description: string; price: number; stock: number | null; icon?: string }
 
-const labelClass = 'text-[13px] font-semibold text-gray-700'
+const labelClass = 'text-[12px] font-medium text-gray-700'
 
 const inputClass =
-  'w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-[14px] text-gray-900 shadow-[0_1px_2px_rgba(16,24,40,0.04)] outline-none transition-[border-color,box-shadow] placeholder:text-gray-400 focus:border-gray-400 focus:shadow-[0_0_0_3px_rgba(17,24,39,0.06)]'
+  'h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-[13px] text-gray-900 outline-none transition placeholder:text-gray-300 hover:border-gray-300 focus:border-gray-900 focus:ring-4 focus:ring-gray-900/5'
 
 /** Valida el formulario; devuelve el payload o el mensaje de error. */
 export function parseTicketForm(
@@ -126,27 +126,32 @@ export function TicketFormModal({
   const takenNow = editing ? editing.reserved ?? editing.sold : 0
 
   return (
-    <Modal isOpen={open} onClose={onClose} className="flex max-h-[92dvh] max-w-3xl flex-col overflow-hidden p-0">
+    <Modal isOpen={open} onClose={onClose} className="flex max-h-[92dvh] max-w-xl flex-col overflow-hidden p-0">
       <div className="flex min-h-0 flex-1 flex-col" onKeyDown={onEnter}>
         {/* Encabezado */}
-        <div className="flex items-start justify-between gap-4 border-b border-gray-100 px-6 pb-4 pt-5">
+        <div className="flex items-start justify-between gap-4 border-b border-gray-100 px-6 py-4">
           <div className="min-w-0">
-            <h2 className="text-[18px] font-semibold tracking-tight text-gray-900">{title}</h2>
-            <p className="mt-0.5 text-[13px] text-gray-500">{subtitle}</p>
+            <h2 className="text-[17px] font-medium tracking-tight text-gray-900">{title}</h2>
+            <p className="mt-0.5 text-[12.5px] text-gray-500">{subtitle}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className="-mr-2 -mt-1 flex size-9 shrink-0 items-center justify-center rounded-xl text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-900"
+            title="Cerrar (Esc)"
+            className="-mr-1.5 rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-900"
           >
-            <X size={18} strokeWidth={2} aria-hidden />
+            <X size={16} strokeWidth={2} aria-hidden />
           </button>
         </div>
 
-        {/* Cuerpo: formulario + vista previa */}
+        {/* Cuerpo: vista previa arriba, a todo el ancho, y el formulario debajo */}
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="grid gap-6 px-6 py-5 md:grid-cols-[minmax(0,1fr)_300px]">
+          <section aria-label="Vista previa" className="border-b border-gray-100 bg-gray-50 px-6 py-5 [--nb-notch:#f9fafb]">
+            <p className="mb-2.5 text-[11.5px] font-medium text-gray-400">Así se ve en el catálogo</p>
+            <TicketCard ticket={preview} variant={perEvent ? 'account' : 'event'} />
+          </section>
+          <div className="px-6 py-5">
             <div className="flex min-w-0 flex-col gap-5">
               <label className="flex flex-col gap-1.5">
                 <span className={labelClass}>{isParking ? 'Tipo de vehículo' : 'Nombre / categoría'}</span>
@@ -176,7 +181,7 @@ export function TicketFormModal({
                           title={label}
                           onClick={() => setForm(f => ({ ...f, icon: key }))}
                           className={cn(
-                            'flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border text-[10px] font-semibold leading-tight transition-[border-color,background-color,color,box-shadow]',
+                            'flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border text-[10px] font-medium leading-tight transition-[border-color,background-color,color,box-shadow]',
                             selected
                               ? 'border-gray-900 bg-gray-50 text-gray-900 shadow-[0_0_0_3px_rgba(17,24,39,0.08)]'
                               : 'border-gray-200 bg-white text-gray-500 hover:border-gray-300 hover:text-gray-900',
@@ -191,13 +196,13 @@ export function TicketFormModal({
                 </fieldset>
               )}
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 items-start gap-3">
                 <label className="flex flex-col gap-1.5">
                   <span className={labelClass}>Precio</span>
                   <span className="relative">
-                    <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[14px] text-gray-400">$</span>
+                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[13px] text-gray-400">$</span>
                     <input
-                      className={`${inputClass} pl-7 tabular-nums`}
+                      className={`${inputClass} pl-6 tabular-nums`}
                       type="number"
                       inputMode="decimal"
                       min={0}
@@ -208,33 +213,35 @@ export function TicketFormModal({
                     />
                   </span>
                 </label>
-                <label className="flex flex-col gap-1.5">
-                  <span className={labelClass}>{stockLabel}</span>
-                  <input
-                    className={`${inputClass} tabular-nums`}
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    step={1}
-                    value={form.stock}
-                    autoFocus={focusStock}
-                    placeholder="Sin límite"
-                    onChange={e => setForm(f => ({ ...f, stock: e.target.value }))}
-                  />
-                </label>
+                <div className="flex flex-col gap-1.5">
+                  <label className="flex flex-col gap-1.5">
+                    <span className={labelClass}>{stockLabel}</span>
+                    <input
+                      className={`${inputClass} tabular-nums`}
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      step={1}
+                      value={form.stock}
+                      autoFocus={focusStock}
+                      placeholder="Sin límite"
+                      onChange={e => setForm(f => ({ ...f, stock: e.target.value }))}
+                    />
+                  </label>
+                  <p className="text-[11.5px] text-gray-400">
+                    {takenNow > 0
+                      ? `Ya hay ${takenNow} vendidas o reservadas: ${isParking ? 'los lugares' : 'el cupo'} no pueden ser menos.`
+                      : `Dejalo vacío si no hay límite${perEvent ? '. Se cuenta en cada evento por separado.' : '.'}`}
+                  </p>
+                </div>
               </div>
-              <p className="-mt-3 text-[12px] text-gray-400">
-                {takenNow > 0
-                  ? `Ya hay ${takenNow} vendidas o reservadas: ${isParking ? 'los lugares' : 'el cupo'} no pueden ser menos.`
-                  : `Dejalo vacío si no hay límite${perEvent ? '. Se cuenta en cada evento por separado.' : '.'}`}
-              </p>
 
               <label className="flex flex-col gap-1.5">
                 <span className={labelClass}>
-                  Descripción <span className="font-normal text-gray-400">(opcional)</span>
+                  Descripción <span className="font-normal text-gray-400">· opcional</span>
                 </span>
                 <textarea
-                  className={cn(inputClass, 'resize-none')}
+                  className={cn(inputClass, 'h-auto resize-none py-2.5 leading-snug')}
                   rows={3}
                   value={form.description}
                   placeholder={isParking ? 'Medidas máximas, techado, horario…' : 'Qué incluye, horario de ingreso, edad mínima…'}
@@ -243,12 +250,6 @@ export function TicketFormModal({
               </label>
             </div>
 
-            <aside className="md:sticky md:top-0 md:self-start" aria-label="Vista previa">
-              <p className={cn(labelClass, 'mb-2')}>Así se ve</p>
-              <div className="rounded-2xl bg-gray-50 p-3 [--nb-notch:#f9fafb]">
-                <TicketCard ticket={preview} variant={perEvent ? 'account' : 'event'} />
-              </div>
-            </aside>
           </div>
         </div>
 
@@ -262,7 +263,7 @@ export function TicketFormModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl px-4 py-2 text-[14px] font-semibold text-gray-600 transition-colors hover:bg-gray-100"
+            className="h-10 rounded-xl px-4 text-[13px] font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
           >
             Cancelar
           </button>
@@ -271,7 +272,7 @@ export function TicketFormModal({
             onClick={() => void submit()}
             disabled={saving}
             style={organizerAccentFilledButtonStyle()}
-            className="rounded-xl px-5 py-2 text-[14px] font-semibold transition-[filter,opacity] hover:brightness-95 disabled:opacity-60"
+            className="h-10 rounded-xl px-5 text-[13px] font-medium shadow-[0_1px_2px_rgba(16,24,40,0.08)] transition-[filter,opacity] hover:brightness-95 disabled:opacity-60"
           >
             {saving ? 'Guardando…' : 'Guardar'}
           </button>

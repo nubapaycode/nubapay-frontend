@@ -9,10 +9,11 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { ConnectionApprovedOverlay } from '@/components/organizer/ConnectionApprovedOverlay'
 import { Modal } from '@/components/ui/Modal'
-import { Spinner } from '@/components/ui/Spinner'
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useToast } from '@/components/ui/Toast'
 import { fetchOrganizerEventDetail, patchOrganizerEvent } from '@/lib/organizerEvents'
 import type { OrganizerEventDetail } from '@/lib/types/organizer'
+import { FormCardSkeleton, GatewayHeaderSkeleton, SkeletonRegion } from '@/components/organizer/skeletons'
 
 const inputClass =
   'w-full rounded-xl border border-gray-200 px-3.5 py-3 text-sm text-gray-900 placeholder:text-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent transition font-mono'
@@ -143,10 +144,12 @@ export function MobbexSetupView({
 
   if (loading || !event) {
     return (
-      <div className="w-full flex flex-col items-center justify-center py-24 gap-3">
-        <Spinner size="lg" className="text-gray-900" />
-        <p className="text-sm text-gray-400">Cargando…</p>
-      </div>
+      <SkeletonRegion label="Cargando Mobbex" className="space-y-6">
+        <GatewayHeaderSkeleton />
+        <Skeleton className="h-[60px] w-full rounded-2xl" />
+        <Skeleton className="h-3.5 w-[min(460px,90%)]" />
+        <FormCardSkeleton header={false} fields={2} />
+      </SkeletonRegion>
     )
   }
 
@@ -181,14 +184,14 @@ export function MobbexSetupView({
             type="button"
             onClick={() => void handleDisconnect()}
             disabled={saving}
-            className="rounded-full bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+            className="rounded-full bg-red-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
           >
             Desconectar
           </button>
         </div>
       </Modal>
 
-      <Link href={backHref} className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900 transition-colors">
+      <Link href={backHref} className="inline-flex md:hidden items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900 transition-colors">
         <ChevronLeft size={15} aria-hidden />
         Volver a Métodos de pago
       </Link>
@@ -198,7 +201,7 @@ export function MobbexSetupView({
           <Image src="/images/mobbex.png" alt="Mobbex" width={36} height={36} className="h-full w-full object-cover" />
         </div>
         <div>
-          <h1 className="text-lg font-semibold text-gray-900 tracking-tight">Conectá tu Mobbex</h1>
+          <h1 className="text-lg font-medium text-gray-900 tracking-tight">Conectá tu Mobbex</h1>
           <p className="text-xs text-gray-400 mt-0.5">Tarjeta, QR o efectivo, en la página de pago de Mobbex</p>
         </div>
       </div>
@@ -209,7 +212,7 @@ export function MobbexSetupView({
           href="https://www.mobbex.com/desarrolladores/"
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 text-blue-600 hover:underline font-semibold"
+          className="inline-flex items-center gap-1 text-blue-600 hover:underline font-medium"
         >
           Mobbex para desarrolladores
           <ExternalLink size={11} aria-hidden />
@@ -223,7 +226,7 @@ export function MobbexSetupView({
             <div className="flex items-center gap-2.5">
               <CheckCircle2 size={16} className="text-green-600 shrink-0" aria-hidden />
               <div>
-                <p className="text-sm font-semibold text-green-800">Cuenta conectada</p>
+                <p className="text-sm font-medium text-green-800">Cuenta conectada</p>
                 <p className="text-xs text-green-600 mt-0.5">Los pagos van a tu cuenta de Mobbex</p>
               </div>
             </div>
@@ -231,17 +234,17 @@ export function MobbexSetupView({
               type="button"
               onClick={() => setConfirmDisconnect(true)}
               disabled={saving}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-400 hover:text-red-600 disabled:opacity-40 shrink-0 transition-colors"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-red-400 hover:text-red-600 disabled:opacity-40 shrink-0 transition-colors"
             >
               <Trash2 size={13} aria-hidden />Desconectar
             </button>
           </div>
 
-          <div className="rounded-2xl border border-gray-100 bg-white overflow-hidden shadow-sm">
+          <div className="rounded-2xl border border-line bg-white overflow-hidden shadow-card">
             <button
               type="button"
               onClick={() => setReplaceOpen(v => !v)}
-              className="w-full flex items-center justify-between gap-2 px-5 py-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
+              className="w-full flex items-center justify-between gap-2 px-5 py-4 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
             >
               <span>Reemplazar credenciales</span>
               <ChevronDown size={15} className={`text-gray-400 transition-transform duration-200 ${replaceOpen ? 'rotate-180' : ''}`} aria-hidden />
@@ -261,7 +264,7 @@ export function MobbexSetupView({
                   type="button"
                   onClick={() => void handleSave()}
                   disabled={saving || !apiKey.trim() || !accessToken.trim()}
-                  className="w-full rounded-full bg-gray-900 text-white text-sm font-semibold py-3 hover:bg-gray-800 disabled:opacity-40 disabled:pointer-events-none transition-colors"
+                  className="w-full rounded-full bg-gray-900 text-white text-sm font-medium py-3 hover:bg-gray-800 disabled:opacity-40 disabled:pointer-events-none transition-colors"
                 >
                   {saving ? 'Guardando…' : 'Reemplazar credenciales'}
                 </button>
@@ -270,7 +273,7 @@ export function MobbexSetupView({
           </div>
         </div>
       ) : (
-        <div className="rounded-2xl border border-gray-100 bg-white p-5 space-y-4 shadow-sm">
+        <div className="rounded-2xl border border-line bg-white p-5 space-y-4 shadow-card">
           <CredentialsForm
             apiKey={apiKey}
             accessToken={accessToken}
@@ -284,7 +287,7 @@ export function MobbexSetupView({
             type="button"
             onClick={() => void handleSave()}
             disabled={saving || !apiKey.trim() || !accessToken.trim()}
-            className="w-full rounded-full bg-gray-900 text-white text-sm font-semibold py-3 hover:bg-gray-800 disabled:opacity-40 disabled:pointer-events-none transition-colors"
+            className="w-full rounded-full bg-gray-900 text-white text-sm font-medium py-3 hover:bg-gray-800 disabled:opacity-40 disabled:pointer-events-none transition-colors"
           >
             {saving ? 'Guardando…' : 'Conectar Mobbex'}
           </button>

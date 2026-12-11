@@ -39,7 +39,7 @@ export function NewItemMenu({ onProduct, onCombo }: { onProduct: () => void; onC
     >
       <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-600">{icon}</span>
       <span>
-        <span className="block text-[13px] font-semibold text-gray-900">{label}</span>
+        <span className="block text-[13px] font-medium text-gray-900">{label}</span>
         <span className="block text-[12px] text-gray-500">{hint}</span>
       </span>
     </button>
@@ -53,7 +53,7 @@ export function NewItemMenu({ onProduct, onCombo }: { onProduct: () => void; onC
         aria-expanded={open}
         onClick={() => setOpen(o => !o)}
         style={organizerAccentFilledButtonStyle()}
-        className="inline-flex h-10 items-center gap-1.5 rounded-xl pl-3.5 pr-3 text-[14px] font-semibold shadow-[0_1px_2px_rgba(16,24,40,0.08)] transition-[filter] hover:brightness-95"
+        className="inline-flex h-10 items-center gap-1.5 rounded-xl pl-3.5 pr-3 text-[14px] font-medium shadow-[0_1px_2px_rgba(16,24,40,0.08)] transition-[filter] hover:brightness-95"
       >
         <Plus size={16} strokeWidth={2.25} aria-hidden />
         Nuevo
@@ -171,11 +171,11 @@ export function CatalogItemRow({
 
   const price = promoPrice != null ? (
     <>
-      <Money value={promoPrice} className="text-[14px] font-semibold tabular-nums text-gray-900" />
+      <Money value={promoPrice} className="text-[14px] font-medium tabular-nums text-gray-900" />
       <Money value={item.price} className="text-[12px] tabular-nums text-gray-400 line-through" />
     </>
   ) : (
-    <Money value={item.price} className="text-[14px] font-semibold tabular-nums text-gray-900" />
+    <Money value={item.price} className="text-[14px] font-medium tabular-nums text-gray-900" />
   )
 
   return (
@@ -204,15 +204,21 @@ export function CatalogItemRow({
             <button
               type="button"
               onClick={onEdit}
-              className="min-w-0 max-w-full truncate text-left text-[14px] font-semibold tracking-tight text-gray-900 hover:underline"
+              className="min-w-0 max-w-full truncate text-left text-[14px] font-medium tracking-tight text-gray-900 hover:underline"
             >
               {item.name}
             </button>
             {!item.is_active && (
-              <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-500">Pausado</span>
+              <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500">Pausado</span>
             )}
             {promoActive && (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+              <span
+                className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
+                style={{
+                  backgroundColor: 'color-mix(in srgb, var(--organizer-accent, #C6FF00) 50%, transparent)',
+                  color: '#000',
+                }}
+              >
                 <BadgePercent size={11} strokeWidth={2} aria-hidden />
                 {promoLabel}
               </span>

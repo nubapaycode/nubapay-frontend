@@ -158,7 +158,7 @@ function ErrorAlert({ message, onClose }: { message: string; onClose: () => void
         </svg>
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-[14px] font-semibold leading-snug" style={{ color: '#991B1B' }}>
+        <p className="text-[14px] font-medium leading-snug" style={{ color: '#991B1B' }}>
           No pudimos completar la compra
         </p>
         <p className="mt-0.5 text-[13px] leading-snug" style={{ color: '#B91C1C' }}>
@@ -199,7 +199,7 @@ function useNow(active: boolean): number {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="rounded-[20px] bg-white p-5 md:p-7">
-      <h2 className="mb-4 text-lg font-semibold tracking-tight md:text-xl" style={{ color: BUYER_COLORS.text }}>
+      <h2 className="mb-4 text-lg font-medium tracking-tight md:text-xl" style={{ color: BUYER_COLORS.text }}>
         {title}
       </h2>
       {children}
@@ -484,12 +484,12 @@ export function TicketCheckoutView({ event, catalogSlug, availablePaymentMethods
               <path d="M11 4L6 9l5 5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </Link>
-          <h1 className="flex-1 text-[17px] font-semibold tracking-tight" style={{ color: BUYER_COLORS.text }}>
+          <h1 className="flex-1 text-[17px] font-medium tracking-tight" style={{ color: BUYER_COLORS.text }}>
             Comprando
           </h1>
           {remainingMs !== null && !expired && (
             <span
-              className="rounded-full px-3 py-1 text-sm font-semibold tabular-nums"
+              className="rounded-full px-3 py-1 text-sm font-medium tabular-nums"
               style={{
                 background: lowTime ? 'rgba(220,38,38,0.1)' : BUYER_COLORS.subtleFill,
                 color: lowTime ? DANGER : BUYER_COLORS.text,
@@ -511,7 +511,7 @@ export function TicketCheckoutView({ event, catalogSlug, availablePaymentMethods
     return shell(
       <div className="mx-auto max-w-3xl px-4 py-10 md:px-6">
         <div className="flex flex-col items-center rounded-[20px] bg-white px-6 py-14 text-center">
-          <p className="mb-1 text-[17px] font-semibold tracking-tight" style={{ color: BUYER_COLORS.text }}>
+          <p className="mb-1 text-[17px] font-medium tracking-tight" style={{ color: BUYER_COLORS.text }}>
             {expired ? 'Se terminó el tiempo para comprar' : copy.noSelectionTitle}
           </p>
           <p className="mb-6 max-w-sm text-sm" style={{ color: MUTED }}>
@@ -520,7 +520,7 @@ export function TicketCheckoutView({ event, catalogSlug, availablePaymentMethods
           <button
             type="button"
             onClick={restart}
-            className="h-12 rounded-full px-8 text-[15px] font-semibold"
+            className="h-12 rounded-full px-8 text-[15px] font-medium"
             style={{ background: BUYER_COLORS.accent, color: BUYER_COLORS.accentText }}
           >
             {copy.chooseAgain}
@@ -537,7 +537,7 @@ export function TicketCheckoutView({ event, catalogSlug, availablePaymentMethods
     const error = errors[field.id]
     return (
       <div key={field.id} className={cn(field.full && 'md:col-span-2')}>
-        <label htmlFor={`buyer-${field.id}`} className="mb-1.5 block text-sm font-semibold" style={{ color: BUYER_COLORS.text }}>
+        <label htmlFor={`buyer-${field.id}`} className="mb-1.5 block text-sm font-medium" style={{ color: BUYER_COLORS.text }}>
           {field.label}
         </label>
         <input
@@ -574,7 +574,7 @@ export function TicketCheckoutView({ event, catalogSlug, availablePaymentMethods
         {errors[field]}
       </p>
     ) : null
-  const labelCls = 'mb-1.5 block text-sm font-semibold'
+  const labelCls = 'mb-1.5 block text-sm font-medium'
 
   const renderProfileFields = () => (
     <>
@@ -629,7 +629,7 @@ export function TicketCheckoutView({ event, catalogSlug, availablePaymentMethods
       {loading && (
         <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-white/90 backdrop-blur-sm">
           <div className="h-10 w-10 animate-spin rounded-full border-[3px] border-black/10 border-t-[#0A0A0F] motion-reduce:animate-none" />
-          <p className="text-sm font-semibold" style={{ color: BUYER_COLORS.text }}>
+          <p className="text-sm font-medium" style={{ color: BUYER_COLORS.text }}>
             Procesando tu compra…
           </p>
         </div>
@@ -641,11 +641,11 @@ export function TicketCheckoutView({ event, catalogSlug, availablePaymentMethods
           <table className="hidden w-full text-left text-sm md:table" style={{ color: BUYER_COLORS.text }}>
             <thead>
               <tr className="border-b text-[13px]" style={{ borderColor: BUYER_COLORS.border, color: MUTED }}>
-                <th className="pb-3 pr-4 font-semibold">Evento</th>
-                <th className="pb-3 pr-4 font-semibold">{copy.tableHeader}</th>
-                <th className="pb-3 pr-4 text-right font-semibold">Precio</th>
-                <th className="pb-3 pr-4 text-center font-semibold">Cantidad</th>
-                <th className="pb-3 text-right font-semibold">Subtotal</th>
+                <th className="pb-3 pr-4 font-medium">Evento</th>
+                <th className="pb-3 pr-4 font-medium">{copy.tableHeader}</th>
+                <th className="pb-3 pr-4 text-right font-medium">Precio</th>
+                <th className="pb-3 pr-4 text-center font-medium">Cantidad</th>
+                <th className="pb-3 text-right font-medium">Subtotal</th>
               </tr>
             </thead>
             <tbody>
@@ -653,15 +653,15 @@ export function TicketCheckoutView({ event, catalogSlug, availablePaymentMethods
                 <tr key={ticket.id} className="border-b align-top" style={{ borderColor: BUYER_COLORS.border }}>
                   {i === 0 && (
                     <td rowSpan={selected.length} className="py-4 pr-6">
-                      <p className="font-semibold">{event.name}</p>
+                      <p className="font-medium">{event.name}</p>
                       {venue && <p className="mt-0.5" style={{ color: MUTED }}>{venue}</p>}
                       {dateLabel && <p className="mt-0.5" style={{ color: MUTED }}>{dateLabel}</p>}
                     </td>
                   )}
-                  <td className="py-4 pr-4 font-semibold">{ticket.name}</td>
+                  <td className="py-4 pr-4 font-medium">{ticket.name}</td>
                   <td className="py-4 pr-4 text-right tabular-nums">{formatPriceOrFree(ticket.price)}</td>
                   <td className="py-4 pr-4 text-center tabular-nums">{quantity}</td>
-                  <td className="py-4 text-right font-semibold tabular-nums">{formatPriceOrFree(ticket.price * quantity)}</td>
+                  <td className="py-4 text-right font-medium tabular-nums">{formatPriceOrFree(ticket.price * quantity)}</td>
                 </tr>
               ))}
             </tbody>
@@ -670,7 +670,7 @@ export function TicketCheckoutView({ event, catalogSlug, availablePaymentMethods
           {/* Mobile: evento arriba y una fila por entrada */}
           <div className="md:hidden" style={{ color: BUYER_COLORS.text }}>
             <div className="border-b pb-4" style={{ borderColor: BUYER_COLORS.border }}>
-              <p className="text-[15px] font-semibold">{event.name}</p>
+              <p className="text-[15px] font-medium">{event.name}</p>
               {venue && <p className="mt-0.5 text-[13px]" style={{ color: MUTED }}>{venue}</p>}
               {dateLabel && <p className="mt-0.5 text-[13px]" style={{ color: MUTED }}>{dateLabel}</p>}
             </div>
@@ -682,12 +682,12 @@ export function TicketCheckoutView({ event, catalogSlug, availablePaymentMethods
                   style={{ borderColor: BUYER_COLORS.border }}
                 >
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold">{ticket.name}</p>
+                    <p className="text-sm font-medium">{ticket.name}</p>
                     <p className="text-[13px] tabular-nums" style={{ color: MUTED }}>
                       {quantity} × {formatPriceOrFree(ticket.price)}
                     </p>
                   </div>
-                  <p className="text-sm font-semibold tabular-nums">{formatPriceOrFree(ticket.price * quantity)}</p>
+                  <p className="text-sm font-medium tabular-nums">{formatPriceOrFree(ticket.price * quantity)}</p>
                 </li>
               ))}
             </ul>
@@ -704,7 +704,7 @@ export function TicketCheckoutView({ event, catalogSlug, availablePaymentMethods
                 <dd className="tabular-nums">{formatPrice(serviceFee)}</dd>
               </div>
             )}
-            <div className="mt-1 flex justify-between gap-6 text-base font-semibold">
+            <div className="mt-1 flex justify-between gap-6 text-base font-medium">
               <dt>Total</dt>
               <dd className="tabular-nums">{formatPriceOrFree(total)}</dd>
             </div>
@@ -717,7 +717,7 @@ export function TicketCheckoutView({ event, catalogSlug, availablePaymentMethods
             style={{ background: lowTime ? 'rgba(220,38,38,0.08)' : BUYER_COLORS.text, color: lowTime ? DANGER : '#fff' }}
             role="timer"
           >
-            <span className="text-[28px] font-semibold leading-none tabular-nums md:text-[32px]">
+            <span className="text-[28px] font-medium leading-none tabular-nums md:text-[32px]">
               {formatCountdown(remainingMs)}
             </span>
             <span className="text-sm leading-snug md:text-[15px]">
@@ -787,7 +787,7 @@ export function TicketCheckoutView({ event, catalogSlug, availablePaymentMethods
                       {method.icon}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[15px] font-semibold tracking-tight" style={{ color: BUYER_COLORS.text }}>
+                      <span className="block text-[15px] font-medium tracking-tight" style={{ color: BUYER_COLORS.text }}>
                         {method.label}
                       </span>
                       {method.sub && (
@@ -816,7 +816,7 @@ export function TicketCheckoutView({ event, catalogSlug, availablePaymentMethods
       >
         <div className="mx-auto max-w-3xl">
           {!paymentsEnabled ? (
-            <p className="mb-2 text-center text-[13px] font-semibold" style={{ color: DANGER }}>
+            <p className="mb-2 text-center text-[13px] font-medium" style={{ color: DANGER }}>
               {buyBlockedMessage(purchaseClosed, 'pay')}
             </p>
           ) : submitError ? (
@@ -825,7 +825,7 @@ export function TicketCheckoutView({ event, catalogSlug, availablePaymentMethods
           <div className="flex items-center justify-between gap-4">
             <div>
               <p className="text-[13px]" style={{ color: MUTED }}>Total</p>
-              <p className="text-xl font-semibold tabular-nums tracking-tight" style={{ color: BUYER_COLORS.text }}>
+              <p className="text-xl font-medium tabular-nums tracking-tight" style={{ color: BUYER_COLORS.text }}>
                 {isFree ? 'Sin cargo' : formatPrice(total)}
               </p>
             </div>
@@ -833,7 +833,7 @@ export function TicketCheckoutView({ event, catalogSlug, availablePaymentMethods
               type="button"
               onClick={handlePay}
               disabled={loading || !paymentsEnabled || (!isFree && methods.length === 0)}
-              className="h-[52px] flex-shrink-0 rounded-full px-10 text-base font-semibold tracking-tight transition-opacity active:opacity-85 disabled:opacity-40 md:px-14"
+              className="h-[52px] flex-shrink-0 rounded-full px-10 text-base font-medium tracking-tight transition-opacity active:opacity-85 disabled:opacity-40 md:px-14"
               style={{ background: BUYER_COLORS.accent, color: BUYER_COLORS.accentText }}
             >
               {isFree ? 'Confirmar reserva' : 'Pagar'}

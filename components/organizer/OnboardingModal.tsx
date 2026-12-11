@@ -1,5 +1,6 @@
 'use client'
 
+import { OverlayBackdrop } from '@/components/ui/OverlayBackdrop'
 import { useCallback, useState } from 'react'
 
 import { authHeadersJson, getAuthUser, setAuthSession, getAuthToken } from '@/lib/authSession'
@@ -39,9 +40,9 @@ const steps: Step[] = [
     title: 'Creá tu primer evento',
     description: (
       <ol className="space-y-2 text-left">
-        <li className="flex gap-2"><span className="font-semibold text-gray-900 shrink-0">1.</span> Tocá <strong>Nuevo evento</strong> en la pantalla de inicio.</li>
-        <li className="flex gap-2"><span className="font-semibold text-gray-900 shrink-0">2.</span> Poné el nombre del evento y guardá.</li>
-        <li className="flex gap-2"><span className="font-semibold text-gray-900 shrink-0">3.</span> Desde <strong>Link del catálogo</strong>, subí una foto de portada y elegí el texto del link para compartirlo.</li>
+        <li className="flex gap-2"><span className="font-medium text-gray-900 shrink-0">1.</span> Tocá <strong>Nuevo evento</strong> en la pantalla de inicio.</li>
+        <li className="flex gap-2"><span className="font-medium text-gray-900 shrink-0">2.</span> Poné el nombre del evento y guardá.</li>
+        <li className="flex gap-2"><span className="font-medium text-gray-900 shrink-0">3.</span> Desde <strong>Link del catálogo</strong>, subí una foto de portada y elegí el texto del link para compartirlo.</li>
       </ol>
     ),
   },
@@ -58,9 +59,9 @@ const steps: Step[] = [
     title: 'Armá tu catálogo',
     description: (
       <ol className="space-y-2 text-left">
-        <li className="flex gap-2"><span className="font-semibold text-gray-900 shrink-0">1.</span> Entrá al evento y andá a <strong>Catálogo</strong>.</li>
-        <li className="flex gap-2"><span className="font-semibold text-gray-900 shrink-0">2.</span> Agregá productos con nombre, precio y foto.</li>
-        <li className="flex gap-2"><span className="font-semibold text-gray-900 shrink-0">3.</span> También podés crear <strong>combos</strong> que agrupan varios productos.</li>
+        <li className="flex gap-2"><span className="font-medium text-gray-900 shrink-0">1.</span> Entrá al evento y andá a <strong>Catálogo</strong>.</li>
+        <li className="flex gap-2"><span className="font-medium text-gray-900 shrink-0">2.</span> Agregá productos con nombre, precio y foto.</li>
+        <li className="flex gap-2"><span className="font-medium text-gray-900 shrink-0">3.</span> También podés crear <strong>combos</strong> que agrupan varios productos.</li>
       </ol>
     ),
   },
@@ -76,9 +77,9 @@ const steps: Step[] = [
     title: 'Compartí el link con tus clientes',
     description: (
       <ol className="space-y-2 text-left">
-        <li className="flex gap-2"><span className="font-semibold text-gray-900 shrink-0">1.</span> Copiá el link del catálogo desde <strong>Link del catálogo</strong>.</li>
-        <li className="flex gap-2"><span className="font-semibold text-gray-900 shrink-0">2.</span> Compartilo por WhatsApp, Instagram o proyectalo en pantalla.</li>
-        <li className="flex gap-2"><span className="font-semibold text-gray-900 shrink-0">3.</span> Tus clientes eligen productos y pagan con <strong>Mercado Pago o efectivo</strong>, sin instalar nada.</li>
+        <li className="flex gap-2"><span className="font-medium text-gray-900 shrink-0">1.</span> Copiá el link del catálogo desde <strong>Link del catálogo</strong>.</li>
+        <li className="flex gap-2"><span className="font-medium text-gray-900 shrink-0">2.</span> Compartilo por WhatsApp, Instagram o proyectalo en pantalla.</li>
+        <li className="flex gap-2"><span className="font-medium text-gray-900 shrink-0">3.</span> Tus clientes eligen productos y pagan con <strong>Mercado Pago o efectivo</strong>, sin instalar nada.</li>
       </ol>
     ),
   },
@@ -93,9 +94,9 @@ const steps: Step[] = [
     title: 'Gestioná pedidos en tiempo real',
     description: (
       <ol className="space-y-2 text-left">
-        <li className="flex gap-2"><span className="font-semibold text-gray-900 shrink-0">1.</span> Los pedidos aparecen en <strong>Pedidos</strong> al instante.</li>
-        <li className="flex gap-2"><span className="font-semibold text-gray-900 shrink-0">2.</span> Usá el <strong>Escáner</strong> para leer el QR del cliente y marcar el pedido como listo.</li>
-        <li className="flex gap-2"><span className="font-semibold text-gray-900 shrink-0">3.</span> En <strong>Configuración</strong> podés conectar tu propia cuenta de Mercado Pago para recibir los pagos directo.</li>
+        <li className="flex gap-2"><span className="font-medium text-gray-900 shrink-0">1.</span> Los pedidos aparecen en <strong>Pedidos</strong> al instante.</li>
+        <li className="flex gap-2"><span className="font-medium text-gray-900 shrink-0">2.</span> Usá el <strong>Escáner</strong> para leer el QR del cliente y marcar el pedido como listo.</li>
+        <li className="flex gap-2"><span className="font-medium text-gray-900 shrink-0">3.</span> En <strong>Configuración</strong> podés conectar tu propia cuenta de Mercado Pago para recibir los pagos directo.</li>
       </ol>
     ),
   },
@@ -133,8 +134,9 @@ export function OnboardingModal({ onDone }: { onDone: () => void }) {
   }, [isLast, onDone])
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-0 sm:p-4">
-      <div className="w-full sm:max-w-md bg-white sm:rounded-3xl rounded-t-3xl overflow-hidden shadow-2xl flex flex-col">
+    <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <OverlayBackdrop placement="center" />
+      <div className="relative w-full sm:max-w-md bg-white sm:rounded-3xl rounded-t-3xl overflow-hidden shadow-2xl flex flex-col">
 
         {/* Progress bar */}
         <div className="h-1 bg-gray-100 shrink-0">
@@ -149,7 +151,7 @@ export function OnboardingModal({ onDone }: { onDone: () => void }) {
           {current.icon}
 
           <div className="space-y-2">
-            <h2 className="text-xl font-semibold text-gray-900 tracking-tight">{current.title}</h2>
+            <h2 className="text-xl font-medium text-gray-900 tracking-tight">{current.title}</h2>
             <div className="text-sm text-gray-500 leading-relaxed">
               {current.description}
             </div>
@@ -161,7 +163,7 @@ export function OnboardingModal({ onDone }: { onDone: () => void }) {
           <button
             type="button"
             onClick={() => void handleNext()}
-            className="w-full rounded-full bg-gray-900 text-white text-sm font-semibold py-3.5 hover:bg-gray-800 active:scale-95 transition-all"
+            className="w-full rounded-full bg-gray-900 text-white text-sm font-medium py-3.5 hover:bg-gray-800 active:scale-95 transition-all"
           >
             {isLast ? 'Empezar' : 'Siguiente'}
           </button>

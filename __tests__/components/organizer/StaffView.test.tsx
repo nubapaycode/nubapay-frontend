@@ -1,9 +1,9 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { StaffView } from '@/components/organizer/StaffView'
 import { ORGANIZER_ZERO_TOOLS } from '@/lib/organizerStaffTools'
-import { fetchEventStaffList, inviteEventStaff } from '@/lib/organizerStaff'
+import { fetchEventStaffList, inviteEventStaff, patchEventStaff } from '@/lib/organizerStaff'
 
 jest.mock('@/lib/organizerStaff', () => ({
   deleteEventStaff: jest.fn(),
@@ -58,9 +58,9 @@ describe('StaffView', () => {
     await renderLoaded()
     await userEvent.click(screen.getByRole('button', { name: /Invitar integrante/ }))
     await userEvent.click(screen.getByRole('button', { name: /Barra/ }))
-    expect(screen.getByPlaceholderText(/Rol \(ej\./)).toHaveValue('Barra')
-    await userEvent.type(screen.getByPlaceholderText('Nombre *'), 'Nueva Persona')
-    await userEvent.type(screen.getByPlaceholderText('Email *'), 'nueva@example.com')
+    expect(screen.getByLabelText(/^Rol/)).toHaveValue('Barra')
+    await userEvent.type(screen.getByLabelText('Nombre'), 'Nueva Persona')
+    await userEvent.type(screen.getByLabelText('Email'), 'nueva@example.com')
     await userEvent.click(screen.getByRole('button', { name: 'Enviar invitación' }))
     await waitFor(() =>
       expect(inviteEventStaff).toHaveBeenCalledWith(eventId, {
@@ -75,8 +75,40 @@ describe('StaffView', () => {
   it('si el rol ya existe, ofrece copiar sus herramientas', async () => {
     await renderLoaded()
     await userEvent.click(screen.getByRole('button', { name: /Invitar integrante/ }))
-    await userEvent.type(screen.getByPlaceholderText(/Rol \(ej\./), 'Produccion')
+    await userEvent.type(screen.getByLabelText(/^Rol/), 'Produccion')
     await userEvent.click(screen.getByRole('button', { name: /Usar las herramientas que ya tiene este rol \(Dashboard, Pedidos\)/ }))
     expect(screen.queryByRole('button', { name: /Usar las herramientas/ })).not.toBeInTheDocument()
+  })
+
+  it('la tabla muestra qué herramientas tiene cada uno', async () => {
+    await renderLoaded()
+    const row = screen.getByText('Facu Oliva').closest('li') as HTMLElement
+    expect(within(row).getByText('Dashboard / métricas', { selector: '.sr-only' })).toBeInTheDocument()
+    expect(within(row).queryByText('Escáner QR', { selector: '.sr-only' })).not.toBeInTheDocument()
+  })
+
+  it('sin nombre ni email no invita y marca los campos', async () => {
+    await renderLoaded()
+    await userEvent.click(screen.getByRole('button', { name: /Invitar integrante/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar invitación' }))
+    expect(await screen.findByText(/Escribí el nombre/)).toBeInTheDocument()
+    expect(screen.getByText('Revisá el email.')).toBeInTheDocument()
+    expect(inviteEventStaff).not.toHaveBeenCalled()
+  })
+
+  it('al tocar un integrante se editan sus herramientas', async () => {
+    ;(patchEventStaff as jest.Mock).mockResolvedValue({ ok: true })
+    await renderLoaded()
+    await userEvent.click(screen.getByRole('button', { name: 'Facu Oliva' }))
+    const save = screen.getByRole('button', { name: 'Guardar cambios' })
+    expect(save).toBeDisabled()
+    await userEvent.click(screen.getByRole('checkbox', { name: /Escáner QR/ }))
+    await userEvent.click(save)
+    await waitFor(() =>
+      expect(patchEventStaff).toHaveBeenCalledWith(eventId, '5', {
+        role: 'Produccion',
+        tools: { ...ORGANIZER_ZERO_TOOLS, dashboard: true, orders: true, scanner: true },
+      }),
+    )
   })
 })

@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom'
 import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeading'
 import { Modal } from '@/components/ui/Modal'
 import { Spinner } from '@/components/ui/Spinner'
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useToast } from '@/components/ui/Toast'
 import { authPaths, partnerTenantPaths } from '@/lib/api'
 import type { AuthUser } from '@/lib/authSession'
@@ -21,6 +22,7 @@ import {
   wcagContrastBetweenHex,
 } from '@/lib/accentContrastText'
 import { organizerAccentColorsFromDraft } from '@/lib/organizerAccentCss'
+import { FormCardSkeleton, SkeletonRegion } from '@/components/organizer/skeletons'
 
 const inputClass =
   'w-full rounded-xl border border-gray-200 px-3.5 py-3 text-sm text-gray-900 placeholder:text-gray-300 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-gray-900 focus:border-transparent transition'
@@ -61,7 +63,7 @@ function DnsRow({ type, name, value }: { type: string; name: string; value: stri
     <div className="rounded-xl border border-gray-100 overflow-hidden text-[11px]">
       {([['Tipo', type], ['Nombre', name], ['Valor', value]] as [string, string][]).map(([label, val], i) => (
         <div key={label} className={`flex items-center ${i < 2 ? 'border-b border-gray-100' : ''}`}>
-          <div className="w-20 shrink-0 px-3 py-2 font-semibold text-gray-400 bg-gray-50 border-r border-gray-100 self-stretch flex items-center">
+          <div className="w-20 shrink-0 px-3 py-2 font-medium text-gray-400 bg-gray-50 border-r border-gray-100 self-stretch flex items-center">
             {label}
           </div>
           <div className="flex-1 px-3 py-2 flex items-center justify-between gap-2 bg-white min-w-0">
@@ -249,7 +251,7 @@ function ColorInput({
 
   return (
     <div className="block">
-      <span className="text-sm font-semibold text-gray-700">{label}</span>
+      <span className="text-sm font-medium text-gray-700">{label}</span>
       <div className="mt-2 flex items-center gap-2">
         <button
           ref={swatchRef}
@@ -287,7 +289,7 @@ function CopyButton({ text }: { text: string }) {
     <button
       type="button"
       onClick={() => void handleCopy()}
-      className="ml-1 inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-gray-600 hover:bg-gray-100 transition"
+      className="ml-1 inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-gray-600 hover:bg-gray-100 transition"
       title="Copiar"
     >
       {copied ? <Check size={12} className="text-green-600" /> : <Copy size={12} />}
@@ -323,7 +325,7 @@ function FaqItem({ q, a }: { q: string; a: string }) {
       <button
         type="button"
         onClick={() => { setOpen(v => !v) }}
-        className="flex w-full items-center justify-between py-3.5 text-left text-sm font-semibold text-gray-800 hover:text-gray-900 transition"
+        className="flex w-full items-center justify-between py-3.5 text-left text-sm font-medium text-gray-800 hover:text-gray-900 transition"
       >
         <span>{q}</span>
         <ChevronDown
@@ -347,7 +349,7 @@ function FaqItem({ q, a }: { q: string; a: string }) {
 function FaqSection() {
   return (
     <div className="rounded-2xl border border-gray-100 bg-gray-50 px-4 mt-2 mb-6">
-      <p className="pt-4 pb-1 text-xs font-semibold text-gray-400">Preguntas frecuentes</p>
+      <p className="pt-4 pb-1 text-xs font-medium text-gray-400">Preguntas frecuentes</p>
       {FAQS.map(f => <FaqItem key={f.q} q={f.q} a={f.a} />)}
     </div>
   )
@@ -699,9 +701,16 @@ export function PartnerBrandView() {
 
   if (loading) {
     return (
-      <div className="flex max-w-3xl flex-col items-center justify-center gap-3 py-24 mx-auto px-4">
-        <Spinner size="lg" className="text-gray-900" />
-        <p className="text-sm text-gray-400">Cargando marca…</p>
+      <div className="mx-auto max-w-3xl px-4">
+        <SkeletonRegion label="Cargando marca" className="space-y-6">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {[0, 1, 2].map(i => (
+              <Skeleton key={i} className="h-12 rounded-2xl" />
+            ))}
+          </div>
+          <FormCardSkeleton header={false} fields={1} />
+          <FormCardSkeleton fields={3} />
+        </SkeletonRegion>
         <ToastPortal />
       </div>
     )
@@ -731,18 +740,18 @@ export function PartnerBrandView() {
             ].map(({ icon, label }) => (
               <div key={label} className="flex items-center gap-2.5 rounded-2xl border border-gray-100 bg-gray-50 px-4 py-3">
                 <span className="text-gray-500 shrink-0">{icon}</span>
-                <span className="text-[14px] font-semibold text-gray-700">{label}</span>
+                <span className="text-[14px] font-medium text-gray-700">{label}</span>
               </div>
             ))}
           </div>
         )}
 
         <div className="mb-8 rounded-2xl border border-gray-200 bg-white px-4 py-5">
-          <p className="text-sm font-semibold text-gray-900 mb-4">
+          <p className="text-sm font-medium text-gray-900 mb-4">
             {isEditingSubdomain ? 'Nuevo nombre de subdominio' : 'Primero, elegí un nombre corto para tu organización.'}
           </p>
           <div className="flex flex-col gap-1">
-            <span className="text-sm font-semibold text-gray-700">Nombre de tu organización</span>
+            <span className="text-sm font-medium text-gray-700">Nombre de tu organización</span>
             <div className="flex gap-2 items-center">
               <input
                 className={`${inputClass} font-mono`}
@@ -756,7 +765,7 @@ export function PartnerBrandView() {
                   type="button"
                   onClick={() => { setNeedsProvision(false); setIsEditingSubdomain(false) }}
                   disabled={provisioning}
-                  className="shrink-0 rounded-full px-5 py-3 text-sm font-semibold border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:opacity-40 transition"
+                  className="shrink-0 rounded-full px-5 py-3 text-sm font-medium border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:opacity-40 transition"
                 >
                   Cancelar
                 </button>
@@ -765,7 +774,7 @@ export function PartnerBrandView() {
                 type="button"
                 onClick={() => void handleProvision()}
                 disabled={provisioning || previewSubdomain.length < 2}
-                className="shrink-0 rounded-full px-5 py-3 text-sm font-semibold bg-[#c6ff00] text-[#0a0a0f] hover:opacity-90 disabled:opacity-40 transition"
+                className="shrink-0 rounded-full px-5 py-3 text-sm font-medium bg-[#c6ff00] text-[#0a0a0f] hover:opacity-90 disabled:opacity-40 transition"
               >
                 {provisioning ? (isEditingSubdomain ? 'Guardando…' : 'Configurando…') : 'Confirmar'}
               </button>
@@ -780,7 +789,7 @@ export function PartnerBrandView() {
               <div className="overflow-hidden">
                 <div className="flex flex-col gap-1 pt-1">
                   <div className="flex items-center justify-between">
-                    <span className={`text-[11px] font-semibold transition-colors duration-300 ${previewSubdomain.length === 25 ? 'text-red-500' : 'text-amber-500'}`}>
+                    <span className={`text-[11px] font-medium transition-colors duration-300 ${previewSubdomain.length === 25 ? 'text-red-500' : 'text-amber-500'}`}>
                       {previewSubdomain.length === 25 ? 'Límite alcanzado' : `Te quedan ${25 - previewSubdomain.length} caracteres`}
                     </span>
                     <span className={`text-[11px] tabular-nums font-mono transition-colors duration-300 ${previewSubdomain.length === 25 ? 'text-red-500' : 'text-amber-500'}`}>
@@ -816,7 +825,7 @@ export function PartnerBrandView() {
                     <Lock size={10} className="shrink-0 text-gray-400" />
                     <span className="text-[11px] font-mono text-gray-500 truncate">
                       <span className="text-gray-400">https://</span>
-                      <span className="font-semibold text-gray-800">{previewSubdomain}</span>
+                      <span className="font-medium text-gray-800">{previewSubdomain}</span>
                       <span className="text-gray-500">.nubapay.app</span>
                     </span>
                   </div>
@@ -879,14 +888,14 @@ export function PartnerBrandView() {
       <div className="mb-10 rounded-2xl border border-gray-200 bg-gray-50/60 px-4 py-3 text-xs text-gray-600">
         <div className="flex items-center justify-between">
           <div>
-            <span className="font-semibold text-gray-900">Tu dirección en Nubapay:</span>{' '}
+            <span className="font-medium text-gray-900">Tu dirección en Nubapay:</span>{' '}
             <code className="rounded-md bg-white px-1.5 py-0.5 border border-gray-200">{tenant.subdomain}.nubapay.app</code>
           </div>
           <div className="ml-3 flex shrink-0 items-center gap-1">
             <button
               type="button"
               onClick={() => { setLeaveOpen(true) }}
-              className="rounded-lg px-2 py-1.5 text-[11px] font-semibold text-gray-500 hover:text-gray-800 hover:bg-gray-200 transition"
+              className="rounded-lg px-2 py-1.5 text-[11px] font-medium text-gray-500 hover:text-gray-800 hover:bg-gray-200 transition"
             >
               Usar solo nubapay.app
             </button>
@@ -904,19 +913,19 @@ export function PartnerBrandView() {
 
       {/* ── Identidad visual ── */}
       <section className="flex flex-col gap-8 mb-14">
-        <h2 className="text-sm font-semibold text-gray-400">Identidad visual</h2>
+        <h2 className="text-sm font-medium text-gray-400">Identidad visual</h2>
 
         {/* Subsección: Texto */}
         <div className="flex flex-col gap-4">
-          <p className="text-xs font-semibold text-gray-400 border-b border-gray-100 pb-2">Nombre y descripción</p>
+          <p className="text-xs font-medium text-gray-400 border-b border-gray-100 pb-2">Nombre y descripción</p>
 
           <label className="block">
-            <span className="text-sm font-semibold text-gray-700">Nombre visible</span>
+            <span className="text-sm font-medium text-gray-700">Nombre visible</span>
             <input className={`${inputClass} mt-2`} value={displayName} onChange={e => { setDisplayName(e.target.value) }} />
           </label>
 
           <label className="block">
-            <span className="text-sm font-semibold text-gray-700">Título en el navegador</span>
+            <span className="text-sm font-medium text-gray-700">Título en el navegador</span>
             <input className={`${inputClass} mt-2`} value={seoTitleSuffix} onChange={e => { setSeoTitleSuffix(e.target.value) }} placeholder="ej. · Festival Costa" />
             {/* Tab bar preview */}
             <div
@@ -930,7 +939,7 @@ export function PartnerBrandView() {
                 <div className="relative flex items-center gap-1.5 bg-white rounded-t-lg px-3 py-1.5 min-w-0 max-w-[240px] shadow-sm border border-b-0 border-gray-200">
                   {/* Favicon placeholder */}
                   <div className="shrink-0 h-3.5 w-3.5 rounded-sm bg-gray-200" />
-                  <span className="text-[11px] text-gray-800 truncate font-semibold leading-none">
+                  <span className="text-[11px] text-gray-800 truncate font-medium leading-none">
                     {seoTitleSuffix.trim()}
                   </span>
                   <button type="button" tabIndex={-1} className="ml-1 shrink-0 rounded-full p-0.5 text-gray-400 hover:bg-gray-100 pointer-events-none">
@@ -959,7 +968,7 @@ export function PartnerBrandView() {
           </label>
 
           <label className="block">
-            <span className="text-sm font-semibold text-gray-700">Descripción</span>
+            <span className="text-sm font-medium text-gray-700">Descripción</span>
             <textarea
               className={`${textareaClass} mt-2`}
               value={seoDescription}
@@ -974,11 +983,11 @@ export function PartnerBrandView() {
             >
               <div className="overflow-hidden">
                 <div className="mt-2 rounded-xl border border-gray-200 bg-[#0a0a0a] px-4 py-3">
-                  <p className="text-[10px] text-[#7a9b7e] mb-2 font-semibold">Vista previa en WhatsApp</p>
+                  <p className="text-[10px] text-[#7a9b7e] mb-2 font-medium">Vista previa en WhatsApp</p>
                   <div className="flex justify-end">
                     <div className="max-w-[290px] w-full overflow-hidden shadow-sm bg-[#004E36] px-3 pt-1 pb-1" style={{ borderRadius: '10px' }}>
                       <div className="bg-[#003F2C] px-3 py-2.5 mb-1 border border-[#005a3f] mx-[-9px]" style={{ borderRadius: '8px' }}>
-                        <p className="text-[12px] font-semibold text-white leading-snug line-clamp-2 mb-1">
+                        <p className="text-[12px] font-medium text-white leading-snug line-clamp-2 mb-1">
                           {seoTitleSuffix.trim() || displayName.trim() || tenant.subdomain}
                         </p>
                         <p className="text-[11px] text-[#a8b8aa] leading-relaxed line-clamp-3 mb-2">
@@ -1014,7 +1023,7 @@ export function PartnerBrandView() {
         >
           <div className="overflow-hidden">
             <div className="flex flex-col gap-4 pt-1">
-              <p className="text-xs font-semibold text-gray-400 border-b border-gray-100 pb-2">Colores</p>
+              <p className="text-xs font-medium text-gray-400 border-b border-gray-100 pb-2">Colores</p>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <ColorInput label="Color principal" value={primaryColor} onChange={setPrimaryColor} />
@@ -1029,7 +1038,7 @@ export function PartnerBrandView() {
                       className="shrink-0 h-10 rounded-xl flex items-center justify-center px-4 shadow-sm ring-1 ring-black/5"
                       style={{ backgroundColor: primaryBackdropLive || '#e5e7eb' }}
                     >
-                      <span className="text-sm font-semibold whitespace-nowrap" style={{ color: accentEffectiveHex }}>
+                      <span className="text-sm font-medium whitespace-nowrap" style={{ color: accentEffectiveHex }}>
                         Texto de ejemplo
                       </span>
                     </div>
@@ -1038,7 +1047,7 @@ export function PartnerBrandView() {
                   <button
                     type="button"
                     onClick={() => { setShowAdvancedAccent(v => !v) }}
-                    className="flex items-center gap-1 text-[11px] font-semibold text-gray-400 hover:text-gray-700 transition shrink-0"
+                    className="flex items-center gap-1 text-[11px] font-medium text-gray-400 hover:text-gray-700 transition shrink-0"
                   >
                     Ajustar {showAdvancedAccent ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
                   </button>
@@ -1058,7 +1067,7 @@ export function PartnerBrandView() {
                         )}. Podés sobreescribirlo con cualquier hex.
                       </p>
                       <label className="block">
-                        <span className="text-[11px] font-semibold text-gray-600 mb-1.5 block">Color manual</span>
+                        <span className="text-[11px] font-medium text-gray-600 mb-1.5 block">Color manual</span>
                         <input
                           type="text"
                           className={`${inputClass} font-mono`}
@@ -1088,10 +1097,10 @@ export function PartnerBrandView() {
         >
           <div className="overflow-hidden">
             <div className="flex flex-col gap-4 pt-1">
-              <p className="text-xs font-semibold text-gray-400 border-b border-gray-100 pb-2">Imágenes</p>
+              <p className="text-xs font-medium text-gray-400 border-b border-gray-100 pb-2">Imágenes</p>
 
               <label className="block">
-                <span className="text-sm font-semibold text-gray-700">Logo</span>
+                <span className="text-sm font-medium text-gray-700">Logo</span>
                 <input
                   className={`${inputClass} mt-2`}
                   value={logoUrl}
@@ -1103,7 +1112,7 @@ export function PartnerBrandView() {
               </label>
 
               <label className="block">
-                <span className="text-sm font-semibold text-gray-700">Ícono de la pestaña</span>
+                <span className="text-sm font-medium text-gray-700">Ícono de la pestaña</span>
                 <input
                   className={`${inputClass} mt-2`}
                   value={faviconUrl}
@@ -1128,7 +1137,7 @@ export function PartnerBrandView() {
                 type="button"
                 onClick={() => void handleSaveBranding()}
                 disabled={savingBrand}
-                className="rounded-full px-5 py-2.5 text-sm font-semibold hover:opacity-90 disabled:opacity-50 transition"
+                className="rounded-full px-5 py-2.5 text-sm font-medium hover:opacity-90 disabled:opacity-50 transition"
                 style={{ backgroundColor: brandAccentBtn.bg, color: brandAccentBtn.fg }}
               >
                 {savingBrand ? 'Guardando…' : 'Guardar marca'}
@@ -1140,7 +1149,7 @@ export function PartnerBrandView() {
 
       {/* ── Dominios externos ── */}
       <section className="flex flex-col gap-4 mb-24">
-        <h2 className="text-sm font-semibold text-gray-400">Tu propio dominio</h2>
+        <h2 className="text-sm font-medium text-gray-400">Tu propio dominio</h2>
 
         <p className="text-sm text-gray-600">
           Si tenés un dominio propio (ej. <code className="text-xs bg-gray-100 rounded px-1">pedidos.tumarca.com</code>), podés conectarlo para que tu catálogo aparezca bajo esa dirección.
@@ -1151,7 +1160,7 @@ export function PartnerBrandView() {
           <button
             type="button"
             onClick={() => { setShowDnsGuide(v => !v) }}
-            className="flex w-full items-center justify-between px-4 py-3 text-[14px] font-semibold text-gray-700 hover:text-gray-900 transition"
+            className="flex w-full items-center justify-between px-4 py-3 text-[14px] font-medium text-gray-700 hover:text-gray-900 transition"
           >
             <span>¿Cómo conecto mi dominio?</span>
             {showDnsGuide ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
@@ -1160,15 +1169,15 @@ export function PartnerBrandView() {
             <div className="px-4 pb-4 flex flex-col gap-3 text-[14px] text-gray-600 leading-relaxed border-t border-gray-100 pt-3">
               <ol className="flex flex-col gap-3">
                 <li className="flex gap-2.5">
-                  <span className="shrink-0 flex h-5 w-5 items-center justify-center rounded-full bg-gray-200 text-[10px] font-semibold text-gray-600">1</span>
+                  <span className="shrink-0 flex h-5 w-5 items-center justify-center rounded-full bg-gray-200 text-[10px] font-medium text-gray-600">1</span>
                   <span>Ingresá tu dominio en el campo de abajo y hacé click en <strong>Agregar</strong>. Te vamos a dar los registros DNS que tenés que configurar en tu proveedor.</span>
                 </li>
                 <li className="flex gap-2.5">
-                  <span className="shrink-0 flex h-5 w-5 items-center justify-center rounded-full bg-gray-200 text-[10px] font-semibold text-gray-600">2</span>
+                  <span className="shrink-0 flex h-5 w-5 items-center justify-center rounded-full bg-gray-200 text-[10px] font-medium text-gray-600">2</span>
                   <span>Ingresá esos registros en el panel de tu proveedor de dominio (GoDaddy, Namecheap, Cloudflare, etc.).</span>
                 </li>
                 <li className="flex gap-2.5">
-                  <span className="shrink-0 flex h-5 w-5 items-center justify-center rounded-full bg-gray-200 text-[10px] font-semibold text-gray-600">3</span>
+                  <span className="shrink-0 flex h-5 w-5 items-center justify-center rounded-full bg-gray-200 text-[10px] font-medium text-gray-600">3</span>
                   <span>Volvé acá y presioná <strong>Verificar</strong>. La propagación puede tardar hasta 48 hs.</span>
                 </li>
               </ol>
@@ -1181,7 +1190,7 @@ export function PartnerBrandView() {
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <label className="block flex-1">
-            <span className="text-sm font-semibold text-gray-700">Dirección web</span>
+            <span className="text-sm font-medium text-gray-700">Dirección web</span>
             <input
               className={`${inputClass} mt-2`}
               value={hostnameDraft}
@@ -1193,7 +1202,7 @@ export function PartnerBrandView() {
             type="button"
             onClick={() => void handleAddDomain()}
             disabled={creatingDomain}
-            className="rounded-full px-5 py-3 text-sm font-semibold bg-gray-900 text-white hover:bg-gray-800 disabled:opacity-50 shrink-0"
+            className="rounded-full px-5 py-3 text-sm font-medium bg-gray-900 text-white hover:bg-gray-800 disabled:opacity-50 shrink-0"
           >
             {creatingDomain ? '…' : 'Agregar'}
           </button>
@@ -1206,15 +1215,15 @@ export function PartnerBrandView() {
               <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Globe size={14} className={`shrink-0 ${d.verified ? 'text-green-600' : 'text-amber-500'}`} />
-                  <span className="text-sm font-semibold text-gray-900 truncate">{d.hostname}</span>
-                  <span className={`shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full ${d.verified ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'}`}>
+                  <span className="text-sm font-medium text-gray-900 truncate">{d.hostname}</span>
+                  <span className={`shrink-0 text-[10px] font-medium px-2 py-0.5 rounded-full ${d.verified ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'}`}>
                     {d.verified ? 'Activo' : 'Pendiente'}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => { setDeleteTarget(d) }}
-                  className="shrink-0 ml-2 text-[11px] font-semibold text-red-500 hover:text-red-700 transition"
+                  className="shrink-0 ml-2 text-[11px] font-medium text-red-500 hover:text-red-700 transition"
                 >
                   Eliminar
                 </button>
@@ -1223,7 +1232,7 @@ export function PartnerBrandView() {
               {/* DNS records */}
               {!d.verified && (
                 <div className="px-4 py-3 flex flex-col gap-2">
-                  <p className="text-[11px] font-semibold text-gray-400 mb-1">Registros DNS a configurar</p>
+                  <p className="text-[11px] font-medium text-gray-400 mb-1">Registros DNS a configurar</p>
                   <DnsRow
                     type={isApex(d.hostname) ? 'A' : 'CNAME'}
                     name={dnsNameLabel(d.hostname)}
@@ -1254,7 +1263,7 @@ export function PartnerBrandView() {
                     type="button"
                     onClick={() => void handleVerifyDomain(d.id)}
                     disabled={verifyingId === d.id}
-                    className="shrink-0 rounded-full px-4 py-2 text-xs font-semibold hover:opacity-90 disabled:opacity-50 transition"
+                    className="shrink-0 rounded-full px-4 py-2 text-xs font-medium hover:opacity-90 disabled:opacity-50 transition"
                     style={{ backgroundColor: brandAccentBtn.bg, color: brandAccentBtn.fg }}
                   >
                     {verifyingId === d.id ? 'Verificando…' : 'Verificar'}
@@ -1279,14 +1288,14 @@ export function PartnerBrandView() {
           <button
             type="button"
             onClick={() => { setDeleteTarget(null) }}
-            className="rounded-full px-5 py-2.5 text-sm font-semibold border border-gray-200 hover:bg-gray-50 transition"
+            className="rounded-full px-5 py-2.5 text-sm font-medium border border-gray-200 hover:bg-gray-50 transition"
           >
             Cancelar
           </button>
           <button
             type="button"
             onClick={() => void handleDeleteDomain()}
-            className="rounded-full px-5 py-2.5 text-sm font-semibold bg-red-600 text-white hover:bg-red-700 transition"
+            className="rounded-full px-5 py-2.5 text-sm font-medium bg-red-600 text-white hover:bg-red-700 transition"
           >
             Eliminar
           </button>
@@ -1314,7 +1323,7 @@ export function PartnerBrandView() {
             type="button"
             onClick={() => { setLeaveOpen(false) }}
             disabled={leaving}
-            className="rounded-full px-5 py-2.5 text-sm font-semibold border border-gray-200 hover:bg-gray-50 transition disabled:opacity-50"
+            className="rounded-full px-5 py-2.5 text-sm font-medium border border-gray-200 hover:bg-gray-50 transition disabled:opacity-50"
           >
             Cancelar
           </button>
@@ -1322,7 +1331,7 @@ export function PartnerBrandView() {
             type="button"
             onClick={() => void handleLeaveSubdomain()}
             disabled={leaving || tenant.domains.length > 0}
-            className="rounded-full px-5 py-2.5 text-sm font-semibold bg-gray-900 text-white hover:bg-gray-800 transition disabled:opacity-40 disabled:pointer-events-none"
+            className="rounded-full px-5 py-2.5 text-sm font-medium bg-gray-900 text-white hover:bg-gray-800 transition disabled:opacity-40 disabled:pointer-events-none"
           >
             {leaving ? 'Cambiando…' : 'Usar solo nubapay.app'}
           </button>

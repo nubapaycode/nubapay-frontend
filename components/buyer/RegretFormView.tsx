@@ -1,5 +1,6 @@
 'use client'
 
+import { ArrowLeft } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
@@ -31,7 +32,7 @@ function Label({ htmlFor, children }: { htmlFor: string; children: string }) {
   return (
     <label
       htmlFor={htmlFor}
-      className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider"
+      className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider"
       style={{ color: BUYER_COLORS.muted }}
     >
       {children} <span style={{ color: '#DC2626' }}>*</span>
@@ -151,7 +152,7 @@ export function RegretFormView({ catalogSlug, eventName }: RegretFormViewProps) 
         </svg>
       </button>
       <span
-        className="absolute left-1/2 -translate-x-1/2 text-[16px] font-semibold tracking-tight"
+        className="absolute left-1/2 -translate-x-1/2 text-[16px] font-medium tracking-tight"
         style={{ color: BUYER_COLORS.text, letterSpacing: '-0.02em' }}
       >
         Arrepentimiento
@@ -173,7 +174,7 @@ export function RegretFormView({ catalogSlug, eventName }: RegretFormViewProps) 
             </svg>
           </div>
           <div>
-            <p className="mb-1 text-[19px] font-semibold tracking-tight" style={{ color: BUYER_COLORS.text, letterSpacing: '-0.02em' }}>
+            <p className="mb-1 text-[19px] font-medium tracking-tight" style={{ color: BUYER_COLORS.text, letterSpacing: '-0.02em' }}>
               Recibimos tu solicitud
             </p>
             <p className="text-[14px] leading-relaxed" style={{ color: BUYER_COLORS.muted }}>
@@ -183,10 +184,10 @@ export function RegretFormView({ catalogSlug, eventName }: RegretFormViewProps) 
           <button
             type="button"
             onClick={() => router.push(catalogPath)}
-            className="rounded-full px-5 py-2.5 text-[14px] font-semibold transition-opacity active:opacity-80"
+            className="rounded-full px-5 py-2.5 text-[14px] font-medium transition-opacity active:opacity-80"
             style={{ background: BUYER_COLORS.subtleFill, color: BUYER_COLORS.text }}
           >
-            ← Volver al catálogo
+            <span className="inline-flex items-center gap-1.5"><ArrowLeft size={15} aria-hidden />Volver al catálogo</span>
           </button>
         </div>
       </div>
@@ -203,7 +204,7 @@ export function RegretFormView({ catalogSlug, eventName }: RegretFormViewProps) 
         className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-5 px-4 py-6 pb-12"
       >
         <div>
-          <h1 className="text-[22px] font-semibold tracking-tight" style={{ color: BUYER_COLORS.text, letterSpacing: '-0.03em' }}>
+          <h1 className="text-[22px] font-medium tracking-tight" style={{ color: BUYER_COLORS.text, letterSpacing: '-0.03em' }}>
             Botón de arrepentimiento
           </h1>
           <p className="mt-1 text-[14px] leading-relaxed" style={{ color: BUYER_COLORS.muted }}>
@@ -317,7 +318,7 @@ export function RegretFormView({ catalogSlug, eventName }: RegretFormViewProps) 
               <button
                 type="button"
                 onClick={() => setFile(null)}
-                className="flex-shrink-0 rounded-full px-3 py-1.5 text-[12px] font-semibold"
+                className="flex-shrink-0 rounded-full px-3 py-1.5 text-[12px] font-medium"
                 style={{ background: '#FFFFFF', border: `1px solid ${BUYER_COLORS.border}`, color: BUYER_COLORS.text }}
               >
                 Quitar
@@ -327,7 +328,7 @@ export function RegretFormView({ catalogSlug, eventName }: RegretFormViewProps) 
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="flex w-full flex-col items-center gap-1.5 rounded-[14px] px-4 py-6 text-[14px] font-semibold transition-colors"
+              className="flex w-full flex-col items-center gap-1.5 rounded-[14px] px-4 py-6 text-[14px] font-medium transition-colors"
               style={{
                 background: BUYER_COLORS.subtleFill,
                 border: `1.5px dashed ${show('screenshot') ? '#DC2626' : BUYER_COLORS.chipInactiveBorder}`,
@@ -345,7 +346,7 @@ export function RegretFormView({ catalogSlug, eventName }: RegretFormViewProps) 
         {error && (
           <div
             role="alert"
-            className="rounded-[14px] px-4 py-3 text-[13px] font-semibold"
+            className="rounded-[14px] px-4 py-3 text-[13px] font-medium"
             style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', color: '#DC2626' }}
           >
             {error}
@@ -358,7 +359,7 @@ export function RegretFormView({ catalogSlug, eventName }: RegretFormViewProps) 
         <button
           type="submit"
           disabled={submitting}
-          className="rounded-full px-5 py-3.5 text-[15px] font-semibold transition-opacity active:opacity-80 disabled:opacity-60"
+          className="rounded-full px-5 py-3.5 text-[15px] font-medium transition-opacity active:opacity-80 disabled:opacity-60"
           style={{ background: BUYER_COLORS.accent, color: BUYER_COLORS.accentText }}
         >
           {submitting ? 'Enviando…' : 'Enviar solicitud'}

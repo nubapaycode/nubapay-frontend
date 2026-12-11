@@ -38,7 +38,7 @@ export const mockEvent = {
   id: MOCK_EVENT_ID,
   name: 'Demo Fest 2026',
   slug: MOCK_CATALOG_SLUG,
-  description: 'Evento de demostración con todos los tipos de productos.',
+  description: 'Estadio Centenario\n\nTres escenarios, food trucks y barra hasta el cierre.',
   venue: 'Estadio Centenario, Montevideo',
   cover_image_url: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=1600&q=80',
   starts_at: '2026-07-15T18:00:00Z',
@@ -51,6 +51,12 @@ export const mockEvent = {
   user_id: 'user-001',
   /** Ofrece todo: así se ven las vistas de parking, entradas y catálogo. */
   modules: ['catalogo', 'tickets', 'parking'],
+  /** Mercado Pago conectado: el panel no muestra el aviso de conectar pagos. */
+  has_mp_token: true,
+  has_mp_public_key: true,
+  mp_card_enabled: true,
+  parking_maps_url: 'https://maps.app.goo.gl/estadio-centenario',
+  parking_maps_resolved_url: 'https://www.google.com/maps/place/Estadio+Centenario/@-34.8945,-56.1528,16z',
 }
 
 export const mockCategories = [
@@ -69,7 +75,7 @@ export const mockProducts = [
     category_id: 'cat-1',
     category_name: 'Cervezas & Tragos',
     name: 'Cerveza Rubia 500ml',
-    description: 'Lager bien fría, perfect para el show',
+    description: 'Lager bien fría, ideal para el show',
     price: 1200,
     currency: 'ARS',
     type: 'single' as const,
@@ -380,42 +386,51 @@ export const mockProducts = [
   },
 ]
 
-const makeMockOrder = (
-  n: number,
-  status: 'pending' | 'preparing' | 'ready' | 'delivered',
-  paymentMethod: 'mp' | 'cash' | 'transfer' = 'mp',
-) => ({
-  id: `order-${String(n).padStart(8, '0')}-0000-0000-000000000001`,
-  order_number: n,
-  event_id: MOCK_EVENT_ID,
-  customer_name: ['María García', 'Juan López', 'Ana Martínez', 'Carlos Rodríguez', 'Laura Pérez'][n % 5],
-  status,
-  payment_status: status === 'delivered' ? 'paid' : status === 'pending' ? 'pending' : 'paid',
-  payment_method: paymentMethod,
-  qr_token: `qr-${n}`,
-  total: [3250, 2900, 5600, 1350, 7500][n % 5],
-  items: [
-    {
-      product_id: 'prod-9',
-      name: 'Hamburguesa Clásica',
-      price: 3500,
-      quantity: 1,
-      subtotal: 3500,
-      category_name: 'Comidas',
-    },
-    {
-      product_id: 'prod-5',
-      name: 'Gaseosa 500ml',
-      price: 800,
-      quantity: 1,
-      subtotal: 800,
-      category_name: 'Sin Alcohol',
-    },
+type MockOrderStatus = 'paid' | 'partially_delivered' | 'delivered'
+
+/** Canastas de ejemplo (se elige una por pedido). */
+const MOCK_BASKETS: { product_id: string; name: string; price: number; quantity: number; category_name: string }[][] = [
+  [
+    { product_id: 'prod-1', name: 'Cerveza Rubia 500ml', price: 900, quantity: 2, category_name: 'Cervezas & Tragos' },
+    { product_id: 'prod-13', name: 'Papas Fritas', price: 1400, quantity: 1, category_name: 'Snacks' },
   ],
-  checkout_url: null,
-  created_at: `2026-07-15T${String(10 + n).padStart(2, '0')}:${String(n * 7 % 60).padStart(2, '0')}:00Z`,
-  updated_at: `2026-07-15T${String(10 + n).padStart(2, '0')}:${String(n * 7 % 60).padStart(2, '0')}:00Z`,
-})
+  [{ product_id: 'prod-3', name: 'Fernet con Coca', price: 2500, quantity: 2, category_name: 'Cervezas & Tragos' }],
+  [
+    { product_id: 'prod-9', name: 'Hamburguesa Clásica', price: 3500, quantity: 1, category_name: 'Comidas' },
+    { product_id: 'prod-5', name: 'Gaseosa 500ml', price: 800, quantity: 1, category_name: 'Sin Alcohol' },
+  ],
+  [
+    { product_id: 'prod-2', name: 'IPA Artesanal 500ml', price: 1800, quantity: 3, category_name: 'Cervezas & Tragos' },
+    { product_id: 'prod-14', name: 'Nachos con Queso', price: 2200, quantity: 1, category_name: 'Snacks' },
+  ],
+  [{ product_id: 'prod-6', name: 'Agua Mineral 500ml', price: 800, quantity: 2, category_name: 'Sin Alcohol' }],
+  [
+    { product_id: 'prod-11', name: 'Choripán', price: 2800, quantity: 2, category_name: 'Comidas' },
+    { product_id: 'prod-1', name: 'Cerveza Rubia 500ml', price: 900, quantity: 2, category_name: 'Cervezas & Tragos' },
+  ],
+]
+
+const makeMockOrder = (n: number, status: MockOrderStatus, paymentMethod: 'mp' | 'cash' | 'transfer' = 'mp') => {
+  const items = MOCK_BASKETS[n % MOCK_BASKETS.length].map(i => ({ ...i, subtotal: i.price * i.quantity }))
+  const mins = 17 * 60 + n * 11
+  const hh = String(Math.floor(mins / 60)).padStart(2, '0')
+  const mm = String(mins % 60).padStart(2, '0')
+  return {
+    id: `order-${String(n).padStart(8, '0')}-0000-0000-000000000001`,
+    order_number: n,
+    event_id: MOCK_EVENT_ID,
+    customer_name: '',
+    status,
+    payment_status: 'approved',
+    payment_method: paymentMethod,
+    qr_token: `qr-${n}`,
+    total: items.reduce((s, i) => s + i.subtotal, 0),
+    items,
+    checkout_url: null,
+    created_at: `2026-07-15T${hh}:${mm}:00Z`,
+    updated_at: `2026-07-15T${hh}:${mm}:00Z`,
+  }
+}
 
 const MOCK_CUSTOMERS = [
   ['María García', 'maria.garcia@ejemplo.com'],
@@ -432,13 +447,14 @@ const MOCK_CUSTOMERS = [
 const withCamelCase = (o: ReturnType<typeof makeMockOrder>) => {
   const [name, email] = MOCK_CUSTOMERS[(o.order_number - 1) % MOCK_CUSTOMERS.length]
   const redeemed = o.status === 'delivered'
+  const partial = o.status === 'partially_delivered'
   const items = o.items.map((i, idx) => ({
     ...i,
     id: `${o.id}-item-${idx}`,
     productId: i.product_id,
     categoryName: i.category_name,
-    redeemedQuantity: redeemed ? i.quantity : 0,
-    redeemedAt: redeemed ? o.updated_at : null,
+    redeemedQuantity: redeemed ? i.quantity : partial && idx === 0 ? i.quantity : 0,
+    redeemedAt: redeemed || (partial && idx === 0) ? o.updated_at : null,
   }))
   return {
     ...o,
@@ -457,14 +473,18 @@ const withCamelCase = (o: ReturnType<typeof makeMockOrder>) => {
 }
 
 export const mockOrders = [
-  makeMockOrder(1, 'pending', 'mp'),
-  makeMockOrder(2, 'pending', 'cash'),
-  makeMockOrder(3, 'preparing', 'mp'),
-  makeMockOrder(4, 'preparing', 'transfer'),
-  makeMockOrder(5, 'ready', 'mp'),
+  makeMockOrder(12, 'paid', 'mp'),
+  makeMockOrder(11, 'paid', 'mp'),
+  makeMockOrder(10, 'partially_delivered', 'mp'),
+  makeMockOrder(9, 'paid', 'cash'),
+  makeMockOrder(8, 'delivered', 'mp'),
+  makeMockOrder(7, 'paid', 'transfer'),
   makeMockOrder(6, 'delivered', 'mp'),
-  makeMockOrder(7, 'delivered', 'cash'),
-  makeMockOrder(8, 'pending', 'mp'),
+  makeMockOrder(5, 'delivered', 'cash'),
+  makeMockOrder(4, 'paid', 'mp'),
+  makeMockOrder(3, 'delivered', 'mp'),
+  makeMockOrder(2, 'partially_delivered', 'mp'),
+  makeMockOrder(1, 'delivered', 'mp'),
 ].map(withCamelCase)
 
 export const mockPayments = mockOrders.map((o, i) => ({
@@ -474,10 +494,10 @@ export const mockPayments = mockOrders.map((o, i) => ({
   customer_name: o.customerName,
   amount: o.total,
   currency: 'ARS',
-  status: o.payment_status === 'paid' ? 'approved' : 'pending',
-  provider: o.payment_method === 'mp' ? 'MercadoPago' : null,
+  status: o.payment_status,
+  provider: o.payment_method === 'mp' ? 'MercadoPago' : o.payment_method === 'cash' ? 'cash' : 'transfer',
   channel: o.payment_method,
-  paid_at: o.payment_status === 'paid' ? o.created_at : null,
+  paid_at: o.created_at,
   created_at: o.created_at,
 }))
 
@@ -592,7 +612,7 @@ export const mockStorefront = {
     {
       id: 'prod-1',
       name: 'Cerveza Rubia 500ml',
-      description: 'Lager bien fría, perfect para el show',
+      description: 'Lager bien fría, ideal para el show',
       price: 900,
       listPrice: 1200,
       promoLabel: '25% OFF',
@@ -862,8 +882,8 @@ export const mockTickets = [
 /** Tipos de vehículo (`tickets?kind=parking`). */
 export const mockParkingTickets = [
   { id: 'pk-1', kind: 'parking', icon: 'car', name: 'Auto', description: 'Un auto, válido por todo el evento', price: 8000, currency: 'ARS', stock: 300, sold: 214, reserved: 220, revenue: 1712000, redeemed: 160, sort_order: 0, is_active: true },
-  { id: 'pk-2', kind: 'parking', icon: 'truck', name: 'Camioneta', description: 'Pick-up o utilitario', price: 11000, currency: 'ARS', stock: 80, sold: 52, reserved: 55, revenue: 572000, redeemed: 31, sort_order: 1, is_active: true },
-  { id: 'pk-3', kind: 'parking', icon: 'bike', name: 'Moto', description: '', price: 4000, currency: 'ARS', stock: null, sold: 96, reserved: 96, revenue: 384000, redeemed: 70, sort_order: 2, is_active: true },
+  { id: 'pk-2', kind: 'parking', icon: 'van', name: 'Camioneta', description: 'Pick-up o utilitario', price: 11000, currency: 'ARS', stock: 80, sold: 52, reserved: 55, revenue: 572000, redeemed: 31, sort_order: 1, is_active: true },
+  { id: 'pk-3', kind: 'parking', icon: 'motorcycle', name: 'Moto', description: '', price: 4000, currency: 'ARS', stock: null, sold: 96, reserved: 96, revenue: 384000, redeemed: 70, sort_order: 2, is_active: true },
 ]
 
 /** Cortesías ya generadas (las nuevas se suman arriba mientras corre el servidor). */

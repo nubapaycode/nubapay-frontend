@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Lightbulb, MapPin, ShieldCheck } from 'lucide-react'
 
+import { DocText } from '@/components/organizer/docs/DocText'
 import { DocThumb } from '@/components/organizer/docs/DocThumb'
 import { DocStepList } from '@/components/organizer/docs/DocStepList'
 import { DocWalkthrough } from '@/components/organizer/docs/DocWalkthrough'
@@ -15,7 +16,7 @@ function groupLabel(a: DocArticle) {
 
 function SectionTitle({ id, children }: { id: string; children: React.ReactNode }) {
   return (
-    <h2 id={id} className="mb-4 scroll-mt-8 text-[17px] font-semibold tracking-[-0.02em] text-gray-900">
+    <h2 id={id} className="mb-4 scroll-mt-24 text-[17px] font-medium tracking-[-0.02em] text-gray-900">
       {children}
     </h2>
   )
@@ -36,7 +37,7 @@ function RelatedCard({ eventId, slug }: { eventId?: string; slug: string }) {
         </span>
       ) : null}
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] font-semibold text-gray-900">{a.title}</span>
+        <span className="block truncate text-[13px] font-medium text-gray-900">{a.title}</span>
         <span className="block truncate text-[12px] text-gray-500">{a.summary}</span>
       </span>
       <ArrowRight size={14} className="shrink-0 text-gray-300 transition-transform group-hover:translate-x-0.5 group-hover:text-gray-500" aria-hidden />
@@ -48,46 +49,53 @@ export function DocArticleView({ eventId, slug }: { eventId?: string; slug: stri
   const article = getDocArticle(slug)
   if (!article) return null
   const { prev, next } = getAdjacentArticles(slug)
-
+  const toc = [
+    { id: 'como-funciona', label: 'Cómo funciona' },
+    article.notes?.length ? { id: 'a-tener-en-cuenta', label: 'A tener en cuenta' } : null,
+    article.tips?.length ? { id: 'consejos', label: 'Consejos' } : null,
+    article.related?.length ? { id: 'relacionadas', label: 'Guías relacionadas' } : null,
+  ].filter((x): x is { id: string; label: string } => x !== null)
 
   return (
-    <DocsShell eventId={eventId} activeSlug={slug}>
-      <div>
-        <article className="min-w-0 max-w-[1040px]">
-          <header className="mb-6">
-            <p className="mb-2 text-[12px] text-gray-400">
-              <Link href={docsHref(undefined, eventId)} className="hover:text-gray-700">Documentación</Link>
-              <span className="mx-1.5" aria-hidden>/</span>
-              {groupLabel(article)}
-            </p>
-            <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.035em] text-gray-900 sm:text-[32px]">
-              {article.title}
-            </h1>
-            <p className="mt-2 max-w-[60ch] text-[15px] leading-relaxed text-gray-500">{article.summary}</p>
+    <DocsShell eventId={eventId} activeSlug={slug} crumbs={[groupLabel(article), article.title]}>
+      <div className="grid grid-cols-1 gap-10 xl:grid-cols-[minmax(0,1fr)_180px]">
+        <article className="min-w-0">
+          <header className="mb-8">
+            <h1 className="text-[30px] font-medium leading-tight tracking-[-0.035em] text-gray-900">{article.title}</h1>
+            <p className="mt-2 max-w-[62ch] text-[15px] leading-relaxed text-gray-500">{article.summary}</p>
 
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              {article.location ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-2.5 py-1 text-[12px] text-gray-600">
-                  <MapPin size={12} strokeWidth={2} className="text-gray-400" aria-hidden />
-                  {article.location}
-                </span>
-              ) : null}
-              {article.access ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-2.5 py-1 text-[12px] text-gray-600">
-                  <ShieldCheck size={12} strokeWidth={2} className="text-gray-400" aria-hidden />
-                  {article.access}
-                </span>
-              ) : null}
-              {article.toolPath && eventId ? (
-                <Link
-                  href={`/eventos/${eventId}/${article.toolPath}`}
-                  className="inline-flex items-center gap-1 rounded-full bg-gray-900 px-3 py-1 text-[12px] font-semibold text-white transition-colors hover:bg-gray-800"
-                >
-                  Abrir {article.title.toLowerCase()}
-                  <ArrowUpRight size={13} aria-hidden />
-                </Link>
-              ) : null}
-            </div>
+            {article.location || article.access || (article.toolPath && eventId) ? (
+              <div className="mt-5 flex flex-wrap items-stretch gap-2">
+                {article.location ? (
+                  <div className="flex items-center gap-2.5 rounded-xl border border-gray-200 px-3 py-2">
+                    <MapPin size={14} strokeWidth={1.75} className="shrink-0 text-gray-400" aria-hidden />
+                    <span className="leading-tight">
+                      <span className="block text-[11.5px] text-gray-400">Dónde está</span>
+                      <span className="block text-[13px] text-gray-800"><DocText text={article.location} /></span>
+                    </span>
+                  </div>
+                ) : null}
+                {article.access ? (
+                  <div className="flex items-center gap-2.5 rounded-xl border border-gray-200 px-3 py-2">
+                    <ShieldCheck size={14} strokeWidth={1.75} className="shrink-0 text-gray-400" aria-hidden />
+                    <span className="leading-tight">
+                      <span className="block text-[11.5px] text-gray-400">Quién la usa</span>
+                      <span className="block text-[13px] text-gray-800">{article.access}</span>
+                    </span>
+                  </div>
+                ) : null}
+                {article.toolPath && eventId ? (
+                  <Link
+                    href={`/eventos/${eventId}/${article.toolPath}`}
+                    className="inline-flex items-center gap-1.5 self-center rounded-[10px] px-3.5 py-2 text-[13px] font-medium text-gray-900 transition-[filter] hover:brightness-95"
+                    style={{ backgroundColor: 'var(--organizer-accent, #C6FF00)' }}
+                  >
+                    Abrir en el panel
+                    <ArrowUpRight size={14} aria-hidden />
+                  </Link>
+                ) : null}
+              </div>
+            ) : null}
           </header>
 
           <section className="mb-10">
@@ -96,7 +104,7 @@ export function DocArticleView({ eventId, slug }: { eventId?: string; slug: stri
               <>
                 <DocWalkthrough key={article.slug} steps={article.steps} />
                 <p className="mt-2 text-[12px] text-gray-400">
-                  Tocá un paso o usá las flechas ← → para avanzar. Las capturas usan datos de ejemplo.
+                  Tocá un paso o usá las flechas <ArrowLeft size={12} className="inline-block align-[-1px]" aria-label="izquierda" /> <ArrowRight size={12} className="inline-block align-[-1px]" aria-label="derecha" /> para avanzar. Las capturas usan datos de ejemplo.
                 </p>
               </>
             ) : (
@@ -111,7 +119,7 @@ export function DocArticleView({ eventId, slug }: { eventId?: string; slug: stri
                 {article.notes.map(n => (
                   <li key={n} className="flex gap-3 text-[14px] leading-relaxed text-gray-600">
                     <span className="mt-[9px] size-1.5 shrink-0 rounded-full bg-gray-300" aria-hidden />
-                    <span className="max-w-[68ch]">{n}</span>
+                    <span className="max-w-[68ch]"><DocText text={n} /></span>
                   </li>
                 ))}
               </ul>
@@ -125,7 +133,7 @@ export function DocArticleView({ eventId, slug }: { eventId?: string; slug: stri
                 {article.tips.map(t => (
                   <div key={t} className="flex gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 text-[14px] leading-relaxed text-gray-700">
                     <Lightbulb size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-amber-500" aria-hidden />
-                    <span>{t}</span>
+                    <span><DocText text={t} /></span>
                   </div>
                 ))}
               </div>
@@ -149,7 +157,7 @@ export function DocArticleView({ eventId, slug }: { eventId?: string; slug: stri
                 <span className="flex items-center gap-1 text-[12px] text-gray-400">
                   <ArrowLeft size={12} aria-hidden /> Anterior
                 </span>
-                <span className="mt-0.5 block truncate text-[14px] font-semibold text-gray-900">{prev.title}</span>
+                <span className="mt-0.5 block truncate text-[14px] font-medium text-gray-900">{prev.title}</span>
               </Link>
             ) : <span className="hidden sm:block" />}
             {next ? (
@@ -157,12 +165,27 @@ export function DocArticleView({ eventId, slug }: { eventId?: string; slug: stri
                 <span className="flex items-center justify-end gap-1 text-[12px] text-gray-400">
                   Siguiente <ArrowRight size={12} aria-hidden />
                 </span>
-                <span className="mt-0.5 block truncate text-[14px] font-semibold text-gray-900">{next.title}</span>
+                <span className="mt-0.5 block truncate text-[14px] font-medium text-gray-900">{next.title}</span>
               </Link>
             ) : null}
           </nav>
         </article>
 
+        <aside className="hidden xl:block" aria-label="En esta guía">
+          <div className="sticky top-[92px]">
+            <p className="mb-2 text-[12px] text-gray-400">En esta guía</p>
+            <ul className="space-y-1 border-l border-gray-200">
+              {toc.map(t => (
+                <li key={t.id}>
+                  <a href={`#${t.id}`} className="-ml-px block border-l border-transparent py-1 pl-3 text-[13px] text-gray-500 transition-colors hover:border-gray-900 hover:text-gray-900">
+                    {t.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-6 text-[12px] text-gray-400">{article.steps.length} {article.steps.length === 1 ? 'paso' : 'pasos'}</p>
+          </div>
+        </aside>
       </div>
     </DocsShell>
   )

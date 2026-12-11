@@ -18,7 +18,7 @@ export function ParkingOwnerSubTabs({ tabs, label }: { tabs: { href: string; lab
             href={t.href}
             aria-current={active ? 'page' : undefined}
             className={cn(
-              'rounded-lg px-3.5 py-1.5 text-[13px] font-semibold transition-colors',
+              'rounded-lg px-3.5 py-1.5 text-[13px] font-medium transition-colors',
               active ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-900',
             )}
           >

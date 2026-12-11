@@ -14,17 +14,32 @@ describe('organizerDocs', () => {
     }
   })
 
-  it('arrepentimientos y dominio propio están documentados, sin capturas', () => {
-    for (const slug of ['arrepentimientos', 'dominio-propio']) {
-      const a = getDocArticle(slug)
-      expect(a?.steps.length).toBeGreaterThan(0)
-      expect(isIllustrated(a!.steps)).toBe(false)
-    }
-    expect(getDocArticle('arrepentimientos')?.toolPath).toBe('arrepentimientos')
+  it('dominio propio queda como lista de pasos, sin capturas', () => {
+    const a = getDocArticle('dominio-propio')
+    expect(a?.steps.length).toBeGreaterThan(0)
+    expect(isIllustrated(a!.steps)).toBe(false)
   })
 
   it('el resto de las guías sigue siendo ilustrada', () => {
-    const text = new Set(['arrepentimientos', 'dominio-propio'])
-    for (const a of DOC_ARTICLES.filter(x => !text.has(x.slug))) expect(isIllustrated(a.steps)).toBe(true)
+    for (const a of DOC_ARTICLES.filter(x => x.slug !== 'dominio-propio')) expect(isIllustrated(a.steps)).toBe(true)
+  })
+
+  it('cada guía del panel tiene su herramienta y los grupos siguen la barra lateral', () => {
+    expect(getDocArticle('arrepentimientos')?.toolPath).toBe('arrepentimientos')
+    expect(getDocArticle('parking-reservas')?.toolPath).toBe('reservas-parking')
+    expect(getDocArticle('comision')?.group).toBe('cobros')
+    expect(getDocArticle('link-catalogo')).toBeUndefined()
+  })
+
+  it('los puntos marcados caen dentro de la captura', () => {
+    for (const a of DOC_ARTICLES) {
+      for (const st of a.steps) {
+        if (!st.spot) continue
+        expect(st.spot.x).toBeGreaterThanOrEqual(0)
+        expect(st.spot.x).toBeLessThanOrEqual(100)
+        expect(st.spot.y).toBeGreaterThanOrEqual(0)
+        expect(st.spot.y).toBeLessThanOrEqual(100)
+      }
+    }
   })
 })

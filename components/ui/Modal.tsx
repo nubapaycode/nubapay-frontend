@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
+import { OverlayBackdrop } from '@/components/ui/OverlayBackdrop'
 import { cn } from '@/lib/utils'
 
 interface ModalProps {
@@ -34,16 +35,16 @@ export function Modal({ isOpen, onClose, title, className, containerClassName, c
       )}
       onClick={onClose}
     >
-      <div className="fixed inset-0 bg-black/50" />
+      <OverlayBackdrop placement="center" />
       <div
         className={cn(
-          'relative z-10 w-full max-w-md rounded-t-2xl bg-white p-6 shadow-xl sm:rounded-2xl',
+          'relative z-10 w-full max-w-md rounded-t-2xl border border-line bg-white p-6 shadow-[0_24px_64px_-16px_rgba(16,24,40,0.3)] sm:rounded-2xl',
           className
         )}
         onClick={(e) => e.stopPropagation()}
       >
         {title && (
-          <h2 className="mb-4 text-lg font-semibold text-gray-900">{title}</h2>
+          <h2 className="mb-4 text-lg font-medium text-gray-900">{title}</h2>
         )}
         {children}
       </div>

@@ -331,7 +331,7 @@ export function CheckoutView({
               animation: 'spin 0.75s linear infinite',
             }}
           />
-          <p className="text-[14px] font-semibold" style={{ color: BUYER_COLORS.text }}>
+          <p className="text-[14px] font-medium" style={{ color: BUYER_COLORS.text }}>
             Procesando tu pedido...
           </p>
           <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
@@ -360,7 +360,7 @@ export function CheckoutView({
           </svg>
         </button>
         <span
-          className="absolute left-1/2 -translate-x-1/2 text-[16px] font-semibold tracking-tight"
+          className="absolute left-1/2 -translate-x-1/2 text-[16px] font-medium tracking-tight"
           style={{ color: BUYER_COLORS.text, letterSpacing: '-0.02em' }}
         >
           Confirmar pedido
@@ -372,7 +372,7 @@ export function CheckoutView({
 
         {!paymentsEnabled && (
           <div
-            className="rounded-[14px] px-4 py-3 text-center text-[13px] font-semibold"
+            className="rounded-[14px] px-4 py-3 text-center text-[13px] font-medium"
             style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', color: '#DC2626' }}
           >
             {purchaseClosed
@@ -382,7 +382,7 @@ export function CheckoutView({
         )}
 
         {/* Tu pedido */}
-        <p className="text-[18px] font-semibold" style={{ color: BUYER_COLORS.text }}>Tu pedido</p>
+        <p className="text-[18px] font-medium" style={{ color: BUYER_COLORS.text }}>Tu pedido</p>
 
         {displayItems.length === 0 ? (
           <p className="text-[14px]" style={{ color: BUYER_COLORS.muted }}>No tenés items en el carrito</p>
@@ -397,16 +397,16 @@ export function CheckoutView({
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <span
-                      className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-[8px] text-[13px] font-semibold"
+                      className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-[8px] text-[13px] font-medium"
                       style={{ background: BUYER_COLORS.subtleFill, color: BUYER_COLORS.text }}
                     >
                       {item.quantity}
                     </span>
-                    <span className="truncate text-[14px] font-semibold" style={{ color: BUYER_COLORS.text }}>
+                    <span className="truncate text-[14px] font-medium" style={{ color: BUYER_COLORS.text }}>
                       {item.name}
                     </span>
                   </div>
-                  <span className="ml-3 flex-shrink-0 text-[14px] font-semibold" style={{ color: BUYER_COLORS.text }}>
+                  <span className="ml-3 flex-shrink-0 text-[14px] font-medium" style={{ color: BUYER_COLORS.text }}>
                     {formatPrice(item.price * item.quantity)}
                   </span>
                 </div>
@@ -425,7 +425,7 @@ export function CheckoutView({
               )}
               <div className="flex items-center justify-between">
                 <span className="text-[14px]" style={{ color: BUYER_COLORS.muted }}>Cargo por servicio</span>
-                <span className="text-[14px] font-semibold" style={{ color: '#22C55E' }}>Gratis</span>
+                <span className="text-[14px] font-medium" style={{ color: '#22C55E' }}>Gratis</span>
               </div>
             </div>
           </>
@@ -435,7 +435,7 @@ export function CheckoutView({
         <div>
           <label
             htmlFor="checkout-name"
-            className="mb-3 block text-[18px] font-semibold"
+            className="mb-3 block text-[18px] font-medium"
             style={{ color: BUYER_COLORS.text }}
           >
             Tu nombre
@@ -464,7 +464,7 @@ export function CheckoutView({
         <div>
           <label
             htmlFor="checkout-email"
-            className="mb-3 block text-[18px] font-semibold"
+            className="mb-3 block text-[18px] font-medium"
             style={{ color: BUYER_COLORS.text }}
           >
             Tu email
@@ -492,7 +492,7 @@ export function CheckoutView({
         {/* WhatsApp: solo si el organizador lo tiene activo. El QR se manda siempre, sin preguntar. */}
         {whatsappEnabled && (
           <div>
-            <label htmlFor="checkout-phone" className="mb-3 block text-[18px] font-semibold" style={{ color: BUYER_COLORS.text }}>
+            <label htmlFor="checkout-phone" className="mb-3 block text-[18px] font-medium" style={{ color: BUYER_COLORS.text }}>
               Tu teléfono de WhatsApp
             </label>
             <input
@@ -520,7 +520,7 @@ export function CheckoutView({
 
         {/* Método de pago */}
         <div>
-          <p className="mb-3 text-[18px] font-semibold" style={{ color: BUYER_COLORS.text }}>
+          <p className="mb-3 text-[18px] font-medium" style={{ color: BUYER_COLORS.text }}>
             Método de pago
           </p>
           <div className="grid gap-2" style={{ gridAutoRows: '1fr' }}>
@@ -554,7 +554,7 @@ export function CheckoutView({
                     {method.icon}
                   </span>
                   <div className="flex-1 min-w-0">
-                    <p className="text-[15px] font-semibold tracking-tight" style={{ color: BUYER_COLORS.text }}>
+                    <p className="text-[15px] font-medium tracking-tight" style={{ color: BUYER_COLORS.text }}>
                       {method.label}
                     </p>
                     {method.sub && (
@@ -595,16 +595,16 @@ export function CheckoutView({
           {serviceFee > 0 && (
             <div className="mb-2 flex items-center justify-between text-[14px]" style={{ color: BUYER_COLORS.muted }}>
               <span>Costo de servicio</span>
-              <span className="font-semibold">{formatPrice(serviceFee)}</span>
+              <span className="font-medium">{formatPrice(serviceFee)}</span>
             </div>
           )}
           <div className="mb-3 flex items-end justify-between">
-            <span className="text-[22px] font-semibold" style={{ color: '#000000' }}>Total</span>
+            <span className="text-[22px] font-medium" style={{ color: '#000000' }}>Total</span>
             <div className="flex flex-col items-end">
               {hasDiscount && (
                 <div className="flex items-center gap-2">
                   <span
-                    className="flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12px] font-semibold"
+                    className="flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12px] font-medium"
                     style={{ background: '#CAFF00', color: '#000000' }}
                   >
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -618,12 +618,12 @@ export function CheckoutView({
                     </svg>
                     Ahorrás {formatPrice(listTotal - total)}
                   </span>
-                  <span className="text-[14px] font-semibold line-through" style={{ color: BUYER_COLORS.muted }}>
+                  <span className="text-[14px] font-medium line-through" style={{ color: BUYER_COLORS.muted }}>
                     {formatPrice(listTotal)}
                   </span>
                 </div>
               )}
-              <span className="text-[22px] font-semibold tracking-tight" style={{ color: BUYER_COLORS.text, letterSpacing: '-0.03em' }}>
+              <span className="text-[22px] font-medium tracking-tight" style={{ color: BUYER_COLORS.text, letterSpacing: '-0.03em' }}>
                 {formatPrice(grandTotal)}
               </span>
             </div>
@@ -632,7 +632,7 @@ export function CheckoutView({
             type="button"
             onClick={handleConfirm}
             disabled={displayItems.length === 0 || loading || !paymentsEnabled || noPaymentMethods}
-            className="flex h-[54px] w-full items-center justify-center rounded-full text-[17px] font-semibold tracking-tight transition-opacity active:opacity-85 disabled:opacity-40"
+            className="flex h-[54px] w-full items-center justify-center rounded-full text-[17px] font-medium tracking-tight transition-opacity active:opacity-85 disabled:opacity-40"
             style={{
               background: BUYER_COLORS.accent,
               color: BUYER_COLORS.accentText,

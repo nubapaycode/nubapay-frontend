@@ -8,6 +8,7 @@ import { Money, formatCount } from '@/components/organizer/dashboard/AnimatedNum
 import { FilterChip, PAYMENT_CONFIG } from '@/components/organizer/dashboard/Panels'
 import { FilterMenu } from '@/components/organizer/orders/FilterMenu'
 import { relativeTime } from '@/components/organizer/orders/orderUi'
+import { SortMenu } from '@/components/organizer/orders/SortMenu'
 import { PaginationBar } from '@/components/ui/PaginationBar'
 import {
   fetchWorkspacePayments,
@@ -17,6 +18,9 @@ import {
 } from '@/lib/organizerWorkspace'
 import { formatArDateTime } from '@/lib/dateTime'
 import { cn } from '@/lib/utils'
+import { usePageTitleClass } from '@/components/organizer/PageTitleContext'
+import { SkeletonRegion, TableSkeleton, ToolbarSkeleton } from '@/components/organizer/skeletons'
+import { Skeleton } from '@/components/ui/Skeleton'
 
 const PAGE_SIZE = 20
 
@@ -46,17 +50,33 @@ function providerLabel(provider: string | null | undefined) {
   return provider ?? ''
 }
 
-function PaymentsSkeleton() {
+function PaymentsSkeleton({ pageTitleClass }: { pageTitleClass: string }) {
   return (
-    <div aria-busy="true">
-      <p className="sr-only">Cargando pagos…</p>
+    <SkeletonRegion label="Cargando pagos">
+      <Skeleton className={`mb-5 h-7 w-24 ${pageTitleClass}`} />
       <div className="mb-5 grid gap-3 sm:grid-cols-3">
         {[0, 1, 2].map(i => (
-          <div key={i} className="h-[88px] animate-pulse rounded-2xl bg-gray-100" />
+          <div key={i} className="rounded-2xl border border-gray-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+            <Skeleton className="h-3 w-20" />
+            <Skeleton className="mt-2.5 h-[22px] w-24" />
+            <Skeleton className="mt-2 h-3 w-36" />
+          </div>
         ))}
       </div>
-      <div className="h-80 animate-pulse rounded-2xl bg-gray-100" />
-    </div>
+      <ToolbarSkeleton className="mb-3" buttons={['w-20', 'w-20', 'w-36']} />
+      <TableSkeleton
+        grid="md:grid-cols-[120px_minmax(160px,1fr)_minmax(150px,1fr)_120px_110px]"
+        rows={8}
+        header={['w-10', 'w-12', 'w-10', 'w-10', 'w-10']}
+        cells={[
+          { type: 'pill', w: ['w-20', 'w-16'] },
+          { type: 'stack', w: ['w-10', 'w-12'], w2: ['w-20', 'w-16', 'w-24'] },
+          { type: 'text', w: ['w-24', 'w-20'] },
+          { type: 'text', w: 'w-10', align: 'right' },
+          { type: 'text', w: 'w-20', align: 'right' },
+        ]}
+      />
+    </SkeletonRegion>
   )
 }
 
@@ -71,6 +91,7 @@ export function PaymentsView({
   /** Filtros extra al lado del buscador (ej. el evento, en el panel del estacionamiento). */
   filterSlot?: React.ReactNode
 }) {
+  const pageTitleClass = usePageTitleClass()
   const [rows, setRows] = useState<WorkspacePayment[]>([])
   const [summary, setSummary] = useState<PaymentsSummary | null>(null)
   const [page, setPage] = useState(1)
@@ -139,7 +160,7 @@ export function PaymentsView({
   const hasFilters = Boolean(q || statusFilter.length || channelFilter.length)
   const ordersHref = (orderId: string) => `${ordersPath ?? `/eventos/${eventId}/pedidos`}?pedido=${orderId}`
 
-  if (loading) return <PaymentsSkeleton />
+  if (loading) return <PaymentsSkeleton pageTitleClass={pageTitleClass} />
 
   const cards: { key: 'approved' | 'pending' | 'rejected'; label: string; hint: string }[] = [
     { key: 'approved', label: 'Cobrado', hint: 'pagos aprobados' },
@@ -155,10 +176,7 @@ export function PaymentsView({
         @media (prefers-reduced-motion: reduce) { .nb-pop { animation: none; } }
       `}</style>
 
-      <header className="mb-5">
-        <h1 className="text-[26px] font-semibold tracking-tight text-gray-900">Pagos</h1>
-        <p className="mt-1 text-[13px] text-gray-500">Cada cobro del evento, con su estado y el pedido al que pertenece.</p>
-      </header>
+      <h1 className={`mb-5 text-[26px] font-medium tracking-tight text-gray-900 ${pageTitleClass}`}>Pagos</h1>
 
       {/* Resumen por estado: cada tarjeta filtra la tabla */}
       {summary && (
@@ -177,11 +195,11 @@ export function PaymentsView({
                   active ? 'border-gray-900 ring-1 ring-gray-900' : 'border-gray-200/80 hover:border-gray-300',
                 )}
               >
-                <span className="flex items-center gap-2 text-[12px] font-semibold text-gray-500">
+                <span className="flex items-center gap-2 text-[12px] font-medium text-gray-500">
                   <span className={cn('size-1.5 rounded-full', STATUS_UI[c.key].dot)} aria-hidden />
                   {c.label}
                 </span>
-                <Money value={s.amount} className="mt-1.5 block text-[22px] font-semibold tracking-tight tabular-nums text-gray-900" />
+                <Money value={s.amount} className="mt-1.5 block text-[22px] font-medium tracking-tight tabular-nums text-gray-900" />
                 <span className="mt-0.5 block text-[12px] text-gray-400">
                   {formatCount(s.count)} {s.count === 1 ? 'pago' : 'pagos'} · {c.hint}
                 </span>
@@ -219,23 +237,7 @@ export function PaymentsView({
           selected={channelFilter}
           onChange={setChannelF}
         />
-        <label className="relative">
-          <span className="sr-only">Ordenar</span>
-          <select
-            value={sort}
-            onChange={e => setSortF(e.target.value as PaymentsSort)}
-            className="h-9 appearance-none rounded-xl border border-gray-200 bg-white pl-3 pr-8 text-[13px] font-semibold text-gray-700 shadow-[0_1px_2px_rgba(16,24,40,0.04)] outline-none hover:border-gray-300 focus:border-gray-400"
-          >
-            {SORT_OPTIONS.map(o => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-          <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-gray-400" aria-hidden>
-            ▼
-          </span>
-        </label>
+        <SortMenu value={sort} options={SORT_OPTIONS} onChange={setSortF} />
       </div>
 
       {(statusFilter.length > 0 || channelFilter.length > 0) && (
@@ -257,18 +259,18 @@ export function PaymentsView({
       {error && <div className="mb-3 rounded-xl border border-red-100 bg-red-50/70 px-4 py-2.5 text-[13px] text-red-700">{error}</div>}
 
       {rows.length === 0 ? (
-        <div className="rounded-2xl border border-gray-200/80 bg-white px-6 py-14 text-center">
+        <div className="rounded-2xl border border-line bg-white px-6 py-14 text-center shadow-card">
           <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-gray-50 text-gray-400">
             <CreditCard size={22} strokeWidth={1.5} aria-hidden />
           </div>
-          <p className="text-[15px] font-semibold text-gray-900">{hasFilters ? 'Sin resultados' : 'Sin pagos registrados'}</p>
+          <p className="text-[15px] font-medium text-gray-900">{hasFilters ? 'Sin resultados' : 'Sin pagos registrados'}</p>
           <p className="mt-1 text-[13px] text-gray-500">
             {hasFilters ? 'Probá con otros filtros.' : 'Los cobros del evento aparecerán acá una vez que se procesen.'}
           </p>
         </div>
       ) : (
-        <div className={cn('overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-opacity', refreshing && 'opacity-70')}>
-          <div className="hidden grid-cols-[120px_minmax(160px,1fr)_minmax(150px,1fr)_120px_110px] gap-3 border-b border-gray-100 bg-gray-50/70 px-4 py-2.5 text-[11px] font-semibold text-gray-400 md:grid">
+        <div className={cn('overflow-hidden rounded-2xl border border-line bg-white transition-opacity shadow-card', refreshing && 'opacity-70')}>
+          <div className="hidden grid-cols-[120px_minmax(160px,1fr)_minmax(150px,1fr)_120px_110px] gap-3 border-b border-gray-100 bg-gray-50/70 px-4 py-2.5 text-[11px] font-medium text-gray-400 md:grid">
             <span>Estado</span>
             <span>Pedido</span>
             <span>Medio</span>
@@ -288,7 +290,7 @@ export function PaymentsView({
                     className="group grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 px-4 py-3 transition-colors hover:bg-gray-50/70 md:grid-cols-[120px_minmax(160px,1fr)_minmax(150px,1fr)_120px_110px] md:gap-y-0"
                   >
                     <span>
-                      <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold', st.badge)}>
+                      <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium', st.badge)}>
                         <span className={cn('size-1.5 rounded-full', st.dot)} aria-hidden />
                         {st.label}
                       </span>
@@ -296,16 +298,16 @@ export function PaymentsView({
                     <span className="justify-self-end text-right md:hidden">
                       <Money
                         value={row.amount}
-                        className={cn('text-[14px] font-semibold tabular-nums', row.status === 'rejected' ? 'text-gray-400 line-through' : 'text-gray-900')}
+                        className={cn('text-[14px] font-medium tabular-nums', row.status === 'rejected' ? 'text-gray-400 line-through' : 'text-gray-900')}
                       />
                     </span>
                     <span className="min-w-0">
-                      <span className="flex items-center gap-1 text-[13px] font-semibold text-gray-900">
+                      <span className="flex items-center gap-1 text-[13px] font-medium text-gray-900">
                         {row.order_number != null ? `#${row.order_number}` : `#${row.order_id.slice(0, 8).toUpperCase()}`}
                         <ArrowUpRight size={13} strokeWidth={2} className="text-gray-300 transition-colors group-hover:text-gray-900" aria-hidden />
                       </span>
                       {row.customer_name && <span className="block truncate text-[12px] text-gray-500">{row.customer_name}</span>}
-                      {row.event_name && <span className="block truncate text-[11px] font-semibold text-gray-500">{row.event_name}</span>}
+                      {row.event_name && <span className="block truncate text-[11px] font-medium text-gray-500">{row.event_name}</span>}
                     </span>
                     <span className="flex min-w-0 items-center gap-2 text-[13px] text-gray-700 max-md:justify-self-end">
                       {ch && <span className="size-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: ch.color }} aria-hidden />}
@@ -317,7 +319,7 @@ export function PaymentsView({
                     <span className="hidden text-right md:block">
                       <Money
                         value={row.amount}
-                        className={cn('text-[13px] font-semibold tabular-nums', row.status === 'rejected' ? 'text-gray-400 line-through' : 'text-gray-900')}
+                        className={cn('text-[13px] font-medium tabular-nums', row.status === 'rejected' ? 'text-gray-400 line-through' : 'text-gray-900')}
                       />
                     </span>
                     <span

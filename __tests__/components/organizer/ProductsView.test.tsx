@@ -147,7 +147,7 @@ describe('ProductsView', () => {
   it('muestra los nombres de los productos del catálogo', async () => {
     render(<ProductsView eventId={eventId} />)
     await waitFor(() => {
-      expect(screen.queryByText('Cargando catálogo…')).not.toBeInTheDocument()
+      expect(screen.queryByRole('status', { name: 'Cargando catálogo' })).not.toBeInTheDocument()
     })
     expect(screen.getByText('Gaseosa 500ml')).toBeInTheDocument()
     expect(screen.getByText('Agua Mineral 500ml')).toBeInTheDocument()
@@ -156,7 +156,7 @@ describe('ProductsView', () => {
   it('muestra los combos del catálogo', async () => {
     render(<ProductsView eventId={eventId} />)
     await waitFor(() => {
-      expect(screen.queryByText('Cargando catálogo…')).not.toBeInTheDocument()
+      expect(screen.queryByRole('status', { name: 'Cargando catálogo' })).not.toBeInTheDocument()
     })
     await userEvent.click(screen.getByRole('tab', { name: 'Combos' }))
     expect(screen.getByText('Combo Clásico')).toBeInTheDocument()
@@ -166,7 +166,7 @@ describe('ProductsView', () => {
   it('al desactivar un producto cambia su estado a no disponible', async () => {
     render(<ProductsView eventId={eventId} />)
     await waitFor(() => {
-      expect(screen.queryByText('Cargando catálogo…')).not.toBeInTheDocument()
+      expect(screen.queryByRole('status', { name: 'Cargando catálogo' })).not.toBeInTheDocument()
     })
     const checkboxes = screen.getAllByRole('checkbox')
     const firstProductActiveToggle = checkboxes[2]

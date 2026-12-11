@@ -1,6 +1,7 @@
 'use client'
 
-import { ArrowRight, CalendarDays, Clock3, CornerDownLeft, Download, Hash, Search } from 'lucide-react'
+import { OverlayBackdrop } from '@/components/ui/OverlayBackdrop'
+import { ArrowDown, ArrowRight, ArrowUp, CalendarDays, Clock3, CornerDownLeft, Download, Hash, Search } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
@@ -10,6 +11,7 @@ import { visibleNavItems } from '@/components/organizer/EventOrganizerSidebar'
 import { itemsSummary } from '@/components/organizer/orders/orderUi'
 import type { OrganizerStaffTools } from '@/lib/authSession'
 import { downloadOrdersCsv, fetchWorkspaceOrders } from '@/lib/organizerWorkspace'
+import { visibleSectionTabs } from '@/lib/organizerWorkspaceSections'
 import { cn } from '@/lib/utils'
 import type { Order } from '@/types'
 
@@ -124,7 +126,7 @@ export function CommandPalette({
       label: `${o.orderNumber != null ? `#${o.orderNumber}` : 'Pedido'} · ${o.customerName || 'Sin nombre'}`,
       hint: itemsSummary(o),
       icon: <Hash size={15} strokeWidth={1.75} />,
-      right: <Money value={o.total} className="text-[12px] font-semibold tabular-nums text-gray-700" />,
+      right: <Money value={o.total} className="text-[12px] font-medium tabular-nums text-gray-700" />,
       run: () => {
         if (pathname === ordersPath) {
           setOpen(false)
@@ -134,14 +136,31 @@ export function CommandPalette({
     }))
 
     const navCmds: Command[] = [
-      ...visibleNavItems(basePath, tools, membership, modules).map(item => ({
-        id: `nav-${item.href}`,
-        group: 'Ir a' as const,
-        label: item.label,
-        icon: item.icon,
-        keywords: item.group,
-        run: () => go(item.href),
-      })),
+      ...visibleNavItems(basePath, tools, membership, modules).flatMap(item => {
+        const cmd: Command = {
+          id: `nav-${item.href}`,
+          group: 'Ir a',
+          label: item.label,
+          icon: item.icon,
+          keywords: item.group,
+          run: () => go(item.href),
+        }
+        if (!item.section) return [cmd]
+        // Las pestañas de la sección (Tickets, Equipo, Arrepentimientos…) también son destinos.
+        const tabs = visibleSectionTabs(item.section, { membership, tools, modules })
+          .map(tab => ({ tab, href: `${basePath}/${tab.segment}` }))
+          .filter(({ href }) => href !== item.href)
+          .map(({ tab, href }): Command => ({
+            id: `nav-${href}`,
+            group: 'Ir a',
+            label: tab.label,
+            hint: item.label,
+            icon: <tab.icon size={16} strokeWidth={1.75} className="shrink-0" aria-hidden />,
+            keywords: item.label,
+            run: () => go(href),
+          }))
+        return [cmd, ...tabs]
+      }),
       {
         id: 'nav-events',
         group: 'Ir a',
@@ -209,8 +228,9 @@ export function CommandPalette({
         type="button"
         aria-label="Cerrar buscador"
         onClick={close}
-        className="nb-cmd-fade absolute inset-0 cursor-default bg-gray-900/25 backdrop-blur-[2px]"
+        className="nb-cmd-fade absolute inset-0 cursor-default bg-gray-900/10"
       />
+      <OverlayBackdrop placement="top" tint={false} className="nb-cmd-fade" />
       <style>{`
         @keyframes nb-cmd-fade { from { opacity: 0; } to { opacity: 1; } }
         @keyframes nb-cmd-in { from { opacity: 0; transform: translateY(-8px) scale(0.98); } to { opacity: 1; transform: none; } }
@@ -256,7 +276,7 @@ export function CommandPalette({
             className="h-14 min-w-0 flex-1 bg-transparent text-[15px] text-gray-900 placeholder:text-gray-400 focus:outline-none"
           />
           {searching && <span className="size-3.5 shrink-0 animate-spin rounded-full border-2 border-gray-200 border-t-gray-500" aria-label="Buscando" />}
-          <kbd className="shrink-0 rounded-md border border-gray-200 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-gray-400">Esc</kbd>
+          <kbd className="shrink-0 rounded-md border border-gray-200 px-1.5 py-0.5 font-sans text-[10px] font-medium text-gray-400">Esc</kbd>
         </div>
 
         <div ref={listRef} id="nb-cmd-list" role="listbox" className="max-h-[min(420px,60vh)] overflow-y-auto p-1.5">
@@ -271,7 +291,7 @@ export function CommandPalette({
               const isActive = i === activeIndex
               return (
                 <div key={c.id}>
-                  {header && <p className="px-3 pb-1 pt-2.5 text-[11px] font-semibold text-gray-400">{header}</p>}
+                  {header && <p className="px-3 pb-1 pt-2.5 text-[11px] font-medium text-gray-400">{header}</p>}
                   <button
                     type="button"
                     id={`nb-cmd-${c.id}`}
@@ -289,7 +309,7 @@ export function CommandPalette({
                       {c.icon}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-semibold text-gray-900">{c.label}</span>
+                      <span className="block truncate text-[13px] font-medium text-gray-900">{c.label}</span>
                       {c.hint && <span className="block truncate text-[12px] text-gray-400">{c.hint}</span>}
                     </span>
                     {c.right}
@@ -302,9 +322,9 @@ export function CommandPalette({
         </div>
 
         <div className="flex items-center gap-4 border-t border-gray-100 bg-gray-50/70 px-4 py-2 text-[11px] text-gray-400">
-          <span><kbd className="font-sans font-semibold">↑↓</kbd> moverse</span>
-          <span><kbd className="font-sans font-semibold">↵</kbd> abrir</span>
-          <span className="ml-auto"><kbd className="font-sans font-semibold">⌘K</kbd> abrir o cerrar</span>
+          <span className="inline-flex items-center gap-1"><ArrowUp size={11} aria-hidden /><ArrowDown size={11} aria-hidden /> moverse</span>
+          <span className="inline-flex items-center gap-1"><CornerDownLeft size={11} aria-hidden /> abrir</span>
+          <span className="ml-auto"><kbd className="font-sans font-medium">⌘K</kbd> abrir o cerrar</span>
         </div>
       </div>
     </div>

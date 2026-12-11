@@ -1,5 +1,6 @@
 'use client'
 
+import { FaceAvatar } from '@/components/ui/FaceAvatar'
 import {
   Activity,
   AlertTriangle,
@@ -266,9 +267,9 @@ function Dashboard() {
         )}
       >
         <div className="flex h-14 flex-shrink-0 items-center justify-between gap-2 px-4">
-          <p className="text-sm font-semibold lg:hidden">Todas las herramientas</p>
-          <p className="hidden items-center gap-2 text-[15px] font-semibold tracking-tight text-admin-brand lg:flex">
-            <span aria-hidden className="flex size-6 items-center justify-center rounded-md bg-admin-brand text-[12px] font-semibold text-black">
+          <p className="text-sm font-medium lg:hidden">Todas las herramientas</p>
+          <p className="hidden items-center gap-2 text-[15px] font-medium tracking-tight text-admin-brand lg:flex">
+            <span aria-hidden className="flex size-6 items-center justify-center rounded-md bg-admin-brand text-[12px] font-medium text-black">
               N
             </span>
             Nubapay
@@ -315,7 +316,7 @@ function Dashboard() {
                           aria-current={on ? 'page' : undefined}
                           aria-keyshortcuts={String(n)}
                           className={cx(
-                            'group relative flex h-[72px] w-full flex-col items-start justify-center gap-2 rounded-lg border border-white/[0.07] bg-admin-surface px-3 text-sm font-semibold transition-colors duration-150',
+                            'group relative flex h-[72px] w-full flex-col items-start justify-center gap-2 rounded-lg border border-white/[0.07] bg-admin-surface px-3 text-sm font-medium transition-colors duration-150',
                             'lg:h-[34px] lg:flex-row lg:items-center lg:justify-start lg:gap-2.5 lg:rounded-md lg:border-0 lg:bg-transparent lg:px-2.5 lg:text-[13px]',
                             'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-admin-accent',
                             on ? 'border-admin-primary/50 text-white' : 'text-white/70 hover:bg-white/[0.04] hover:text-white/90 lg:text-white/60',
@@ -326,7 +327,7 @@ function Dashboard() {
                           {t.key === 'health' && !!alerts?.total && (
                             <span
                               className={cx(
-                                'absolute right-2.5 top-2.5 rounded-full px-1.5 py-0.5 font-admin-mono text-[10px] font-semibold leading-none lg:static',
+                                'absolute right-2.5 top-2.5 rounded-full px-1.5 py-0.5 font-admin-mono text-[10px] font-medium leading-none lg:static',
                                 alerts.critical ? 'bg-red-500 text-white' : 'bg-amber-400 text-black',
                               )}
                               aria-label={`${alerts.total} alertas`}
@@ -356,12 +357,7 @@ function Dashboard() {
         <div className="mt-auto flex-shrink-0 border-t border-white/[0.07] p-3">
           {/* En celular Salir va a la izquierda: a la derecha quedaría bajo el dedo que tocó "Más". */}
           <div className="flex flex-row-reverse items-center justify-between gap-2.5 lg:flex-row">
-            <span
-              aria-hidden
-              className="hidden size-7 flex-shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-[11px] font-semibold uppercase text-white/80 lg:flex"
-            >
-              {user?.email?.charAt(0) ?? '·'}
-            </span>
+            <FaceAvatar seed={user?.name || user?.email || ''} size={28} className="hidden lg:inline-block" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-xs text-white/75" title={user?.email}>{user?.email}</span>
               <span className="block font-admin-mono text-[10px] uppercase tracking-[0.08em] text-white/35">Administrador</span>
@@ -385,7 +381,7 @@ function Dashboard() {
       <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-admin-canvas/80 backdrop-blur-md">
         <div className="flex h-14 items-center gap-3 px-4 md:px-8">
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-sm font-semibold leading-tight">
+            <h1 className="truncate text-sm font-medium leading-tight">
               {eventId ? (
                 <>
                   <span className="font-normal text-white/50">Eventos /</span> Detalle
@@ -415,11 +411,11 @@ function Dashboard() {
           </button>
         </div>
         {payments.enabled === false ? (
-          <p role="status" className="flex items-center gap-2 border-t border-red-400/20 bg-red-500/10 px-4 py-2 text-xs font-semibold text-red-200 md:px-8">
+          <p role="status" className="flex items-center gap-2 border-t border-red-400/20 bg-red-500/10 px-4 py-2 text-xs font-medium text-red-200 md:px-8">
             <AlertTriangle size={13} /> Pagos inhabilitados en toda la plataforma: nadie puede comprar.
           </p>
         ) : payments.enabled && payments.effective === false ? (
-          <p role="status" className="flex items-center gap-2 border-t border-amber-400/20 bg-amber-400/10 px-4 py-2 text-xs font-semibold text-amber-200 md:px-8">
+          <p role="status" className="flex items-center gap-2 border-t border-amber-400/20 bg-amber-400/10 px-4 py-2 text-xs font-medium text-amber-200 md:px-8">
             <AlertTriangle size={13} /> Pagos guardados como habilitados, pero el servidor los reporta inhabilitados. Revisá Redis en Salud.
           </p>
         ) : null}
@@ -496,7 +492,7 @@ function Dashboard() {
                 onClick={() => go(t.key)}
                 aria-current={tab === t.key ? 'page' : undefined}
                 className={cx(
-                  'relative flex h-14 flex-col items-center justify-center gap-1 text-[10.5px] font-semibold transition-colors duration-150',
+                  'relative flex h-14 flex-col items-center justify-center gap-1 text-[10.5px] font-medium transition-colors duration-150',
                   'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-admin-accent',
                   on ? 'text-white' : 'text-white/55',
                 )}
@@ -506,7 +502,7 @@ function Dashboard() {
                   {t.key === 'health' && !!alerts?.total && (
                     <span
                       className={cx(
-                        'absolute -right-2.5 -top-1.5 min-w-4 rounded-full px-1 py-0.5 text-center font-admin-mono text-[9px] font-semibold leading-none',
+                        'absolute -right-2.5 -top-1.5 min-w-4 rounded-full px-1 py-0.5 text-center font-admin-mono text-[9px] font-medium leading-none',
                         alerts.critical ? 'bg-red-500 text-white' : 'bg-amber-400 text-black',
                       )}
                       aria-label={`${alerts.total} alertas`}
@@ -525,7 +521,7 @@ function Dashboard() {
             onClick={() => setNavOpen((o) => !o)}
             aria-expanded={navOpen}
             className={cx(
-              'relative flex h-14 flex-col items-center justify-center gap-1 text-[10.5px] font-semibold transition-colors duration-150',
+              'relative flex h-14 flex-col items-center justify-center gap-1 text-[10.5px] font-medium transition-colors duration-150',
               'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-admin-accent',
               moreActive ? 'text-white' : 'text-white/55',
             )}

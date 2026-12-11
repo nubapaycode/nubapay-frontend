@@ -1,5 +1,6 @@
 'use client'
 
+import { FaceAvatar } from '@/components/ui/FaceAvatar'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
@@ -13,7 +14,6 @@ import {
   Copy,
   ChevronsUpDown,
   CreditCard,
-  Gift,
   Keyboard,
   Landmark,
   LayoutGrid,
@@ -21,7 +21,6 @@ import {
   Link2,
   LogOut,
   MapPin,
-  Megaphone,
   Package,
   PanelLeftClose,
   PanelLeftOpen,
@@ -31,7 +30,6 @@ import {
   Settings,
   Store,
   Ticket,
-  Undo2,
   User,
   UserRound,
   Users,
@@ -44,12 +42,11 @@ import { isTypingTarget } from '@/components/organizer/KeyboardShortcutsDialog'
 import { useOrganizerPublicTheme } from '@/components/organizer/OrganizerThemeBridge'
 import type { OrganizerStaffTools } from '@/lib/authSession'
 import { getAuthUser } from '@/lib/authSession'
-import { parkingPath, ticketsPath } from '@/lib/buyerRoutes'
 import { hasModule, type ModuleKey } from '@/lib/modules'
 import { PICKUP_POINTS_ENABLED } from '@/lib/features'
-import { usePublicOrigin } from '@/lib/hooks/usePublicOrigin'
+import { usePublicStoreLinks } from '@/lib/hooks/usePublicStoreLinks'
+import { cn } from '@/lib/utils'
 import { organizerAccentColorsFromTheme } from '@/lib/organizerAccentCss'
-import { catalogPublicPath } from '@/lib/siteOrigin'
 import type { WorkspaceSectionKey } from '@/lib/organizerWorkspaceSections'
 import { visibleSectionTabs, WORKSPACE_SECTION_HUBS } from '@/lib/organizerWorkspaceSections'
 
@@ -105,8 +102,6 @@ function navItems(basePath: string): NavItem[] {
   const catalogIcon = icon(Package)
   const paymentsIcon = icon(CreditCard)
   const pickupIcon = icon(MapPin)
-  const staffIcon = icon(Users)
-  const ticketsIcon = icon(Ticket)
   const scannerIcon = icon(QrCode, 20)
   return [
     {
@@ -120,35 +115,16 @@ function navItems(basePath: string): NavItem[] {
       tool: 'dashboard',
     },
     {
-      href: `${basePath}/productos`,
-      shortcut: 'c',
-      label: 'Catálogo',
-      group: 'venta',
-      icon: catalogIcon,
+      // Pedidos y arrepentimientos (cada arrepentimiento es un pedido que se devuelve).
+      href: `${basePath}/pedidos`,
+      shortcut: 'p',
+      label: 'Pedidos',
+      group: 'principal',
+      icon: ordersIcon,
       showDesktop: true,
-      mobileTabOrder: 1,
-      section: 'catalogo',
-      module: 'catalogo',
-      tourId: 'sidebar-catalog',
-    },
-    {
-      href: `${basePath}/tickets`,
-      shortcut: 't',
-      label: 'Tickets',
-      group: 'venta',
-      icon: ticketsIcon,
-      showDesktop: true,
-      tool: 'products',
-      module: 'tickets',
-    },
-    {
-      href: `${basePath}/tienda`,
-      // Link, slug y portada de la tienda: se configura una vez, por eso va en Ajustes.
-      label: 'Tienda',
-      group: 'ajustes',
-      icon: icon(Store),
-      showDesktop: true,
-      tool: 'storefront',
+      mobileTabOrder: 2,
+      section: 'pedidos',
+      tourId: 'sidebar-orders',
     },
     {
       href: `${basePath}/escaner`,
@@ -162,59 +138,35 @@ function navItems(basePath: string): NavItem[] {
       tourId: 'sidebar-scanner',
     },
     {
-      // Las personas que compraron, una por email (datos personales: con el permiso de pedidos).
-      href: `${basePath}/clientes`,
-      label: 'Clientes',
-      group: 'clientes',
-      icon: icon(UserRound),
-      showDesktop: true,
-      tool: 'orders',
-    },
-    {
-      // Entradas / parking sin cargo a nombre de alguien (con el permiso de pedidos).
-      href: `${basePath}/cortesias`,
-      label: 'Cortesías',
-      group: 'clientes',
-      icon: icon(Gift),
-      showDesktop: true,
-      tool: 'orders',
-    },
-    {
       // Junto al escáner: es lo que se opera en la entrada del estacionamiento.
       href: `${basePath}/parking`,
       label: 'Parking',
       group: 'principal',
       icon: icon(ParkingSquare),
       showDesktop: true,
-      tool: 'products',
-      module: 'parking',
+      // Vehículos, reservas y configuración (link de venta y mapa).
+      section: 'parking',
     },
     {
-      href: `${basePath}/pedidos`,
-      shortcut: 'p',
-      label: 'Pedidos',
+      // Todo lo que se vende: productos, bloques destacados y tickets (según los módulos del evento).
+      href: `${basePath}/productos`,
+      shortcut: 'c',
+      label: 'Catálogo',
       group: 'principal',
-      icon: ordersIcon,
+      icon: catalogIcon,
       showDesktop: true,
-      mobileTabOrder: 2,
-      tool: 'orders',
-      tourId: 'sidebar-orders',
+      mobileTabOrder: 1,
+      section: 'catalogo',
+      tourId: 'sidebar-catalog',
     },
     {
-      href: `${basePath}/arrepentimientos`,
-      label: 'Arrepentimientos',
-      group: 'clientes',
-      icon: icon(Undo2),
+      // Compradores, cortesías y avisos: las personas del evento.
+      href: `${basePath}/clientes`,
+      label: 'Clientes',
+      group: 'principal',
+      icon: icon(UserRound),
       showDesktop: true,
-      tool: 'orders',
-    },
-    {
-      href: `${basePath}/avisos`,
-      label: 'Avisos',
-      group: 'clientes',
-      icon: icon(Megaphone),
-      showDesktop: true,
-      ownerOnly: true,
+      section: 'clientes',
     },
     ...(PICKUP_POINTS_ENABLED
       ? [
@@ -222,7 +174,7 @@ function navItems(basePath: string): NavItem[] {
             href: `${basePath}/puntos-de-retiro`,
             shortcut: 'r',
             label: 'Puntos de retiro',
-            group: 'venta' as const,
+            group: 'principal' as const,
             icon: pickupIcon,
             showDesktop: true,
             tool: 'pickup_points' as const,
@@ -239,22 +191,24 @@ function navItems(basePath: string): NavItem[] {
       section: 'cobros',
     },
     {
+      // Quién trabaja en el evento y con qué herramientas. Solo lo ve el dueño.
       href: `${basePath}/equipo`,
       shortcut: 'e',
       label: 'Equipo',
-      group: 'ajustes',
-      icon: staffIcon,
+      group: 'principal',
+      icon: icon(Users),
       showDesktop: true,
       ownerOnly: true,
     },
     {
+      // General y tienda: se arma antes del evento, por eso va separado abajo.
       href: `${basePath}/configuracion`,
       shortcut: 'a',
       label: 'Configuración',
       group: 'ajustes',
       icon: icon(Settings),
       showDesktop: true,
-      ownerOnly: true,
+      section: 'configuracion',
       tourId: 'sidebar-config',
     },
     {
@@ -281,7 +235,7 @@ export function visibleNavItems(
   return navItems(basePath).flatMap((it): NavItem[] => {
     if (it.module && !hasModule(modules, it.module)) return []
     if (it.section) {
-      const tabs = visibleSectionTabs(it.section, { membership: workspaceMembership, tools })
+      const tabs = visibleSectionTabs(it.section, { membership: workspaceMembership, tools, modules })
       if (tabs.length === 0) return []
       const hrefs = tabs.map(t => `${basePath}/${t.segment}`)
       const hub = WORKSPACE_SECTION_HUBS[it.section]
@@ -295,6 +249,11 @@ export function visibleNavItems(
     if (it.tool) return tools[it.tool] ? [it] : []
     return [it]
   })
+}
+
+/** Clave estable de una herramienta para recordar si está desplegada. */
+function sectionKey(item: NavItem) {
+  return item.section ?? item.href
 }
 
 function isRouteActive(pathname: string, href: string) {
@@ -335,6 +294,8 @@ type Props = {
   accountHref?: string | null
   /** El buscador (⌘K) recorre las herramientas del evento; fuera de un evento no se muestra. */
   showSearch?: boolean
+  /** Muestra "Ver tienda" al pie de la barra (el panel del evento lo lleva en la barra superior). */
+  showStoreLink?: boolean
   /** Nombres propios para las secciones (ej. "Operación" en vez de "Principal"). */
   groupLabels?: Partial<Record<NavGroup, string>>
   /** Muestra el título de cada sección aunque no sea acordeón (por defecto solo lo tienen los acordeones). */
@@ -362,6 +323,7 @@ export function EventOrganizerSidebar({
   paymentsHref,
   accountHref,
   showSearch = true,
+  showStoreLink = true,
   groupLabels,
   showGroupTitles = false,
   backLink,
@@ -397,6 +359,20 @@ export function EventOrganizerSidebar({
   )
 
   const desktopItems = useMemo(() => items.filter(item => item.showDesktop), [items])
+
+  /** Pestañas de cada ítem de escritorio; solo las secciones con 2 o más tienen submenú. */
+  const tabsOf = useCallback(
+    (item: NavItem) =>
+      item.section && tools && workspaceMembership
+        ? visibleSectionTabs(item.section, { membership: workspaceMembership, tools, modules }).map(t => ({
+            label: t.label,
+            icon: t.icon,
+            href: `${basePath}/${t.segment}`,
+          }))
+        : [],
+    [tools, workspaceMembership, modules, basePath],
+  )
+  const itemTabs = useMemo(() => desktopItems.map(tabsOf), [desktopItems, tabsOf])
   const mobileTabs = useMemo(
     () =>
       items
@@ -430,8 +406,10 @@ export function EventOrganizerSidebar({
 
   const navRef = useRef<HTMLElement>(null)
   const itemRefs = useRef<(HTMLDivElement | null)[]>([])
-  const [pill, setPill] = useState<{ top: number; height: number; ready: boolean }>({ top: 0, height: 0, ready: false })
+  const [pill, setPill] = useState({ top: 0, left: 0, width: 0, height: 0, ready: false })
   const [emailLabel, setEmailLabel] = useState('')
+  /** Semilla del avatar: el nombre, igual que en la app mobile, así la cara coincide. */
+  const [avatarSeed, setAvatarSeed] = useState('')
   const [moreOpen, setMoreOpen] = useState(false)
   // La documentación vive fuera del panel (/documentacion) y se abre en otra pestaña; `evento` permite volver acá.
   const docsUrl = `/documentacion?evento=${encodeURIComponent(basePath.split('/').filter(Boolean).pop() ?? '')}`
@@ -440,15 +418,24 @@ export function EventOrganizerSidebar({
   const [copiedKey, setCopiedKey] = useState<'catalog' | 'tickets' | 'parking' | 'error' | null>(null)
   /** Submenú "Links públicos" dentro del popover del perfil. */
   const [linksOpen, setLinksOpen] = useState(false)
+
+  /** Herramientas con pestañas (Pedidos, Catálogo…) desplegadas como acordeón en la barra. */
+  // La herramienta de la página actual ya arranca desplegada (sin animación al cargar).
+  const [openSections, setOpenSections] = useState<Set<string>>(() => {
+    const i = desktopItems.findIndex(item => isItemActive(pathname, item))
+    return new Set(i >= 0 && itemTabs[i].length > 1 ? [sectionKey(desktopItems[i])] : [])
+  })
+  const toggleSection = (key: string) =>
+    setOpenSections(prev => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
   const profileRef = useRef<HTMLDivElement>(null)
-  const publicOrigin = usePublicOrigin()
-  const slug = eventSlug.trim()
-  // Cada link público solo se ofrece si el módulo está habilitado.
-  const catalogUrl = slug && publicOrigin && hasModule(modules, 'catalogo') ? `${publicOrigin}${catalogPublicPath(slug)}` : ''
-  const ticketsUrl = slug && publicOrigin && hasModule(modules, 'tickets') ? `${publicOrigin}${ticketsPath(slug)}` : ''
-  const parkingUrl = slug && publicOrigin && hasModule(modules, 'parking') ? `${publicOrigin}${parkingPath(slug)}` : ''
-  /** "Ver tienda" abre el primer módulo habilitado. */
-  const storeUrl = catalogUrl || ticketsUrl || parkingUrl
+  const { catalogUrl, ticketsUrl, parkingUrl, storeUrl: publicStoreUrl } = usePublicStoreLinks(eventSlug, modules)
+  /** Con barra superior, "Ver tienda" vive ahí y no se repite en la barra lateral. */
+  const storeUrl = showStoreLink ? publicStoreUrl : ''
   const sheetDragStart = useRef(0)
   const sheetDragging = useRef(false)
   const navSwipeStart = useRef<{ x: number; y: number } | null>(null)
@@ -546,7 +533,11 @@ export function EventOrganizerSidebar({
   }, [items, router, toggleCollapsed])
 
   useEffect(() => {
-    const syncEmail = () => queueMicrotask(() => setEmailLabel(getAuthUser()?.email ?? ''))
+    const syncEmail = () => queueMicrotask(() => {
+      const u = getAuthUser()
+      setEmailLabel(u?.email ?? '')
+      setAvatarSeed(u?.name || u?.email || '')
+    })
     syncEmail()
     if (typeof window === 'undefined') return
     window.addEventListener('nubapay-auth-change', syncEmail)
@@ -592,6 +583,18 @@ export function EventOrganizerSidebar({
     )
   }, [pathname, activeGroup])
 
+  // Al entrar a una sub-herramienta (por link, atajo o buscador) se despliega su herramienta.
+  const activeSectionKey = useMemo(() => {
+    const i = desktopItems.findIndex(item => isItemActive(pathname, item))
+    return i >= 0 && itemTabs[i].length > 1 ? sectionKey(desktopItems[i]) : null
+  }, [desktopItems, itemTabs, pathname])
+  useEffect(() => {
+    if (!activeSectionKey) return
+    queueMicrotask(() =>
+      setOpenSections(prev => (prev.has(activeSectionKey) ? prev : new Set(prev).add(activeSectionKey))),
+    )
+  }, [activeSectionKey])
+
   const groupsRef = useRef<HTMLDivElement>(null)
   const measurePill = useCallback(() => {
     const activeIndex = desktopItems.findIndex(item => isItemActive(pathname, item))
@@ -602,12 +605,29 @@ export function EventOrganizerSidebar({
       setPill(p => (p.ready ? { ...p, ready: false } : p))
       return
     }
-    const el = itemRefs.current[activeIndex]
+    const row = itemRefs.current[activeIndex]
+    const nav = navRef.current
+    if (!row || !nav) return
+    // Con la herramienta desplegada, la tarjeta va sobre la sub-herramienta actual.
+    const expanded = itemTabs[activeIndex].length > 1 && openSections.has(sectionKey(item))
+    const el =
+      (expanded ? row.querySelector<HTMLElement>('[data-sub-active="true"]') : null) ??
+      row.querySelector<HTMLElement>('[data-nav-main]')
     if (!el) return
-    const top = el.offsetTop
-    const height = el.offsetHeight
-    setPill(p => (p.ready && p.top === top && p.height === height ? p : { top, height, ready: true }))
-  }, [pathname, desktopItems, isAccordion, closedGroups])
+    const r = el.getBoundingClientRect()
+    const n = nav.getBoundingClientRect()
+    const next = {
+      top: Math.round(r.top - n.top + nav.scrollTop),
+      left: Math.round(r.left - n.left),
+      width: Math.round(r.width),
+      height: Math.round(r.height),
+    }
+    setPill(p =>
+      p.ready && p.top === next.top && p.left === next.left && p.width === next.width && p.height === next.height
+        ? p
+        : { ...next, ready: true },
+    )
+  }, [pathname, desktopItems, isAccordion, closedGroups, itemTabs, openSections])
 
   useEffect(() => {
     queueMicrotask(measurePill)
@@ -679,7 +699,7 @@ export function EventOrganizerSidebar({
     <>
       <aside
         aria-label="Barra lateral"
-        className={`hidden h-full min-h-0 shrink-0 flex-col bg-gray-100 pb-3 pt-4 transition-[width,padding] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none md:flex ${
+        className={`hidden h-full min-h-0 shrink-0 flex-col border-r border-line bg-white pb-3 pt-4 transition-[width,padding] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none md:flex ${
           collapsed ? 'w-[68px] px-2.5' : 'w-[264px] px-3'
         }`}
       >
@@ -690,7 +710,7 @@ export function EventOrganizerSidebar({
               // eslint-disable-next-line @next/next/no-img-element -- URL remota de marca configurada
               <img src={brandLogo} alt={brandName || ''} className="h-[22px] w-auto max-w-[170px] object-contain object-left" />
             ) : brandName ? (
-              <span className="truncate text-[15px] font-semibold tracking-tight text-gray-900">{brandName}</span>
+              <span className="truncate text-[15px] font-medium tracking-tight text-gray-900">{brandName}</span>
             ) : (
               <span className="flex items-center gap-2">
                 {/* eslint-disable-next-line @next/next/no-img-element -- SVG estático del símbolo */}
@@ -705,7 +725,7 @@ export function EventOrganizerSidebar({
             onClick={toggleCollapsed}
             aria-label={collapsed ? 'Expandir barra lateral' : 'Plegar barra lateral'}
             title={collapsed ? 'Expandir  [' : 'Plegar  ['}
-            className="flex size-8 shrink-0 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-white/70 hover:text-gray-700 focus-visible:outline-2 focus-visible:outline-gray-900"
+            className="flex size-8 shrink-0 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-50 hover:text-gray-700 focus-visible:outline-2 focus-visible:outline-gray-900"
           >
             {collapsed ? <PanelLeftOpen size={16} strokeWidth={1.75} /> : <PanelLeftClose size={16} strokeWidth={1.75} />}
           </button>
@@ -716,7 +736,7 @@ export function EventOrganizerSidebar({
             href={backLink.href}
             title={collapsed ? backLink.label : undefined}
             aria-label={collapsed ? backLink.label : undefined}
-            className={`mb-2 flex h-9 shrink-0 items-center gap-2 rounded-[10px] text-[13px] font-semibold text-gray-600 transition-colors hover:bg-white/70 hover:text-gray-900 ${
+            className={`mb-2 flex h-9 shrink-0 items-center gap-2 rounded-[10px] text-[13px] font-medium text-gray-600 transition-colors hover:bg-gray-50 hover:text-gray-900 ${
               collapsed ? 'justify-center' : 'pl-[11px] pr-2'
             }`}
           >
@@ -735,12 +755,12 @@ export function EventOrganizerSidebar({
               href={myEventsHref}
               title={collapsed ? `${title ?? 'Mis eventos'} · ${hint}` : hint}
               aria-label={collapsed ? `${title ?? 'Mis eventos'}, ${hint.toLowerCase()}` : undefined}
-              className={`group mb-2 flex shrink-0 items-center gap-2.5 rounded-xl border bg-white shadow-[0_1px_2px_rgba(16,24,40,0.05)] transition-[border-color,box-shadow] hover:shadow-[0_2px_8px_-2px_rgba(16,24,40,0.12)] ${
+              className={`group mb-2 flex shrink-0 items-center gap-2.5 rounded-xl border bg-white shadow-card transition-[border-color,box-shadow] hover:shadow-[0_2px_8px_-2px_rgba(16,24,40,0.12)] ${
                 collapsed ? 'justify-center p-1.5' : 'p-2 pr-2.5'
-              } ${myEventsActive ? 'border-gray-300' : 'border-gray-200/80 hover:border-gray-300'}`}
+              } ${myEventsActive ? 'border-gray-300' : 'border-line hover:border-gray-300'}`}
             >
               <span
-                className="flex size-8 shrink-0 items-center justify-center rounded-lg text-[13px] font-semibold"
+                className="flex size-8 shrink-0 items-center justify-center rounded-lg text-[13px] font-medium"
                 style={{ background: ORG_ACC, color: ORG_INK }}
                 aria-hidden
               >
@@ -749,8 +769,8 @@ export function EventOrganizerSidebar({
               {!collapsed && (
                 <>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[11px] font-semibold text-gray-400">{switcher?.caption ?? (title ? 'Evento' : 'Organizer')}</span>
-                    <span className="block truncate text-[13px] font-semibold text-gray-900">{title ?? 'Mis eventos'}</span>
+                    <span className="block text-[11px] font-medium text-gray-400">{switcher?.caption ?? (title ? 'Evento' : 'Organizer')}</span>
+                    <span className="block truncate text-[13px] font-medium text-gray-900">{title ?? 'Mis eventos'}</span>
                   </span>
                   <ChevronsUpDown
                     size={15}
@@ -770,7 +790,7 @@ export function EventOrganizerSidebar({
           onClick={() => window.dispatchEvent(new Event(OPEN_COMMAND_EVENT))}
           aria-label={collapsed ? 'Buscar y comandos' : undefined}
           title={collapsed ? 'Buscar  ⌘K' : undefined}
-          className={`group mb-4 flex h-9 shrink-0 items-center gap-2.5 rounded-[10px] text-[13px] text-gray-500 transition-colors hover:bg-white/70 hover:text-gray-900 ${
+          className={`group mb-4 flex h-9 shrink-0 items-center gap-2.5 rounded-[10px] text-[13px] text-gray-500 transition-colors hover:bg-gray-50 hover:text-gray-900 ${
             collapsed ? 'justify-center' : 'pl-[13px] pr-2'
           }`}
         >
@@ -787,17 +807,19 @@ export function EventOrganizerSidebar({
         <nav
           ref={navRef}
           aria-label="Herramientas del evento"
-          className="relative flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain"
+          className="relative flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {/* Indicador del ítem activo: tarjeta blanca que se desliza entre ítems. */}
           <div
-            className="pointer-events-none absolute inset-x-0 rounded-[10px] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.06),0_0_0_1px_rgba(16,24,40,0.04)]"
+            className="pointer-events-none absolute rounded-[10px] bg-surface-active"
             style={{
               top: pill.top,
+              left: pill.left,
+              width: pill.width,
               height: pill.height,
               opacity: pill.ready ? 1 : 0,
               transition: pill.ready
-                ? 'top 240ms cubic-bezier(0.22,1,0.36,1), height 240ms cubic-bezier(0.22,1,0.36,1), opacity 150ms'
+                ? ['top', 'left', 'width', 'height'].map(p => `${p} 240ms cubic-bezier(0.22,1,0.36,1)`).join(', ') + ', opacity 150ms'
                 : 'none',
             }}
             aria-hidden
@@ -810,38 +832,143 @@ export function EventOrganizerSidebar({
               const panelId = `nav-group-${group.key}`
               const links = groupItems.map(({ item, index }) => {
                 const active = isItemActive(pathname, item)
+                const tabs = itemTabs[index]
+                // También con la barra plegada: las sub-herramientas se ven como íconos.
+                const accordion = tabs.length > 1
+                const key = sectionKey(item)
+                const open = accordion && openSections.has(key)
+                const subId = `nav-sub-${key}`
                 return (
-                  <div key={item.href} ref={el => { itemRefs.current[index] = el }}>
-                    <Link
-                      href={item.href}
-                      data-tour={item.tourId}
-                      aria-current={active ? 'page' : undefined}
-                      aria-label={collapsed ? item.label : undefined}
-                      title={collapsed ? item.label : undefined}
-                      className={`group/item relative z-10 flex h-9 items-center gap-2.5 rounded-[10px] text-[13px] transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-900 ${
+                  <div
+                    key={item.href}
+                    ref={el => { itemRefs.current[index] = el }}
+                    // 4px entre herramientas de la misma sección.
+                    className="not-first:mt-1"
+                  >
+                    {(() => {
+                      const rowClass = `group/item relative z-10 flex h-9 w-full items-center gap-2.5 rounded-[10px] text-left text-[13px] transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-900 ${
                         collapsed ? 'justify-center' : 'pl-[7px] pr-2'
-                      } ${active ? 'font-semibold text-gray-900' : 'text-gray-600 hover:bg-white/60 hover:text-gray-900'}`}
-                    >
-                      {/* El ícono activo va sobre el color de marca: funciona con cualquier acento. */}
-                      <span
-                        className={`flex size-[22px] shrink-0 items-center justify-center rounded-md transition-colors [&_svg]:size-[15px] ${
-                          active ? '' : 'text-gray-400 group-hover/item:text-gray-600'
-                        }`}
-                        style={active ? { background: ORG_ACC, color: ORG_INK } : undefined}
-                      >
-                        {item.icon}
-                      </span>
-                      {!collapsed && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
-                      {!collapsed && item.shortcut && (
-                        <span
-                          className="flex gap-0.5 opacity-0 transition-opacity group-hover/item:opacity-100 group-focus-visible/item:opacity-100"
-                          aria-hidden
+                      } ${active ? 'font-medium text-gray-900' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`
+                      const content = (
+                        <>
+                          {/* El ícono activo va sobre el color de marca: funciona con cualquier acento. */}
+                          <span
+                            className={`flex size-[22px] shrink-0 items-center justify-center rounded-md transition-colors [&_svg]:size-[15px] ${
+                              active ? '' : 'text-gray-400 group-hover/item:text-gray-600'
+                            }`}
+                            style={active ? { background: ORG_ACC, color: ORG_INK } : undefined}
+                          >
+                            {item.icon}
+                          </span>
+                          {!collapsed && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
+                          {!collapsed && item.shortcut && (
+                            <span
+                              className="flex gap-0.5 opacity-0 transition-opacity group-hover/item:opacity-100 group-focus-visible/item:opacity-100"
+                              aria-hidden
+                            >
+                              <Kbd>G</Kbd>
+                              <Kbd>{item.shortcut.toUpperCase()}</Kbd>
+                            </span>
+                          )}
+                          {accordion && !collapsed && (
+                            <ChevronRight
+                              size={14}
+                              strokeWidth={1.75}
+                              className={`shrink-0 transition-[transform,color] duration-200 motion-reduce:transition-none ${
+                                open ? 'rotate-90 text-gray-500' : 'text-gray-300 group-hover/item:text-gray-500'
+                              }`}
+                              aria-hidden
+                            />
+                          )}
+                        </>
+                      )
+                      // Con sub-herramientas, la fila entera despliega la lista: se elige antes de entrar.
+                      return accordion ? (
+                        <button
+                          type="button"
+                          data-nav-main
+                          data-tour={item.tourId}
+                          onClick={() => toggleSection(key)}
+                          aria-expanded={open}
+                          aria-controls={subId}
+                          aria-label={collapsed ? item.label : undefined}
+                          title={collapsed ? item.label : undefined}
+                          className={rowClass}
                         >
-                          <Kbd>G</Kbd>
-                          <Kbd>{item.shortcut.toUpperCase()}</Kbd>
-                        </span>
-                      )}
-                    </Link>
+                          {content}
+                        </button>
+                      ) : (
+                        <Link
+                          href={item.href}
+                          data-nav-main
+                          data-tour={item.tourId}
+                          aria-current={active ? 'page' : undefined}
+                          aria-label={collapsed ? item.label : undefined}
+                          title={collapsed ? item.label : undefined}
+                          className={rowClass}
+                        >
+                          {content}
+                        </Link>
+                      )
+                    })()}
+                    {accordion && (
+                      <div
+                        id={subId}
+                        inert={!open}
+                        className={`grid transition-[grid-template-rows] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                          open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
+                        }`}
+                      >
+                        <ul aria-label={item.label} className={`min-h-0 space-y-1 overflow-hidden ${collapsed ? '' : 'pl-[37px]'}`}>
+                          {tabs.map((tab, ti) => {
+                            const current = isRouteActive(pathname, tab.href)
+                            return (
+                              <li
+                                key={tab.href}
+                                className={collapsed ? (ti === 0 ? 'pt-1' : undefined) : cn(
+                                  // Conector en árbol: baja desde el ícono de la herramienta (x = 18px) y dobla con una
+                                  // curva hacia cada sub-herramienta. La lista tiene pl-[37px], así que x = 18 queda en -19px.
+                                  "relative before:pointer-events-none before:absolute before:left-[-19px] before:w-[18px] before:rounded-bl-[8px] before:border-b before:border-l before:border-[#dcdcd6] before:content-['']",
+                                  ti === 0 ? 'pt-1 before:top-[-7px] before:h-[27px]' : 'before:top-[-4px] before:h-[20px]',
+                                  // Mientras sigan sub-herramientas abajo, la línea vertical continúa.
+                                  ti < tabs.length - 1 &&
+                                    "after:pointer-events-none after:absolute after:bottom-0 after:left-[-19px] after:top-[10px] after:border-l after:border-[#dcdcd6] after:content-['']",
+                                )}
+                              >
+                                {/* Punto al final de la curva: marca la sub-herramienta activa. */}
+                                {current && !collapsed && (
+                                  <span
+                                    aria-hidden
+                                    className={`pointer-events-none absolute left-[-5px] z-20 size-[7px] rounded-full ${
+                                      ti === 0 ? 'top-[16.5px]' : 'top-[12.5px]'
+                                    }`}
+                                    style={{ background: ORG_ACC }}
+                                  />
+                                )}
+                                <Link
+                                  href={tab.href}
+                                  data-sub-active={current ? 'true' : undefined}
+                                  aria-current={current ? 'page' : undefined}
+                                  aria-label={collapsed ? tab.label : undefined}
+                                  title={collapsed ? tab.label : undefined}
+                                  className={`group/sub relative z-10 flex h-8 items-center gap-2 rounded-[8px] text-[13px] ${collapsed ? 'justify-center' : 'pl-3 pr-2'} transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-900 ${
+                                    current ? 'font-medium text-gray-900' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-900'
+                                  }`}
+                                >
+                                  <tab.icon
+                                    size={14}
+                                    strokeWidth={1.75}
+                                    className={`shrink-0 ${current ? 'text-gray-700' : 'text-gray-400 group-hover/sub:text-gray-600'}`}
+                                    aria-hidden
+                                  />
+                                  {!collapsed && <span className="min-w-0 flex-1 truncate">{tab.label}</span>}
+                                </Link>
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      </div>
+                    )}
                   </div>
                 )
               })
@@ -853,10 +980,11 @@ export function EventOrganizerSidebar({
                     key={group.key}
                     role="group"
                     aria-label={group.label}
-                    className={groupIndex > 0 ? (collapsed ? 'mt-2 border-t border-gray-200/70 pt-2' : 'mt-3') : ''}
+                    // Sin títulos, los grupos van seguidos: la misma separación (4px) que entre herramientas.
+                    className={groupIndex > 0 ? (showGroupTitles && !collapsed ? 'mt-3' : 'mt-1') : ''}
                   >
                     {showGroupTitles && !collapsed && (
-                      <p className="flex h-7 items-center pl-[10px] text-[11px] font-semibold text-gray-400">{group.label}</p>
+                      <p className="flex h-7 items-center pl-[10px] text-[11px] font-medium text-gray-400">{group.label}</p>
                     )}
                     {links}
                   </div>
@@ -871,7 +999,7 @@ export function EventOrganizerSidebar({
                     onClick={() => toggleGroup(group.key)}
                     aria-expanded={open}
                     aria-controls={panelId}
-                    className="group/head flex h-7 w-full items-center gap-1.5 rounded-lg pl-[10px] pr-2 text-[11px] font-semibold text-gray-400 transition-colors hover:text-gray-700 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-900"
+                    className="group/head flex h-7 w-full items-center gap-1.5 rounded-lg pl-[10px] pr-2 text-[11px] font-medium text-gray-400 transition-colors hover:text-gray-700 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-900"
                   >
                     <span className="flex-1 text-left">{group.label}</span>
                     {/* Plegada con la herramienta actual adentro: un punto lo recuerda. */}
@@ -917,7 +1045,7 @@ export function EventOrganizerSidebar({
               href={paymentsHref ?? `${basePath}/metodos-pago`}
               aria-label={collapsed ? (mpState === 'connected' ? 'Pagos conectados' : 'Conectar pagos') : undefined}
               title={collapsed ? (mpState === 'connected' ? 'Pagos conectados' : 'Conectar pagos') : undefined}
-              className={`group flex w-full items-center gap-2.5 rounded-xl border text-[13px] font-semibold transition-colors ${
+              className={`group flex w-full items-center gap-2.5 rounded-xl border text-[13px] font-medium transition-colors ${
                 collapsed ? 'h-9 justify-center' : 'px-3 py-2'
               } ${
                 mpState === 'connected'
@@ -965,7 +1093,7 @@ export function EventOrganizerSidebar({
               rel="noopener"
               aria-label={collapsed ? 'Ver la tienda pública (pestaña nueva)' : undefined}
               title={collapsed ? 'Ver la tienda pública' : storeUrl}
-              className={`group flex h-9 items-center gap-2.5 rounded-[10px] text-[13px] text-gray-600 transition-colors hover:bg-white/60 hover:text-gray-900 ${
+              className={`group flex h-9 items-center gap-2.5 rounded-[10px] text-[13px] text-gray-600 transition-colors hover:bg-gray-50 hover:text-gray-900 ${
                 collapsed ? 'justify-center' : 'pl-[7px] pr-2'
               }`}
             >
@@ -982,7 +1110,7 @@ export function EventOrganizerSidebar({
           )}
         </div>
 
-        <div ref={profileRef} className="relative mt-2 shrink-0 border-t border-gray-200/80 pt-2">
+        <div ref={profileRef} className="relative mt-2 shrink-0">
           {profileOpen && (
             <div
               role="menu"
@@ -1064,7 +1192,7 @@ export function EventOrganizerSidebar({
                         className="absolute bottom-0 left-full z-40 ml-2 w-72 origin-bottom-left rounded-xl border border-gray-200/80 bg-white p-1 shadow-[0_12px_32px_-8px_rgba(16,24,40,0.22),0_2px_6px_rgba(16,24,40,0.06)]"
                         style={{ animation: 'profile-pop 140ms cubic-bezier(0.22,1,0.36,1) backwards' }}
                       >
-                        <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold text-gray-400">Tocá un link para copiarlo</p>
+                        <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-medium text-gray-400">Tocá un link para copiarlo</p>
                         {([
                           { key: 'catalog', label: 'Catálogo', url: catalogUrl, icon: <Package size={15} strokeWidth={1.75} /> },
                           { key: 'tickets', label: 'Tickets', url: ticketsUrl, icon: <Ticket size={15} strokeWidth={1.75} /> },
@@ -1125,20 +1253,16 @@ export function EventOrganizerSidebar({
             aria-expanded={profileOpen}
             aria-label={collapsed ? `Cuenta: ${emailLabel}` : undefined}
             title={collapsed ? emailLabel : undefined}
-            className={`group flex w-full items-center gap-2.5 rounded-[10px] text-left transition-colors ${
+            // Mismo borde y sombra que la tarjeta del evento de arriba.
+            className={`group flex w-full items-center gap-2.5 rounded-xl border bg-white text-left shadow-card transition-[border-color,box-shadow] hover:shadow-[0_2px_8px_-2px_rgba(16,24,40,0.12)] ${
               collapsed ? 'justify-center p-1.5' : 'p-1.5 pr-2'
-            } bg-[#fff] shadow-[0_1px_2px_rgba(16,24,40,0.06)] ${profileOpen ? 'ring-1 ring-gray-200' : 'hover:shadow-[0_2px_8px_-2px_rgba(16,24,40,0.12)]'}`}
+            } ${profileOpen ? 'border-gray-300' : 'border-line hover:border-gray-300'}`}
           >
-            <span
-              className="flex size-7 shrink-0 items-center justify-center rounded-full bg-gray-900 text-[11px] font-semibold uppercase text-white"
-              aria-hidden
-            >
-              {emailLabel ? emailLabel.charAt(0) : '·'}
-            </span>
+            <FaceAvatar seed={avatarSeed} size={28} />
             {!collapsed && (
               <>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[12px] font-semibold text-gray-700 group-hover:text-gray-900" title={emailLabel}>
+                  <span className="block truncate text-[12px] font-medium text-gray-700 group-hover:text-gray-900" title={emailLabel}>
                     {emailLabel || '…'}
                   </span>
                   <span className="block text-[11px] text-gray-400">
@@ -1316,25 +1440,25 @@ export function EventOrganizerSidebar({
           >
             <div className="mx-auto mb-3 h-1 w-10 shrink-0 rounded-full bg-gray-200 cursor-grab" aria-hidden />
             <div className="px-4 pb-2 flex items-center justify-between shrink-0 border-b border-gray-100">
-              <h2 id="organizer-more-menu-title" className="text-sm font-semibold text-gray-900">
+              <h2 id="organizer-more-menu-title" className="text-sm font-medium text-gray-900">
                 Herramientas
               </h2>
               <button
                 type="button"
                 onClick={() => { setMoreOpen(false); setSheetDragY(0) }}
-                className="rounded-full px-3 py-1.5 text-xs font-semibold text-gray-500 hover:bg-gray-100 hover:text-gray-900"
+                className="rounded-full px-3 py-1.5 text-xs font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-900"
               >
                 Cerrar
               </button>
             </div>
-            <nav className="overflow-y-auto px-2 py-2">
+            <nav className="overflow-y-auto px-2 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <ul className="flex flex-col gap-0.5">
                 {backLink && (
                   <li className="mb-1 border-b border-gray-100 pb-1">
                     <Link
                       href={backLink.href}
                       onClick={() => { setMoreOpen(false); setSheetDragY(0) }}
-                      className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+                      className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50"
                     >
                       <span className="text-gray-400"><ArrowLeft size={16} strokeWidth={2} aria-hidden /></span>
                       {backLink.label}
@@ -1343,13 +1467,49 @@ export function EventOrganizerSidebar({
                 )}
                 {items.map(item => {
                   const active = isItemActive(pathname, item)
+                  const subTabs = tabsOf(item)
+                  // Sin pestañas en las páginas, las sub-herramientas se eligen desde acá.
+                  if (subTabs.length > 1) {
+                    return (
+                      <li key={`more-${item.href}`} className="mt-1">
+                        <p className="flex items-center gap-3 px-3 pb-1 pt-2 text-[12px] font-medium text-gray-400">
+                          {item.label}
+                        </p>
+                        <ul className="flex flex-col gap-0.5">
+                          {subTabs.map(tab => {
+                            const current = isRouteActive(pathname, tab.href)
+                            return (
+                              <li key={`more-${tab.href}`}>
+                                <Link
+                                  href={tab.href}
+                                  aria-current={current ? 'page' : undefined}
+                                  onClick={() => { setMoreOpen(false); setSheetDragY(0) }}
+                                  className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition-colors ${
+                                    current ? 'bg-gray-100 font-medium text-gray-900' : 'text-gray-700 hover:bg-gray-50'
+                                  }`}
+                                >
+                                  <tab.icon
+                                    size={16}
+                                    strokeWidth={1.75}
+                                    className={current ? 'text-gray-900' : 'text-gray-400'}
+                                    aria-hidden
+                                  />
+                                  {tab.label}
+                                </Link>
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      </li>
+                    )
+                  }
                   return (
                     <li key={`more-${item.href}`}>
                       <Link
                         href={item.href}
                         onClick={() => { setMoreOpen(false); setSheetDragY(0) }}
                         className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition-colors ${
-                          active ? 'bg-gray-100 font-semibold text-gray-900' : 'text-gray-700 hover:bg-gray-50'
+                          active ? 'bg-gray-100 font-medium text-gray-900' : 'text-gray-700 hover:bg-gray-50'
                         }`}
                       >
                         <span className={active ? 'text-gray-900' : 'text-gray-400'}>{item.icon}</span>
@@ -1384,7 +1544,7 @@ export function EventOrganizerSidebar({
 
 function Kbd({ children }: { children: React.ReactNode }) {
   return (
-    <kbd className="rounded-md border border-gray-200 bg-gray-50 px-1.5 font-sans text-[10px] font-semibold text-gray-400">
+    <kbd className="rounded-md border border-gray-200 bg-gray-50 px-1.5 font-sans text-[10px] font-medium text-gray-400">
       {children}
     </kbd>
   )

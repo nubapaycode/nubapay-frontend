@@ -1,12 +1,13 @@
 'use client'
 
+import { FaceAvatar } from '@/components/ui/FaceAvatar'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import jsQR from 'jsqr'
 import { AlertTriangle, Banknote, Camera, Check, Minus, PackageCheck, Plus, QrCode, ScanLine, X } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
-import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeading'
+import { usePageTitleClass } from '@/components/organizer/PageTitleContext'
 import { organizerAccentFilledButtonStyle } from '@/lib/organizerAccentCss'
 import { confirmCashPayment, previewQr, scanQr } from '@/lib/organizerWorkspace'
 import { unlockBeep } from '@/lib/scanner/beep'
@@ -48,7 +49,7 @@ function StatusChip({
       <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-full', CHIP_ICON_TONE[tone])}>
         <Icon size={15} strokeWidth={2} aria-hidden />
       </span>
-      <p className={cn('font-semibold', normalCase ? 'text-sm' : 'text-xs uppercase tracking-wider', CHIP_LABEL_TONE[tone])}>{children}</p>
+      <p className={cn('font-medium', normalCase ? 'text-sm' : 'text-xs uppercase tracking-wider', CHIP_LABEL_TONE[tone])}>{children}</p>
     </div>
   )
 }
@@ -63,7 +64,7 @@ function OrderIdentity({ order }: { order: Order }) {
     <div className="mb-3 border-b border-gray-100 pb-3">
       {(number || name) && (
         <div className="flex items-center justify-between gap-3">
-          {number && <span className="text-sm font-semibold tracking-tight text-gray-900">{number}</span>}
+          {number && <span className="text-sm font-medium tracking-tight text-gray-900">{number}</span>}
           {name && <span className="min-w-0 truncate text-sm text-gray-400">{name}</span>}
         </div>
       )}
@@ -72,10 +73,10 @@ function OrderIdentity({ order }: { order: Order }) {
         <dl className={cn('grid gap-2', plate && dni && 'grid-cols-2', (number || name) && 'mt-3')}>
           {plate && (
             <div className={cn('rounded-xl bg-gray-50 px-3 py-2', !dni && 'flex items-center justify-between gap-3 py-3')}>
-              <dt className="text-xs font-semibold text-gray-400">Patente</dt>
+              <dt className="text-xs font-medium text-gray-400">Patente</dt>
               <dd
                 className={cn(
-                  'font-mono font-semibold tracking-widest text-gray-900',
+                  'font-mono font-medium tracking-widest text-gray-900',
                   dni ? 'text-lg' : 'text-2xl',
                 )}
               >
@@ -85,8 +86,8 @@ function OrderIdentity({ order }: { order: Order }) {
           )}
           {dni && (
             <div className="rounded-xl bg-gray-50 px-3 py-2">
-              <dt className="text-xs font-semibold text-gray-400">DNI</dt>
-              <dd className="text-lg font-semibold tabular-nums text-gray-900">{dni}</dd>
+              <dt className="text-xs font-medium text-gray-400">DNI</dt>
+              <dd className="text-lg font-medium tabular-nums text-gray-900">{dni}</dd>
             </div>
           )}
         </dl>
@@ -215,10 +216,6 @@ function itemWording(item: { isTicket?: boolean; quantity: number }) {
     : { alreadyDone: 'ya entregado', done: 'Entregado', doneLower: 'entregado' }
 }
 
-function initials(first: string, last: string): string {
-  return `${first.trim()[0] ?? ''}${last.trim()[0] ?? ''}`.toUpperCase() || '?'
-}
-
 function formatTime(iso: string | null | undefined): string | null {
   if (!iso) return null
   const d = new Date(iso)
@@ -244,16 +241,14 @@ function AccreditationScanCard({ order, tone, status }: { order: Order; tone: 's
   const Icon = tone === 'warning' ? AlertTriangle : tone === 'success' ? Check : PackageCheck
   return (
     <div className={cn('overflow-hidden rounded-2xl border bg-white', ring)}>
-      <div className={cn('flex items-center gap-2 px-4 py-2.5 text-[13px] font-semibold', band)}>
+      <div className={cn('flex items-center gap-2 px-4 py-2.5 text-[13px] font-medium', band)}>
         <Icon size={15} strokeWidth={2.5} aria-hidden />
         <span className="flex-1">{status}</span>
         {order.orderNumber != null && <span className="text-xs font-medium opacity-70">#{order.orderNumber}</span>}
       </div>
       <div className="flex flex-col items-center gap-1 px-5 pb-5 pt-6 text-center">
-        <div className="mb-2 flex size-16 items-center justify-center rounded-full bg-gray-900 text-xl font-semibold tracking-tight text-white">
-          {initials(first, last)}
-        </div>
-        <p className="text-2xl font-semibold leading-tight tracking-tight text-gray-900">{name}</p>
+        <FaceAvatar seed={order.customerName || name} size={64} className="mb-2" />
+        <p className="text-2xl font-medium leading-tight tracking-tight text-gray-900">{name}</p>
         {p?.organization && <p className="text-[15px] text-gray-500">{p.organization}</p>}
         {usedAt && <p className="mt-1 text-[13px] font-medium text-amber-700">Ingresó {usedAt}</p>}
       </div>
@@ -261,7 +256,7 @@ function AccreditationScanCard({ order, tone, status }: { order: Order; tone: 's
         <dl className="grid gap-px border-t border-gray-100 bg-gray-100 sm:grid-cols-2">
           {p.details.map(d => (
             <div key={d.label} className="bg-white px-4 py-3">
-              <dt className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">{d.label}</dt>
+              <dt className="text-[11px] font-medium uppercase tracking-wide text-gray-400">{d.label}</dt>
               <dd className="mt-0.5 break-words text-sm text-gray-900">{d.value}</dd>
             </div>
           ))}
@@ -278,7 +273,7 @@ function NextButton({ onNext }: { onNext: () => void }) {
       type="button"
       onClick={onNext}
       style={organizerAccentFilledButtonStyle()}
-      className="w-full rounded-full py-3.5 text-sm font-semibold transition-opacity hover:opacity-90"
+      className="w-full rounded-full py-3.5 text-sm font-medium transition-opacity hover:opacity-90"
     >
       Escanear otro
     </button>
@@ -504,38 +499,29 @@ export function ScannerView({ eventId }: { eventId: string }) {
   }, [])
 
   const selectedCount = Object.values(selectedQty).reduce((sum, qty) => sum + qty, 0)
+  const pageTitleClass = usePageTitleClass()
 
   return (
     <div className="w-full max-w-md mx-auto">
-      <OrganizerToolHeading
-        title="Escáner"
-        description="Validá el código QR del comprador."
-        prefix={
-          <span
-            className="inline-flex size-12 shrink-0 items-center justify-center rounded-xl bg-gray-100 text-gray-900"
-            aria-hidden
-          >
-            <QrCode size={20} strokeWidth={1.75} className="shrink-0" />
-          </span>
-        }
-        actions={
-          state !== 'idle' ? (
-            <button type="button" onClick={reset} className="text-sm text-gray-400 hover:text-gray-700 transition-colors">
-              Resetear
-            </button>
-          ) : undefined
-        }
-      />
+      {/* En escritorio el título lo muestra la barra superior: solo queda "Resetear" cuando hace falta. */}
+      <div className="flex items-center justify-between gap-3">
+        <h1 className={`mb-5 text-[22px] font-medium tracking-tight text-gray-900 ${pageTitleClass}`}>Escáner</h1>
+        {state !== 'idle' && (
+          <button type="button" onClick={reset} className="mb-5 ml-auto text-sm text-gray-400 transition-colors hover:text-gray-700">
+            Resetear
+          </button>
+        )}
+      </div>
 
       <div aria-live="polite">
         {/* Idle */}
         {state === 'idle' && (
-          <div className="bg-white rounded-2xl border border-gray-100 p-8 flex flex-col items-center gap-5 text-center">
+          <div className="bg-white rounded-2xl border border-line p-8 flex flex-col items-center gap-5 text-center shadow-card">
             <div className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-gray-50 text-gray-900">
               <QrCode size={30} strokeWidth={1.75} className="shrink-0" aria-hidden />
             </div>
             <div>
-              <p className="text-base font-semibold text-gray-900">Escanear QR de retiro</p>
+              <p className="text-base font-medium text-gray-900">Escanear QR de retiro</p>
               <p className="text-sm text-gray-400 mt-1">Usá la cámara o un lector de QR físico para validar un pedido</p>
             </div>
             {cameraError && <p className="text-red-500 text-sm">{cameraError}</p>}
@@ -544,7 +530,7 @@ export function ScannerView({ eventId }: { eventId: string }) {
                 type="button"
                 onClick={startCamera}
                 style={organizerAccentFilledButtonStyle()}
-                className="flex w-full items-center justify-center gap-2 rounded-full py-3 text-sm font-semibold transition-opacity hover:opacity-90"
+                className="flex w-full items-center justify-center gap-2 rounded-full py-3 text-sm font-medium transition-opacity hover:opacity-90"
               >
                 <Camera size={16} strokeWidth={2} aria-hidden />
                 Activar cámara
@@ -552,7 +538,7 @@ export function ScannerView({ eventId }: { eventId: string }) {
               <button
                 type="button"
                 onClick={startReader}
-                className="flex w-full items-center justify-center gap-2 rounded-full border border-gray-200 py-3 text-sm font-semibold text-gray-700 transition-opacity hover:opacity-90"
+                className="flex w-full items-center justify-center gap-2 rounded-full border border-gray-200 py-3 text-sm font-medium text-gray-700 transition-opacity hover:opacity-90"
               >
                 <ScanLine size={16} strokeWidth={2} aria-hidden />
                 Usar lector físico
@@ -566,7 +552,7 @@ export function ScannerView({ eventId }: { eventId: string }) {
 
         {/* Scanning */}
         {state === 'scanning' && (
-          <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+          <div className="bg-white rounded-2xl border border-line overflow-hidden shadow-card">
             <div className="relative aspect-square w-full bg-black">
               <video ref={videoRef} className="w-full h-full object-cover" muted playsInline />
               <canvas ref={canvasRef} className="hidden" />
@@ -595,7 +581,7 @@ export function ScannerView({ eventId }: { eventId: string }) {
 
         {/* Loading */}
         {state === 'loading' && (
-          <div className="bg-white rounded-2xl border border-gray-100 p-8 flex flex-col items-center gap-4 text-center">
+          <div className="bg-white rounded-2xl border border-line p-8 flex flex-col items-center gap-4 text-center shadow-card">
             <div className="w-10 h-10 rounded-full border-2 border-gray-200 border-t-gray-900 animate-spin" />
             <p className="text-sm text-gray-400">Verificando pedido…</p>
           </div>
@@ -610,7 +596,7 @@ export function ScannerView({ eventId }: { eventId: string }) {
                 Pago en efectivo pendiente
               </StatusChip>
               <p className="text-sm text-gray-500">Debés recibir</p>
-              <p className="text-2xl font-semibold text-gray-900">{formatPrice(order.total)}</p>
+              <p className="text-2xl font-medium text-gray-900">{formatPrice(order.total)}</p>
             </div>
             <div className="flex flex-col gap-3">
               <button
@@ -618,7 +604,7 @@ export function ScannerView({ eventId }: { eventId: string }) {
                 onClick={() => void confirmCashReceived()}
                 disabled={state === 'cash_confirming'}
                 style={organizerAccentFilledButtonStyle()}
-                className="w-full rounded-full py-3.5 text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-40"
+                className="w-full rounded-full py-3.5 text-sm font-medium transition-opacity hover:opacity-90 disabled:opacity-40"
               >
                 {state === 'cash_confirming' ? 'Confirmando…' : 'Ya lo recibí'}
               </button>
@@ -626,7 +612,7 @@ export function ScannerView({ eventId }: { eventId: string }) {
                 type="button"
                 onClick={cancelScan}
                 disabled={state === 'cash_confirming'}
-                className="w-full rounded-full border border-gray-200 py-3.5 text-sm font-semibold text-gray-700 transition-opacity hover:opacity-90 disabled:opacity-50"
+                className="w-full rounded-full border border-gray-200 py-3.5 text-sm font-medium text-gray-700 transition-opacity hover:opacity-90 disabled:opacity-50"
               >
                 Escanear otro
               </button>
@@ -640,7 +626,7 @@ export function ScannerView({ eventId }: { eventId: string }) {
             {kind === 'accreditation' ? (
               <AccreditationScanCard order={order} tone="neutral" status={copy.prompt} />
             ) : (
-            <div className="bg-white rounded-2xl border border-gray-100 p-4">
+            <div className="bg-white rounded-2xl border border-line p-4 shadow-card">
               <OrderIdentity order={order} />
               <StatusChip tone="neutral" icon={PackageCheck} normalCase={isSingleUse}>
                 {copy.prompt}
@@ -657,7 +643,7 @@ export function ScannerView({ eventId }: { eventId: string }) {
                       key={id}
                       className={cn('flex items-center gap-3 rounded-xl px-2.5 py-2.5', fullyRedeemed && 'opacity-60')}
                     >
-                      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-semibold text-gray-500">
+                      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-medium text-gray-500">
                         {item.quantity}
                       </span>
                       <span className="flex-1 min-w-0">
@@ -665,13 +651,13 @@ export function ScannerView({ eventId }: { eventId: string }) {
                           {item.name}
                         </span>
                         {redeemedQty > 0 && !fullyRedeemed && (
-                          <span className="block text-[10px] font-semibold text-amber-600 uppercase tracking-wide">
+                          <span className="block text-[10px] font-medium text-amber-600 uppercase tracking-wide">
                             {redeemedQty}/{item.quantity} {itemWording(item).alreadyDone}
                           </span>
                         )}
                       </span>
                       {fullyRedeemed ? (
-                        <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wide">{itemWording(item).done}</span>
+                        <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wide">{itemWording(item).done}</span>
                       ) : isSingleUse ? null : (
                         <div className="flex items-center gap-1.5">
                           <button
@@ -683,7 +669,7 @@ export function ScannerView({ eventId }: { eventId: string }) {
                           >
                             <Minus size={13} strokeWidth={2.5} aria-hidden />
                           </button>
-                          <span className="w-5 shrink-0 text-center text-sm font-semibold text-gray-900">{qty}</span>
+                          <span className="w-5 shrink-0 text-center text-sm font-medium text-gray-900">{qty}</span>
                           <button
                             type="button"
                             aria-label={`Sumar ${item.name}`}
@@ -707,7 +693,7 @@ export function ScannerView({ eventId }: { eventId: string }) {
                 onClick={confirmScan}
                 disabled={state === 'confirm_loading' || (!isSingleUse && selectedCount === 0)}
                 style={organizerAccentFilledButtonStyle()}
-                className="w-full rounded-full py-3.5 text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-40"
+                className="w-full rounded-full py-3.5 text-sm font-medium transition-opacity hover:opacity-90 disabled:opacity-40"
               >
                 {state === 'confirm_loading'
                   ? 'Confirmando…'
@@ -721,7 +707,7 @@ export function ScannerView({ eventId }: { eventId: string }) {
                 type="button"
                 onClick={cancelScan}
                 disabled={state === 'confirm_loading'}
-                className="w-full rounded-full border border-gray-200 py-3.5 text-sm font-semibold text-gray-700 transition-opacity hover:opacity-90 disabled:opacity-50"
+                className="w-full rounded-full border border-gray-200 py-3.5 text-sm font-medium text-gray-700 transition-opacity hover:opacity-90 disabled:opacity-50"
               >
                 Cancelar
               </button>
@@ -746,7 +732,7 @@ export function ScannerView({ eventId }: { eventId: string }) {
               <div className="flex flex-col gap-2">
                 {order.items.map((item, i) => (
                   <div key={i} className="flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-full bg-gray-100 flex items-center justify-center text-xs font-semibold text-gray-500">{item.quantity}</span>
+                    <span className="w-5 h-5 rounded-full bg-gray-100 flex items-center justify-center text-xs font-medium text-gray-500">{item.quantity}</span>
                     <span className="text-sm text-gray-800">{item.name}</span>
                   </div>
                 ))}
@@ -773,7 +759,7 @@ export function ScannerView({ eventId }: { eventId: string }) {
                     <div key={item.id ?? i} className="flex items-center gap-2">
                       <span
                         className={cn(
-                          'w-5 h-5 rounded-full flex items-center justify-center text-xs font-semibold shrink-0',
+                          'w-5 h-5 rounded-full flex items-center justify-center text-xs font-medium shrink-0',
                           fullyRedeemed ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500',
                         )}
                       >
@@ -781,12 +767,12 @@ export function ScannerView({ eventId }: { eventId: string }) {
                       </span>
                       <span className={cn('text-sm', fullyRedeemed ? 'text-gray-800' : 'text-gray-400')}>{item.name}</span>
                       {partiallyRedeemed && (
-                        <span className="text-[10px] font-semibold text-gray-400">
+                        <span className="text-[10px] font-medium text-gray-400">
                           ({redeemedQty}/{item.quantity} {itemWording(item).doneLower})
                         </span>
                       )}
                       {!fullyRedeemed && (
-                        <span className="text-[10px] font-semibold text-amber-600 uppercase tracking-wide">Pendiente</span>
+                        <span className="text-[10px] font-medium text-amber-600 uppercase tracking-wide">Pendiente</span>
                       )}
                     </div>
                   )
@@ -818,7 +804,7 @@ export function ScannerView({ eventId }: { eventId: string }) {
                 <div className="flex flex-col gap-2">
                   {order.items.map((item, i) => (
                     <div key={i} className="flex items-center gap-2">
-                      <span className="w-5 h-5 rounded-full bg-gray-100 flex items-center justify-center text-xs font-semibold text-gray-500">{item.quantity}</span>
+                      <span className="w-5 h-5 rounded-full bg-gray-100 flex items-center justify-center text-xs font-medium text-gray-500">{item.quantity}</span>
                       <span className="text-sm text-gray-800">{item.name}</span>
                     </div>
                   ))}
@@ -836,12 +822,12 @@ export function ScannerView({ eventId }: { eventId: string }) {
               <X size={22} strokeWidth={2.25} aria-hidden />
             </div>
             <div>
-              <p className="text-base font-semibold text-gray-900">{errorMsg || 'QR no válido'}</p>
+              <p className="text-base font-medium text-gray-900">{errorMsg || 'QR no válido'}</p>
             </div>
             <button
               type="button"
               onClick={next}
-              className="w-full rounded-full bg-gray-900 py-3 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+              className="w-full rounded-full bg-gray-900 py-3 text-sm font-medium text-white transition-opacity hover:opacity-90"
             >
               Intentar de nuevo
             </button>

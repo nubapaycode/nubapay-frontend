@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 
+import { DocText } from '@/components/organizer/docs/DocText'
 import type { DocImage, DocImageStep, DocStep } from '@/lib/docs/organizerDocs'
 import { cn } from '@/lib/utils'
 
@@ -69,7 +70,7 @@ function Shot({ image, spot, priority, large }: { image: DocImage; spot?: DocSte
         alt={image.alt}
         width={image.width}
         height={image.height}
-        sizes={large ? '100vw' : '(min-width: 1280px) 900px, (min-width: 768px) 75vw, 120vw'}
+        sizes={large ? '125vw' : '(min-width: 1280px) 1100px, (min-width: 768px) 92vw, 150vw'}
         className="absolute top-0 block h-full max-w-none"
         style={{ width: `${(image.width / visible) * 100}%`, left: `-${((image.width - visible) / visible) * 100}%` }}
         priority={priority}
@@ -121,7 +122,7 @@ function Lightbox({
       <div className="flex shrink-0 items-center justify-between gap-3 px-4 py-3 text-white sm:px-6" onClick={e => e.stopPropagation()}>
         <p className="min-w-0 truncate text-[13px]">
           <span className="text-white/50">Paso {index + 1} de {total} · </span>
-          <span className="font-semibold">{step.title}</span>
+          <span className="font-medium">{step.title}</span>
         </p>
         <button
           type="button"
@@ -202,7 +203,7 @@ export function DocWalkthrough({ steps }: { steps: DocImageStep[] }) {
           <div key={step.image.src + active} className="doc-fade-in">
             <Shot image={step.image} spot={step.spot} priority={active === 0} />
           </div>
-          <span className="absolute right-3 top-3 z-20 flex items-center gap-1.5 rounded-full bg-gray-900/80 px-2.5 py-1 text-[11px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+          <span className="absolute right-3 top-3 z-20 flex items-center gap-1.5 rounded-full bg-gray-900/80 px-2.5 py-1 text-[11px] font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
             <Maximize2 size={12} aria-hidden />
             Ampliar
           </span>
@@ -246,13 +247,13 @@ export function DocWalkthrough({ steps }: { steps: DocImageStep[] }) {
           </div>
           <div key={active} className="doc-fade-in" aria-live="polite">
             <span
-              className="mb-2 inline-flex size-7 items-center justify-center rounded-full text-[13px] font-semibold tabular-nums text-gray-900"
+              className="mb-2 inline-flex size-7 items-center justify-center rounded-full text-[13px] font-medium tabular-nums text-gray-900"
               style={{ backgroundColor: ACCENT }}
             >
               {active + 1}
             </span>
-            <p className="text-[15px] font-semibold leading-6 tracking-[-0.01em] text-gray-900">{step.title}</p>
-            <p className="mt-1 max-w-[66ch] text-[13.5px] leading-relaxed text-gray-600">{step.body}</p>
+            <p className="text-[15px] font-medium leading-6 tracking-[-0.01em] text-gray-900"><DocText text={step.title} /></p>
+            <p className="mt-1 max-w-[66ch] text-[13.5px] leading-relaxed text-gray-600"><DocText text={step.body} /></p>
           </div>
         </div>
 
@@ -267,12 +268,12 @@ export function DocWalkthrough({ steps }: { steps: DocImageStep[] }) {
                   aria-current={isActive ? 'step' : undefined}
                   className={cn(
                     'flex w-full items-center gap-2.5 px-4 py-1.5 text-left text-[12.5px] transition-colors sm:px-5',
-                    isActive ? 'font-semibold text-gray-900' : 'text-gray-500 hover:text-gray-800',
+                    isActive ? 'font-medium text-gray-900' : 'text-gray-500 hover:text-gray-800',
                   )}
                 >
                   <span
                     className={cn(
-                      'flex size-5 shrink-0 items-center justify-center rounded-full text-[10.5px] font-semibold tabular-nums',
+                      'flex size-5 shrink-0 items-center justify-center rounded-full text-[10.5px] font-medium tabular-nums',
                       isActive ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-500',
                     )}
                   >

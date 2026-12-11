@@ -87,7 +87,7 @@ export function ProductDetailView({ item, paymentsEnabled = true, purchaseClosed
           {item.promoLabel?.trim() && (
             <div className="absolute right-4 top-9 z-[2]">
               <span
-                className="inline-block rounded-full px-5 py-2 text-[15px] font-semibold tracking-tight shadow-md"
+                className="inline-block rounded-full px-5 py-2 text-[15px] font-medium tracking-tight shadow-md"
                 style={{ background: BUYER_COLORS.accent, color: BUYER_COLORS.accentText }}
               >
                 {item.promoLabel}
@@ -120,7 +120,7 @@ export function ProductDetailView({ item, paymentsEnabled = true, purchaseClosed
 
           {/* Nombre */}
           <h1
-            className="text-[17px] font-semibold leading-[1.2]"
+            className="text-[17px] font-medium leading-[1.2]"
             style={{ color: BUYER_COLORS.text, letterSpacing: '-0.03em' }}
           >
             {item.name}
@@ -140,14 +140,14 @@ export function ProductDetailView({ item, paymentsEnabled = true, purchaseClosed
           <div className="mt-5">
             <div className="flex items-baseline gap-3">
               <span
-                className="text-[24px] font-semibold tracking-tight"
+                className="text-[24px] font-medium tracking-tight"
                 style={{ color: BUYER_COLORS.text, letterSpacing: '-0.04em' }}
               >
                 {formatPrice(item.price)}
               </span>
               {hasDiscount && (
                 <span
-                  className="text-[14px] font-semibold line-through"
+                  className="text-[14px] font-medium line-through"
                   style={{ color: BUYER_COLORS.muted }}
                 >
                   Antes {formatPrice(item.listPrice!)}
@@ -162,7 +162,7 @@ export function ProductDetailView({ item, paymentsEnabled = true, purchaseClosed
                   aria-hidden
                 />
                 <span
-                  className="relative z-10 inline-flex items-center rounded-[16px] px-4 py-2 text-[14px] font-semibold tracking-tight"
+                  className="relative z-10 inline-flex items-center rounded-[16px] px-4 py-2 text-[14px] font-medium tracking-tight"
                   style={{ background: BUYER_COLORS.accent, color: BUYER_COLORS.accentText }}
                 >
                   {discount}% OFF
@@ -175,7 +175,7 @@ export function ProductDetailView({ item, paymentsEnabled = true, purchaseClosed
           {comboLines && (
             <div className="mt-6 rounded-[16px] p-4" style={{ background: BUYER_COLORS.subtleFill }}>
               <p
-                className="mb-3 text-[11px] font-semibold uppercase tracking-widest"
+                className="mb-3 text-[11px] font-medium uppercase tracking-widest"
                 style={{ color: BUYER_COLORS.muted }}
               >
                 Incluye
@@ -184,12 +184,12 @@ export function ProductDetailView({ item, paymentsEnabled = true, purchaseClosed
                 {comboLines.map((line, i) => (
                   <li key={i} className="flex items-center gap-3">
                     <span
-                      className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+                      className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-xs font-medium"
                       style={{ background: BUYER_COLORS.accent, color: BUYER_COLORS.accentText }}
                     >
                       {line.qty}
                     </span>
-                    <span className="text-[14px] font-semibold" style={{ color: BUYER_COLORS.text }}>
+                    <span className="text-[14px] font-medium" style={{ color: BUYER_COLORS.text }}>
                       {line.name}
                     </span>
                   </li>
@@ -210,10 +210,10 @@ export function ProductDetailView({ item, paymentsEnabled = true, purchaseClosed
         }}
       >
         <div className="mb-3 flex items-baseline justify-between">
-          <span className="text-[16px] font-semibold tracking-tight" style={{ color: BUYER_COLORS.text, letterSpacing: '-0.03em' }}>
+          <span className="text-[16px] font-medium tracking-tight" style={{ color: BUYER_COLORS.text, letterSpacing: '-0.03em' }}>
             {formatPrice(item.price * localQty)}
           </span>
-          <span className="text-[16px] font-semibold" style={{ color: BUYER_COLORS.text }}>
+          <span className="text-[16px] font-medium" style={{ color: BUYER_COLORS.text }}>
             {localQty} {localQty === 1 ? 'producto' : 'productos'}
           </span>
         </div>
@@ -234,7 +234,7 @@ export function ProductDetailView({ item, paymentsEnabled = true, purchaseClosed
               </svg>
             </button>
             <span
-              className="min-w-[24px] text-center text-[17px] font-semibold"
+              className="min-w-[24px] text-center text-[17px] font-medium"
               style={{ color: BUYER_COLORS.text }}
             >
               {localQty}
@@ -255,7 +255,7 @@ export function ProductDetailView({ item, paymentsEnabled = true, purchaseClosed
             type="button"
             onClick={handleConfirm}
             disabled={!paymentsEnabled}
-            className="flex h-[54px] flex-1 items-center justify-center rounded-full text-[17px] font-semibold tracking-tight transition-opacity active:opacity-85 disabled:opacity-40"
+            className="flex h-[54px] flex-1 items-center justify-center rounded-full text-[17px] font-medium tracking-tight transition-opacity active:opacity-85 disabled:opacity-40"
             style={{ background: BUYER_COLORS.accent, color: BUYER_COLORS.accentText }}
           >
             {paymentsEnabled ? 'Agregar' : buyBlockedLabel(purchaseClosed)}

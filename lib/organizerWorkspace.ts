@@ -34,6 +34,23 @@ export type DashboardSeriesPoint = {
   /** Mismo punto del período anterior (solo con rango). */
   prev_revenue?: number
   prev_orders?: number
+  /** Pedidos sin retirar al cierre de la franja (solo franjas que ya pasaron). */
+  pending?: number
+  /** Franja que todavía no llegó (el resto de la noche): sin ventas propias, solo la comparación. */
+  future?: boolean
+}
+
+/** Momento del evento que define el gráfico "todo el evento". */
+export type DashboardPhase = 'presale' | 'live' | 'ended'
+
+/** Entradas del evento (solo si las vende). */
+export type DashboardTickets = {
+  sold: number
+  /** Suma de cupos; null si alguna entrada no tiene límite. */
+  capacity: number | null
+  checked_in: number
+  revenue: number
+  consumption_revenue: number
 }
 
 export type DashboardSummary = {
@@ -46,7 +63,11 @@ export type DashboardSummary = {
   by_status: Record<OrderStatus, number>
   hourly: { hour: string; revenue: number }[]
   /** Gráfico de ventas: por hora (últimas 8 h) sin rango, por día con rango. */
-  series?: { kind: 'hourly' | 'daily'; points: DashboardSeriesPoint[] }
+  series?: { kind: 'hourly' | 'daily'; points: DashboardSeriesPoint[]; phase?: DashboardPhase | null }
+  /** Sin rango: en qué momento está el evento (preventa por día, noche por hora). null sin fecha de inicio. */
+  timeline?: { phase: DashboardPhase; starts_at: string; ends_at: string | null } | null
+  /** Entradas vendidas, cupo e ingresos; null si el evento no vende entradas. */
+  tickets?: DashboardTickets | null
   /** Rango aplicado (null = todo el evento). */
   range?: { from: string; to: string } | null
   /**
@@ -214,6 +235,8 @@ export async function fetchEventDashboard(
     payment: filters?.payment ?? undefined,
     product: filters?.product ?? undefined,
     compare: filters?.compare || undefined,
+    // Sin rango, el gráfico sigue el momento del evento (preventa por día, la noche hora por hora).
+    timeline: 'event',
   }
   const res = await browserFetch(workspacePath(eventId, 'dashboard', query), {
     headers: authHeadersJson(),
@@ -240,9 +263,28 @@ export async function fetchDashboardCompareOptions(
 }
 
 /** Lo que el evento le debe a Nubapay (comisión 1% + costo de servicio). Pedidos cancelados no cuentan. */
+export type CommissionDay = {
+  /** YYYY-MM-DD, hora de Argentina. */
+  date: string
+  orders: number
+  commission: number
+  service_fee: number
+}
+
 export type CommissionSummary = {
   range: DashboardRange | null
   total_due: number
+  /** Comisión sobre los pedidos sin costo de servicio. */
+  commission?: number
+  /** Costo de servicio cobrado a compradores. */
+  service_fee?: number
+  /** Tasa actual del evento (0.01 = 1%). Puede no ser la de los pedidos ya vendidos. */
+  commission_rate?: number | null
+  /** Tasas congeladas en los pedidos del período que pagan comisión, con el monto sobre el que se aplicó cada una. */
+  applied_rates?: { rate: number; base: number }[]
+  service_fee_enabled?: boolean
+  /** Solo días con pedidos. */
+  by_day?: CommissionDay[]
   /** Facturado por el organizador en el período (sin costo de servicio). */
   revenue: number
   paid_orders: number
@@ -374,23 +416,6 @@ export async function fetchWorkspaceOrder(
   return { ok: true, order: body.order }
 }
 
-export type ProductScanSummaryItem = {
-  name: string
-  purchased: number
-  scanned: number
-}
-
-export async function fetchProductScanSummary(
-  eventId: string,
-): Promise<{ ok: true; products: ProductScanSummaryItem[] } | { ok: false; error: string }> {
-  const res = await browserFetch(workspacePath(eventId, 'products/scan-summary'), {
-    headers: authHeadersJson(),
-  })
-  const body = (await res.json()) as { products?: ProductScanSummaryItem[]; error?: string }
-  if (!res.ok) return { ok: false, error: body.error ?? 'Error al cargar escaneos' }
-  return { ok: true, products: body.products ?? [] }
-}
-
 export async function patchOrderStatus(
   eventId: string,
   orderId: string,
@@ -421,6 +446,24 @@ export async function markOrderPaid(
     const body = (await res.json().catch(() => ({}))) as { error?: string }
     if (!res.ok) return { ok: false, error: body.error ?? 'No se pudo marcar como pagado' }
     return { ok: true }
+  } catch {
+    return { ok: false, error: 'No se pudo conectar con el servidor' }
+  }
+}
+
+/** Reenvía al comprador el mail con el QR del pedido (pago aprobado y no cancelado). */
+export async function resendOrderQr(
+  eventId: string,
+  orderId: string,
+): Promise<{ ok: true; sentTo: string } | { ok: false; error: string }> {
+  try {
+    const res = await browserFetch(workspacePath(eventId, `orders/${orderId}/resend-qr`), {
+      method: 'POST',
+      headers: authHeadersJson(),
+    })
+    const body = (await res.json().catch(() => ({}))) as { error?: string; sent_to?: string }
+    if (!res.ok) return { ok: false, error: body.error ?? 'No se pudo reenviar el QR' }
+    return { ok: true, sentTo: body.sent_to ?? '' }
   } catch {
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }

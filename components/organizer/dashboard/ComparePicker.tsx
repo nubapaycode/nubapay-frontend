@@ -75,7 +75,7 @@ export function ComparePicker({
         aria-expanded={open}
         aria-label={`Comparar con: ${label}`}
         onClick={() => setOpen(o => !o)}
-        className="inline-flex h-9 max-w-[260px] items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 text-[13px] font-semibold text-gray-900 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors hover:border-gray-300 hover:bg-gray-50"
+        className="inline-flex h-9 max-w-[260px] items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 text-[13px] font-medium text-gray-900 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors hover:border-gray-300 hover:bg-gray-50"
       >
         <GitCompareArrows size={15} strokeWidth={1.75} className="shrink-0 text-gray-400" aria-hidden />
         <span className="truncate">{label}</span>
@@ -123,7 +123,7 @@ export function ComparePicker({
                   >
                     <Check size={14} strokeWidth={2.25} className={`mt-0.5 shrink-0 ${active ? 'text-gray-900' : 'invisible'}`} aria-hidden />
                     <span className="min-w-0 flex-1">
-                      <span className={`block truncate ${active ? 'font-semibold' : ''}`}>{o.name}</span>
+                      <span className={`block truncate ${active ? 'font-medium' : ''}`}>{o.name}</span>
                       <span className="block text-[11px] text-gray-400">
                         {formatEventDate(o.starts_at)}
                         {o.id === defaultId ? ' · anterior' : ''}
@@ -145,7 +145,7 @@ export function ComparePicker({
               aria-pressed={value === 'none'}
               onClick={() => pick('none')}
               className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors ${
-                value === 'none' ? 'bg-gray-100 font-semibold text-gray-900' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+                value === 'none' ? 'bg-gray-100 font-medium text-gray-900' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
               }`}
             >
               <Check size={14} strokeWidth={2.25} className={value === 'none' ? 'text-gray-900' : 'invisible'} aria-hidden />

@@ -9,16 +9,22 @@
   --color-admin-primary-hover: #0057d6;
   --color-admin-accent: #6cb0ff;
   --color-admin-brand: #c6ff00;
+
+  /* Panel del organizador: líneas y sombra muy leve de las tarjetas sobre fondo blanco. */
+  --color-line: #ecece8;
+  --color-surface-active: #f2f2ef;
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 2px 6px -2px rgb(16 24 40 / 0.05);
 }
 
 /* Tipografía: Geist en toda la app y Bricolage Grotesque solo para el wordmark del logo.
    `inline`: las variables de next/font viven en <html> (las pone app/layout.tsx), no en :root. */
 @theme inline {
   --font-sans: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* Sin Geist Mono: los números se alinean con las cifras tabulares de Geist. */
+  --font-mono: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, sans-serif;
   --font-logo: var(--font-bricolage), var(--font-geist-sans), sans-serif;
   --font-admin: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-admin-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-admin-mono: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 @utility admin-panel {
@@ -32,11 +38,14 @@ html {
   scroll-behavior: smooth;
 }
 
-/* Balance tipográfico: regular (400) para el texto y semibold (600) para el énfasis.
+/* Geist en dos pesos: regular (400) para el texto y medium (500) para el énfasis.
    El navegador pone <b>, <strong> y <th> en bold (700). */
 @layer base {
   b, strong, th {
-    font-weight: 600;
+    font-weight: 500;
+  }
+  .font-mono {
+    font-variant-numeric: tabular-nums;
   }
 }
 
@@ -130,5 +139,29 @@ html {
   .admin-ping::after {
     animation: none;
     opacity: 0;
+  }
+}
+
+/* Scrollbar fina y negra en todo el front. Chrome/Safari usan los pseudo-elementos (dan control del
+   ancho); Firefox, que no los tiene, usa las propiedades estándar. Las barras ocultas a propósito
+   (`scrollbar-width: none` o `::-webkit-scrollbar { display: none }` en su elemento) siguen ocultas. */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #000;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #000 transparent;
   }
 }

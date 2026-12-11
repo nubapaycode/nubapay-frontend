@@ -67,7 +67,7 @@ export function ParkingOwnerSettingsView() {
         className="space-y-5 rounded-2xl border border-gray-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
       >
         <div>
-          <label htmlFor="parking-name" className="mb-1.5 block text-[12px] font-semibold text-gray-600">
+          <label htmlFor="parking-name" className="mb-1.5 block text-[12px] font-medium text-gray-600">
             Nombre del estacionamiento
           </label>
           <input
@@ -82,7 +82,7 @@ export function ParkingOwnerSettingsView() {
         </div>
 
         <div>
-          <label htmlFor="parking-slug" className="mb-1.5 block text-[12px] font-semibold text-gray-600">
+          <label htmlFor="parking-slug" className="mb-1.5 block text-[12px] font-medium text-gray-600">
             Link para solicitar eventos
           </label>
           <div className="flex items-stretch overflow-hidden rounded-xl border border-gray-200 focus-within:border-gray-400">

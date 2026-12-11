@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useState } from 'react'
 
-import { Spinner } from '@/components/ui/Spinner'
+import { NubapayLoader } from '@/components/ui/NubapayLoader'
 import { type ParkingOwnerAccount, fetchParkingOwnerAccount } from '@/lib/parkingOwner'
 
 type AccountContextValue = {
@@ -50,7 +50,7 @@ export function ParkingOwnerAccountProvider({ children }: { children: React.Reac
               setError('')
               setAttempt(n => n + 1)
             }}
-            className="mt-3 rounded-xl bg-gray-900 px-4 py-2 text-[13px] font-semibold text-white hover:bg-gray-800"
+            className="mt-3 rounded-xl bg-gray-900 px-4 py-2 text-[13px] font-medium text-white hover:bg-gray-800"
           >
             Reintentar
           </button>
@@ -59,8 +59,8 @@ export function ParkingOwnerAccountProvider({ children }: { children: React.Reac
       )
     }
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gray-100">
-        <Spinner size="lg" className="text-gray-900" />
+      <div className="flex min-h-screen items-center justify-center bg-white">
+        <NubapayLoader />
       </div>
     )
   }

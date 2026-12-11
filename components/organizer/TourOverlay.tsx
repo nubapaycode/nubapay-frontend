@@ -1,6 +1,7 @@
 'use client'
 
 import { SCANNER_DISPLAY_PATH } from '@/lib/scanner/displayChannel'
+import { ArrowRight, Check } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 
@@ -148,7 +149,7 @@ export function TourOverlay() {
           borderRadius: 100,
           padding: '10px 20px',
           fontSize: 13,
-          fontWeight: 600,
+          fontWeight: 500,
           display: 'flex',
           alignItems: 'center',
           gap: 12,
@@ -283,7 +284,7 @@ export function TourOverlay() {
           </button>
         </div>
 
-        <p style={{ margin: '0 0 4px', fontSize: 14, fontWeight: 600, letterSpacing: '-0.01em' }}>
+        <p style={{ margin: '0 0 4px', fontSize: 14, fontWeight: 500, letterSpacing: '-0.01em' }}>
           {currentStep.title}
         </p>
         <p style={{ margin: '0 0 14px', fontSize: 13, color: 'rgba(255,255,255,0.72)', lineHeight: 1.5 }}>
@@ -301,12 +302,16 @@ export function TourOverlay() {
             borderRadius: 100,
             padding: '9px 16px',
             fontSize: 13,
-            fontWeight: 600,
+            fontWeight: 500,
             cursor: 'pointer',
             letterSpacing: '-0.01em',
           }}
         >
-          {isLast ? 'Listo ✓' : 'Siguiente →'}
+          {isLast ? (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>Listo <Check size={14} aria-hidden /></span>
+          ) : (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>Siguiente <ArrowRight size={14} aria-hidden /></span>
+          )}
         </button>
       </div>
     </>

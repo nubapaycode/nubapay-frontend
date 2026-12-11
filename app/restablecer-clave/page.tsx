@@ -1,5 +1,6 @@
 'use client'
 
+import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Suspense, useState } from 'react'
@@ -43,7 +44,7 @@ function ResetPasswordForm() {
         <p style={{ fontSize: '14px', color: '#DC2626', marginBottom: '16px' }}>
           El link de recuperación no es válido o expiró.
         </p>
-        <Link href="/recuperar-clave" style={{ fontSize: '14px', color: '#0A0A0F', fontWeight: 600 }}>
+        <Link href="/recuperar-clave" style={{ fontSize: '14px', color: '#0A0A0F', fontWeight: 500 }}>
           Solicitá uno nuevo
         </Link>
       </div>
@@ -107,7 +108,7 @@ function ResetPasswordForm() {
             color: '#C6FF00',
             padding: '13px 32px',
             fontSize: '15px',
-            fontWeight: 600,
+            fontWeight: 500,
             textDecoration: 'none',
             letterSpacing: '-0.01em',
           }}
@@ -161,7 +162,7 @@ function ResetPasswordForm() {
           color: '#C6FF00',
           padding: '14px',
           fontSize: '15px',
-          fontWeight: 600,
+          fontWeight: 500,
           border: 'none',
           cursor: loading ? 'not-allowed' : 'pointer',
           opacity: loading ? 0.6 : 1,
@@ -191,11 +192,11 @@ export default function ResetPasswordPage() {
       <div style={{ width: '100%', maxWidth: '380px' }}>
         <div style={{ marginBottom: '32px' }}>
           <Link href="/ingresar" style={{ fontSize: '13px', color: '#9A9AA8', textDecoration: 'none' }}>
-            ← Volver al inicio de sesión
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><ArrowLeft size={14} aria-hidden />Volver al inicio de sesión</span>
           </Link>
         </div>
 
-        <h1 style={{ fontSize: '26px', fontWeight: 600, letterSpacing: '-0.04em', color: '#0A0A0F', margin: '0 0 8px 0' }}>
+        <h1 style={{ fontSize: '26px', fontWeight: 500, letterSpacing: '-0.04em', color: '#0A0A0F', margin: '0 0 8px 0' }}>
           Nueva contraseña
         </h1>
         <p style={{ fontSize: '14px', color: '#9A9AA8', margin: '0 0 32px 0' }}>

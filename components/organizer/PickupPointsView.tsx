@@ -1,5 +1,6 @@
 'use client'
 
+import { OverlayBackdrop } from '@/components/ui/OverlayBackdrop'
 import { ChevronDown, Info, MapPin, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -17,6 +18,9 @@ import {
   type WorkspacePickupPoint,
   type WorkspaceProduct,
 } from '@/lib/organizerWorkspace'
+import { usePageTitleClass } from '@/components/organizer/PageTitleContext'
+import { SkeletonRegion } from '@/components/organizer/skeletons'
+import { Skeleton } from '@/components/ui/Skeleton'
 
 function ToggleSwitch({ checked, disabled, onChange }: { checked: boolean; disabled?: boolean; onChange: () => void }) {
   return (
@@ -138,7 +142,7 @@ function AssignMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen(o => !o)}
-        className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-gray-900 px-3 text-[13px] font-semibold text-white transition-colors hover:bg-gray-800"
+        className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-gray-900 px-3 text-[13px] font-medium text-white transition-colors hover:bg-gray-800"
       >
         Asignar a…
         <ChevronDown size={14} strokeWidth={2.25} className={open ? 'rotate-180 transition-transform' : 'transition-transform'} aria-hidden />
@@ -168,7 +172,7 @@ function AssignMenu({
               setOpen(false)
               onNew()
             }}
-            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-semibold text-gray-900 hover:bg-gray-50"
+            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-gray-900 hover:bg-gray-50"
           >
             <Plus size={14} strokeWidth={2} className="shrink-0" />
             Nuevo punto con estos productos
@@ -181,6 +185,7 @@ function AssignMenu({
 
 
 export function PickupPointsView({ eventId }: { eventId: string }) {
+  const pageTitleClass = usePageTitleClass()
   const [points, setPoints] = useState<WorkspacePickupPoint[]>([])
   const [catalog, setCatalog] = useState<WorkspaceProduct[]>([])
   const [categories, setCategories] = useState<WorkspaceCategory[]>([])
@@ -465,15 +470,37 @@ export function PickupPointsView({ eventId }: { eventId: string }) {
 
   if (loading) {
     return (
-      <div className="mx-auto w-full max-w-[1180px]" aria-busy="true">
-        <p className="sr-only">Cargando puntos de retiro…</p>
-        <div className="mb-6 h-14 w-72 animate-pulse rounded-xl bg-gray-100" />
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {[0, 1, 2].map(i => (
-            <div key={i} className="h-48 animate-pulse rounded-2xl bg-gray-100" />
-          ))}
+      <SkeletonRegion label="Cargando puntos de retiro" className="mx-auto max-w-[1180px]">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+          <div className="max-w-[620px] flex-1 space-y-2">
+            <Skeleton className={`h-7 w-56 ${pageTitleClass}`} />
+            <Skeleton className="h-3.5 w-[min(460px,90%)]" />
+          </div>
+          <Skeleton className="h-10 w-36 rounded-xl" />
         </div>
-      </div>
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {[0, 1, 2].map(i => (
+            <li key={i} className="flex flex-col rounded-2xl border border-line bg-white shadow-card">
+              <div className="flex items-start gap-3 p-4">
+                <Skeleton className="size-10 shrink-0 rounded-xl" />
+                <div className="min-w-0 flex-1 space-y-2 pt-0.5">
+                  <Skeleton className={['h-4 w-32', 'h-4 w-24', 'h-4 w-36'][i]} />
+                  <Skeleton className="h-3 w-44" />
+                </div>
+                <Skeleton className="size-6 rounded-lg" />
+              </div>
+              <div className="flex-1 border-t border-gray-100 px-4 py-3">
+                <Skeleton className="mb-2.5 h-3 w-28" />
+                <div className="flex flex-wrap gap-1">
+                  {[20, 16, 24, 14].map((w, k) => (
+                    <Skeleton key={k} className="h-6 rounded-full" style={{ width: w * 4 }} />
+                  ))}
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </SkeletonRegion>
     )
   }
 
@@ -492,7 +519,7 @@ export function PickupPointsView({ eventId }: { eventId: string }) {
 
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-[620px]">
-          <h1 className="text-[26px] font-semibold tracking-tight text-gray-900">Puntos de retiro</h1>
+          <h1 className={`text-[26px] font-medium tracking-tight text-gray-900 ${pageTitleClass}`}>Puntos de retiro</h1>
           <p className="mt-1 text-[13px] text-gray-500">
             Dónde se entrega cada producto: barras, cantinas, mostradores. Así tu equipo sabe qué despacha cada uno.
           </p>
@@ -501,7 +528,7 @@ export function PickupPointsView({ eventId }: { eventId: string }) {
           type="button"
           onClick={() => openCreate()}
           style={organizerAccentFilledButtonStyle()}
-          className="inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-[14px] font-semibold shadow-[0_1px_2px_rgba(16,24,40,0.08)] transition-[filter] hover:brightness-95"
+          className="inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-[14px] font-medium shadow-[0_1px_2px_rgba(16,24,40,0.08)] transition-[filter] hover:brightness-95"
         >
           <Plus size={16} strokeWidth={2.25} aria-hidden />
           Nuevo punto
@@ -518,7 +545,7 @@ export function PickupPointsView({ eventId }: { eventId: string }) {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
             <Info size={18} strokeWidth={1.75} className="mt-0.5 shrink-0 text-gray-400" aria-hidden />
             <div className="min-w-0 flex-1">
-              <p className="text-[14px] font-semibold text-gray-900">
+              <p className="text-[14px] font-medium text-gray-900">
                 {uncovered.length === 1
                   ? '1 producto en venta no está en ningún punto'
                   : `${uncovered.length} productos en venta no están en ningún punto`}
@@ -551,7 +578,7 @@ export function PickupPointsView({ eventId }: { eventId: string }) {
           <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-gray-50 text-gray-400">
             <MapPin size={22} strokeWidth={1.5} aria-hidden />
           </div>
-          <p className="text-[16px] font-semibold text-gray-900">Sin puntos de retiro</p>
+          <p className="text-[16px] font-medium text-gray-900">Sin puntos de retiro</p>
           <p className="mx-auto mt-1 max-w-sm text-[13px] text-gray-500">
             Creá el primero (por ejemplo “Barra principal”) y elegí qué productos se entregan ahí.
           </p>
@@ -559,7 +586,7 @@ export function PickupPointsView({ eventId }: { eventId: string }) {
             type="button"
             onClick={() => openCreate()}
             style={organizerAccentFilledButtonStyle()}
-            className="mt-5 rounded-xl px-4 py-2 text-[14px] font-semibold transition-[filter] hover:brightness-95"
+            className="mt-5 rounded-xl px-4 py-2 text-[14px] font-medium transition-[filter] hover:brightness-95"
           >
             Crear punto
           </button>
@@ -572,7 +599,7 @@ export function PickupPointsView({ eventId }: { eventId: string }) {
             return (
               <li
                 key={p.id}
-                className="nb-rise group flex flex-col rounded-2xl border border-gray-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-shadow hover:shadow-[0_6px_20px_-8px_rgba(16,24,40,0.18)]"
+                className="nb-rise group flex flex-col rounded-2xl border border-line bg-white transition-shadow hover:shadow-[0_6px_20px_-8px_rgba(16,24,40,0.18)] shadow-card"
                 style={{ animationDelay: `${i * 40}ms` }}
               >
                 <div className="flex items-start gap-3 p-4">
@@ -587,12 +614,12 @@ export function PickupPointsView({ eventId }: { eventId: string }) {
                       <button
                         type="button"
                         onClick={() => openEdit(p)}
-                        className="truncate text-left text-[15px] font-semibold tracking-tight text-gray-900 hover:underline"
+                        className="truncate text-left text-[15px] font-medium tracking-tight text-gray-900 hover:underline"
                       >
                         {p.name}
                       </button>
                       {!p.is_active && (
-                        <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-500">Pausado</span>
+                        <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500">Pausado</span>
                       )}
                     </div>
                     <p className={`mt-0.5 line-clamp-2 text-[12px] ${p.description ? 'text-gray-500' : 'text-gray-300'}`}>
@@ -608,7 +635,7 @@ export function PickupPointsView({ eventId }: { eventId: string }) {
                       'Sin productos asignados'
                     ) : (
                       <>
-                        <span className="font-semibold tabular-nums text-gray-900">{activeProducts.length}</span>{' '}
+                        <span className="font-medium tabular-nums text-gray-900">{activeProducts.length}</span>{' '}
                         {activeProducts.length === 1 ? 'producto' : 'productos'}
                         {combos > 0 && <span className="text-gray-400"> · {combos} {combos === 1 ? 'combo' : 'combos'}</span>}
                       </>
@@ -618,7 +645,7 @@ export function PickupPointsView({ eventId }: { eventId: string }) {
                     <button
                       type="button"
                       onClick={() => openEdit(p)}
-                      className="text-[12px] font-semibold text-gray-900 underline-offset-4 hover:underline"
+                      className="text-[12px] font-medium text-gray-900 underline-offset-4 hover:underline"
                     >
                       Asignar productos
                     </button>
@@ -641,7 +668,7 @@ export function PickupPointsView({ eventId }: { eventId: string }) {
                   <button
                     type="button"
                     onClick={() => openEdit(p)}
-                    className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-semibold text-gray-700 transition-colors hover:bg-gray-100 hover:text-gray-900"
+                    className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-gray-700 transition-colors hover:bg-gray-100 hover:text-gray-900"
                   >
                     <Pencil size={13} strokeWidth={1.75} aria-hidden />
                     Editar
@@ -654,12 +681,7 @@ export function PickupPointsView({ eventId }: { eventId: string }) {
         </ul>
       )}
 
-      <div
-        role="presentation"
-        onClick={closeDrawer}
-        className={`fixed inset-0 z-40 transition-opacity duration-300 ${drawerMode ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
-        style={{ background: 'rgba(10,10,15,0.55)' }}
-      />
+      <OverlayBackdrop placement="side" onClick={closeDrawer} visible={Boolean(drawerMode)} className="z-40" />
 
       <div
         className={`fixed top-0 right-0 h-full z-50 w-[min(100vw,28rem)] bg-white shadow-2xl transition-transform duration-300 flex flex-col ${drawerMode ? 'translate-x-0' : 'translate-x-full'}`}
@@ -670,7 +692,7 @@ export function PickupPointsView({ eventId }: { eventId: string }) {
             {/* Header */}
             <div style={{ padding: '24px 24px 18px', borderBottom: '1px solid rgba(0,0,0,0.06)', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', flexShrink: 0 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <h2 style={{ fontSize: '18px', fontWeight: 600, color: '#0A0A0F', letterSpacing: '-0.02em', margin: 0 }}>
+                <h2 style={{ fontSize: '18px', fontWeight: 500, color: '#0A0A0F', letterSpacing: '-0.02em', margin: 0 }}>
                   {drawerVisible === 'create' ? 'Nuevo punto de retiro' : 'Editar punto'}
                 </h2>
                 <p style={{ fontSize: '12px', color: '#9A9AA8', margin: '4px 0 0 0', lineHeight: 1.5 }}>
@@ -692,7 +714,7 @@ export function PickupPointsView({ eventId }: { eventId: string }) {
             {/* Body */}
             <div style={{ flex: 1, overflowY: 'auto', padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#9A9AA8', marginBottom: '6px' }}>Nombre</label>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 500, color: '#9A9AA8', marginBottom: '6px' }}>Nombre</label>
                 <input
                   type="text"
                   value={formName}
@@ -704,8 +726,8 @@ export function PickupPointsView({ eventId }: { eventId: string }) {
                 />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#9A9AA8', marginBottom: '6px' }}>
-                  Descripción <span style={{ fontWeight: 600, color: '#C8C8D0' }}>· opcional</span>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 500, color: '#9A9AA8', marginBottom: '6px' }}>
+                  Descripción <span style={{ fontWeight: 500, color: '#C8C8D0' }}>· opcional</span>
                 </label>
                 <textarea
                   value={formDesc}
@@ -718,7 +740,7 @@ export function PickupPointsView({ eventId }: { eventId: string }) {
                 />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#9A9AA8', marginBottom: '8px' }}>Productos que se entregan acá</label>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 500, color: '#9A9AA8', marginBottom: '8px' }}>Productos que se entregan acá</label>
                 <div style={{ position: 'relative', marginBottom: '10px' }}>
                   <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: '#C8C8D0', pointerEvents: 'none' }}>
                     <circle cx="6" cy="6" r="4.5" stroke="currentColor" strokeWidth="1.5"/>
@@ -773,7 +795,7 @@ export function PickupPointsView({ eventId }: { eventId: string }) {
                                 {allChecked && <svg width="10" height="8" viewBox="0 0 10 8" fill="none"><path d="M1 4l2.5 2.5 5.5-5.5" stroke="white" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg>}
                               </button>
                               <div style={{ minWidth: 0, flex: 1 }}>
-                                <p style={{ fontSize: '13px', fontWeight: 600, color: '#0A0A0F', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', letterSpacing: '-0.01em' }}>{group.label}</p>
+                                <p style={{ fontSize: '13px', fontWeight: 500, color: '#0A0A0F', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', letterSpacing: '-0.01em' }}>{group.label}</p>
                                 <p style={{ fontSize: '11px', color: '#9A9AA8', margin: '2px 0 0 0' }}>
                                   {allChecked ? (
                                     <>Todos · {total}</>
@@ -853,7 +875,7 @@ export function PickupPointsView({ eventId }: { eventId: string }) {
                 type="button"
                 disabled={saving}
                 onClick={handleSave}
-                style={{ width: '100%', borderRadius: '100px', ...organizerAccentFilledButtonStyle(), border: 'none', padding: '13px', fontSize: '14px', fontWeight: 600, cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.6 : 1, letterSpacing: '-0.01em' }}
+                style={{ width: '100%', borderRadius: '100px', ...organizerAccentFilledButtonStyle(), border: 'none', padding: '13px', fontSize: '14px', fontWeight: 500, cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.6 : 1, letterSpacing: '-0.01em' }}
               >
                 {saving
                   ? 'Guardando…'
@@ -875,7 +897,7 @@ export function PickupPointsView({ eventId }: { eventId: string }) {
         {deleteTarget && (
           <>
             <p className="text-sm text-gray-600 mb-6 leading-relaxed">
-              ¿Eliminar «<span className="font-semibold text-gray-900">{deleteTarget.name}</span>»? Los pedidos que lo tengan
+              ¿Eliminar «<span className="font-medium text-gray-900">{deleteTarget.name}</span>»? Los pedidos que lo tengan
               asociado conservarán historial; este punto dejará de estar disponible para nuevos pedidos.
             </p>
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -883,7 +905,7 @@ export function PickupPointsView({ eventId }: { eventId: string }) {
                 type="button"
                 disabled={deleteSubmitting}
                 onClick={() => setDeleteTarget(null)}
-                className="rounded-full border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-800 hover:bg-gray-50 disabled:opacity-50"
+                className="rounded-full border border-gray-200 px-4 py-2.5 text-sm font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-50"
               >
                 Cancelar
               </button>
@@ -891,7 +913,7 @@ export function PickupPointsView({ eventId }: { eventId: string }) {
                 type="button"
                 disabled={deleteSubmitting}
                 onClick={confirmDelete}
-                className="rounded-full bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+                className="rounded-full bg-red-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-60"
               >
                 {deleteSubmitting ? 'Eliminando…' : 'Eliminar'}
               </button>

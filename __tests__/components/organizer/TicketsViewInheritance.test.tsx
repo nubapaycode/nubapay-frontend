@@ -65,9 +65,12 @@ describe('TicketsView · parking heredado', () => {
     // Solo el tipo propio tiene menú de opciones; el heredado es de solo lectura.
     expect(screen.getByRole('button', { name: 'Opciones de VIP propio' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Opciones de Moto heredada' })).not.toBeInTheDocument()
-    // En un evento sí hay reservas y link de venta.
-    expect(screen.getByRole('tab', { name: /Reservas/ })).toBeInTheDocument()
-    expect(screen.getByText('nubapay.test/parking/fiesta')).toBeInTheDocument()
+  })
+
+  it('en un evento el link de venta está en Configuración', async () => {
+    jest.mocked(fetchTickets).mockResolvedValue({ ok: true, tickets: [ticket({ id: 'inh', name: 'Moto heredada', inherited: true })] })
+    render(<TicketsView eventId="ev-1" kind="parking" parkingView="settings" />)
+    expect(await screen.findByText('nubapay.test/parking/fiesta')).toBeInTheDocument()
   })
 
   it('un evento solo con tipos heredados explica de dónde salen en vez de mostrar el estado vacío', async () => {

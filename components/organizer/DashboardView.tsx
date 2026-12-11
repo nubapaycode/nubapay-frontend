@@ -12,9 +12,9 @@ import {
   StatusPanel,
   TopProductsPanel,
 } from '@/components/organizer/dashboard/Panels'
+import { DashboardSkeleton } from '@/components/organizer/dashboard/DashboardSkeleton'
 import {
   PeriodPicker,
-  PRESETS,
   daysAgo,
   formatDay,
   isoLocal,
@@ -23,16 +23,26 @@ import {
 } from '@/components/organizer/dashboard/PeriodPicker'
 import { ComparePicker } from '@/components/organizer/dashboard/ComparePicker'
 import { SalesChart, pointValue, type ChartMetric } from '@/components/organizer/dashboard/SalesChart'
+import { Sparkline } from '@/components/organizer/dashboard/Sparkline'
 import { AR_TIME_ZONE } from '@/lib/dateTime'
-import type { CompareOption, DashboardPaymentKey, DashboardRange, DashboardSummary } from '@/lib/organizerWorkspace'
+import type {
+  CompareOption,
+  DashboardPaymentKey,
+  DashboardRange,
+  DashboardSeriesPoint,
+  DashboardSummary,
+  DashboardTickets,
+} from '@/lib/organizerWorkspace'
 import { fetchDashboardCompareOptions, fetchEventDashboard } from '@/lib/organizerWorkspace'
+import { usePageTitleClass } from '@/components/organizer/PageTitleContext'
 
 const HIDE_AMOUNTS_KEY = 'nubapay_hide_amounts'
 
 const METRIC_TABS: { key: ChartMetric; label: string }[] = [
   { key: 'revenue', label: 'Recaudado' },
   { key: 'orders', label: 'Pedidos' },
-  { key: 'avg', label: 'Ticket promedio' },
+  // "Ticket" se confunde con la entrada: el promedio de cada pedido es el gasto por pedido.
+  { key: 'avg', label: 'Gasto por pedido' },
 ]
 
 /** Estado del panel que viaja en la URL, así un filtro se puede compartir o recargar. */
@@ -101,7 +111,8 @@ function Headline({ summary, preset, range, hidden }: { summary: DashboardSummar
   const pct = deltaPct(summary.total_revenue, summary.comparison?.total_revenue)
   return (
     <>
-      Recaudaste <Money value={summary.total_revenue} hidden={hidden} className="tabular-nums" /> {periodPhrase(preset, range)}
+      Recaudaste <AnimatedMoney value={summary.total_revenue} hidden={hidden} duration={1000} className="tabular-nums" />{' '}
+      {periodPhrase(preset, range)}
       {pct != null && Math.round(pct) !== 0 ? (
         <span className="text-gray-400">
           , {Math.abs(Math.round(pct))}% {pct > 0 ? 'más' : 'menos'} que {versus}.
@@ -113,23 +124,8 @@ function Headline({ summary, preset, range, hidden }: { summary: DashboardSummar
   )
 }
 
-function DashboardSkeleton() {
-  return (
-    <div className="mx-auto max-w-[1180px] space-y-5" aria-busy="true">
-      <p className="sr-only">Cargando métricas…</p>
-      <div className="h-4 w-24 animate-pulse rounded bg-gray-100" />
-      <div className="h-8 w-[min(520px,90%)] animate-pulse rounded-lg bg-gray-100" />
-      <div className="h-9 w-48 animate-pulse rounded-xl bg-gray-100" />
-      <div className="h-[360px] animate-pulse rounded-2xl bg-gray-100" />
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="h-56 animate-pulse rounded-2xl bg-gray-100 lg:col-span-2" />
-        <div className="h-56 animate-pulse rounded-2xl bg-gray-100" />
-      </div>
-    </div>
-  )
-}
-
 export function DashboardView({ eventId }: { eventId: string }) {
+  const pageTitleClass = usePageTitleClass()
   const [summary, setSummary] = useState<DashboardSummary | null>(null)
   const [loadError, setLoadError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -270,12 +266,12 @@ export function DashboardView({ eventId }: { eventId: string }) {
     }
   }, [hydrated, load])
 
-  if (loading) return <DashboardSkeleton />
+  if (loading) return <DashboardSkeleton pageTitleClass={pageTitleClass} />
 
   if (loadError || !summary) {
     return (
       <div className="mx-auto max-w-[1180px] space-y-4">
-        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Dashboard del evento</h1>
+        <h1 className="text-2xl font-medium tracking-tight text-gray-900">Dashboard del evento</h1>
         <div className="rounded-2xl border border-red-100 bg-red-50/60 p-5 text-sm text-red-700">{loadError || 'Sin datos'}</div>
         <button
           type="button"
@@ -283,7 +279,7 @@ export function DashboardView({ eventId }: { eventId: string }) {
             setLoading(true)
             void load()
           }}
-          className="rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-900 transition-colors hover:bg-gray-50"
+          className="rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-900 transition-colors hover:bg-gray-50"
         >
           Reintentar
         </button>
@@ -291,9 +287,38 @@ export function DashboardView({ eventId }: { eventId: string }) {
     )
   }
 
-  const points = summary.series?.points ?? (summary.hourly ?? []).map(h => ({ label: h.hour, revenue: h.revenue }))
+  const points: DashboardSeriesPoint[] =
+    summary.series?.points ?? (summary.hourly ?? []).map(h => ({ label: h.hour, revenue: h.revenue }))
   const chartIsDaily = summary.series?.kind === 'daily'
-  const hasComparison = Boolean(summary.comparison) && chartIsDaily
+  // Con período: el anterior de igual duración. Sin período: el evento anterior, a la misma hora desde que abrió.
+  const hasComparison = Boolean(summary.comparison) && points.some(p => p.prev_revenue != null)
+  const phase = summary.range ? null : summary.timeline?.phase ?? null
+  const pastPoints = points.filter(p => !p.future)
+  const chartSubtitle = summary.range
+    ? 'Período elegido'
+    : phase === 'presale'
+      ? `Preventa · últimos ${points.length} días`
+      : phase === 'live'
+        ? `Desde que abrió, a las ${formatEventHour(summary.timeline?.starts_at)}`
+        : phase === 'ended'
+          ? points.length >= 24
+            ? 'Últimas 24 horas del evento'
+            : 'La noche del evento, hora por hora'
+          : 'Últimas 8 horas'
+  const comparisonLabel = summary.range
+    ? 'el período anterior'
+    : summary.comparison?.event
+      ? `${summary.comparison.event.name} a la misma altura`
+      : 'el evento anterior'
+  const emptyChartLabel = summary.range
+    ? 'No hubo ventas en este período'
+    : phase === 'presale'
+      ? 'Todavía no hubo ventas en la preventa'
+      : phase === 'live'
+        ? 'Todavía no entró ningún pedido esta noche'
+        : phase === 'ended'
+          ? 'No hubo ventas durante el evento'
+          : 'Todavía no hubo ventas en estas 8 horas'
   const comparison = summary.comparison
   const avgTicket = summary.avg_ticket ?? (summary.order_count ? summary.total_revenue / summary.order_count : 0)
 
@@ -303,7 +328,8 @@ export function DashboardView({ eventId }: { eventId: string }) {
     avg: { value: avgTicket, prev: comparison?.avg_ticket },
   }
 
-  const scrubPoint = scrub != null ? points[scrub] : null
+  // Una franja que todavía no llegó no tiene valor propio: la tarjeta sigue mostrando el total.
+  const scrubPoint = scrub != null && !points[scrub]?.future ? points[scrub] : null
   const paymentLabel = PAYMENT_CONFIG.find(p => p.key === payment)?.label
 
   return (
@@ -315,14 +341,34 @@ export function DashboardView({ eventId }: { eventId: string }) {
         .nb-rise { animation: nb-rise 420ms cubic-bezier(0.22,1,0.36,1) both; }
         .nb-pop { animation: nb-pop 160ms ease-out both; transform-origin: top left; }
         .nb-grow, .nb-bar { transform-origin: left; animation: nb-grow 700ms cubic-bezier(0.22,1,0.36,1) both; transition: width 500ms cubic-bezier(0.22,1,0.36,1); }
-        @media (prefers-reduced-motion: reduce) { .nb-rise, .nb-pop, .nb-grow, .nb-bar { animation: none; } }
+        /* Entrada escalonada: tarjetas y paneles aparecen uno detrás de otro. */
+        .nb-stagger > :nth-child(1), .nb-stagger > :nth-child(1) .nb-rise { animation-delay: 0ms; }
+        .nb-stagger > :nth-child(2), .nb-stagger > :nth-child(2) .nb-rise { animation-delay: 60ms; }
+        .nb-stagger > :nth-child(3), .nb-stagger > :nth-child(3) .nb-rise { animation-delay: 120ms; }
+        .nb-stagger > :nth-child(4), .nb-stagger > :nth-child(4) .nb-rise { animation-delay: 180ms; }
+        /* Mini curvas: la línea se dibuja, después el área y el último punto. */
+        @keyframes nb-spark-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+        @keyframes nb-spark-fade { from { opacity: 0; } to { opacity: 0.06; } }
+        @keyframes nb-dot { from { opacity: 0; transform: scale(0); } 60% { opacity: 1; transform: scale(1.35); } to { opacity: 1; transform: scale(1); } }
+        .nb-spark-line { stroke-dasharray: 1; animation: nb-spark-draw 900ms cubic-bezier(0.65,0,0.35,1) both; }
+        .nb-spark-area { opacity: 0.06; animation: nb-spark-fade 600ms ease-out both; }
+        .nb-spark-dot { animation: nb-dot 420ms cubic-bezier(0.22,1,0.36,1) both; }
+        /* Barras verticales (ritmo en vivo): crecen desde abajo, en ola. */
+        @keyframes nb-col { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+        .nb-col { transform-origin: bottom; animation: nb-col 560ms cubic-bezier(0.22,1,0.36,1) both; }
+        /* Dona: se dibuja en sentido horario desde arriba. */
+        @keyframes nb-sweep { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+        .nb-sweep { stroke-dasharray: 1; animation: nb-sweep 1000ms cubic-bezier(0.65,0,0.35,1) 120ms both; }
+        @media (prefers-reduced-motion: reduce) {
+          .nb-rise, .nb-pop, .nb-grow, .nb-bar, .nb-spark-line, .nb-spark-area, .nb-spark-dot, .nb-col, .nb-sweep { animation: none; }
+        }
       `}</style>
 
       {/* Encabezado */}
       <header className="mb-5 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div className="min-w-0">
-          <p className="mb-1.5 text-[12px] font-semibold text-gray-400">Dashboard</p>
-          <h1 className="max-w-[680px] text-[22px] font-semibold leading-snug tracking-tight text-gray-900 md:text-[26px]">
+          <p className={`mb-1.5 text-[12px] font-medium text-gray-400 ${pageTitleClass}`}>Dashboard</p>
+          <h1 className="max-w-[680px] text-[22px] font-medium leading-snug tracking-tight text-gray-900 md:text-[26px]">
             <Headline summary={summary} preset={preset} range={range} hidden={hidden} />
           </h1>
         </div>
@@ -382,122 +428,142 @@ export function DashboardView({ eventId }: { eventId: string }) {
         ) : null}
         {paymentLabel && <FilterChip label="Pago" value={paymentLabel} onClear={() => setPayment(null)} />}
         {product && <FilterChip label="Producto" value={product} onClear={() => setProduct(null)} />}
-        <span className="ml-auto hidden text-[11px] text-gray-400 lg:inline">
-          Atajos: {PRESETS.map(p => p.key).join(' · ')}
-        </span>
       </div>
 
-      {/* Métricas como pestañas que eligen la serie del gráfico (Plausible) */}
-      <section className="nb-rise mb-4 overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-        <div role="tablist" aria-label="Métrica del gráfico" className="grid grid-cols-2 border-b border-gray-100 md:grid-cols-4">
-          {METRIC_TABS.map(tab => {
-            const active = metric === tab.key
-            const t = totals[tab.key]
-            // Mientras se recorre el gráfico, la pestaña activa muestra el valor del punto (Mercury).
-            const showScrub = active && scrubPoint != null
-            const value = showScrub ? pointValue(scrubPoint, tab.key) : t.value
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setMetric(tab.key)}
-                className={`group relative px-5 py-4 text-left transition-colors md:border-r md:border-gray-100 ${
-                  active ? 'bg-white' : 'bg-gray-50/60 hover:bg-gray-50'
-                }`}
-              >
-                <span className={`mb-1.5 flex items-center gap-2 text-[12px] ${active ? 'font-semibold text-gray-900' : 'text-gray-500'}`}>
-                  {tab.label}
-                  {!showScrub && <DeltaBadge pct={deltaPct(t.value, t.prev)} />}
-                </span>
-                <span className="block text-[22px] font-semibold tracking-tight tabular-nums text-gray-900">
+      {/* Tarjetas de métricas con su tendencia: la elegida maneja el gráfico de abajo. */}
+      <div role="tablist" aria-label="Métrica del gráfico" className="nb-stagger mb-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+        {METRIC_TABS.map((tab, i) => {
+          const active = metric === tab.key
+          const t = totals[tab.key]
+          // Mientras se recorre el gráfico, la tarjeta activa muestra el valor de ese punto (Mercury).
+          const showScrub = active && scrubPoint != null
+          const value = showScrub ? pointValue(scrubPoint, tab.key) : t.value
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setMetric(tab.key)}
+              className="nb-rise flex min-w-0 flex-col rounded-2xl border border-line bg-white px-5 py-4 text-left shadow-card outline-none transition-colors hover:border-gray-300 focus-visible:ring-2 focus-visible:ring-gray-900/10"
+            >
+              <span className="flex min-h-5 items-center justify-between gap-2">
+                <span className={`truncate text-[12.5px] ${active ? 'text-gray-900' : 'text-gray-500'}`}>{tab.label}</span>
+                {showScrub ? (
+                  <span className="shrink-0 text-[11.5px] tabular-nums text-gray-400">{scrubPoint.label}</span>
+                ) : (
+                  <DeltaBadge pct={deltaPct(t.value, t.prev)} />
+                )}
+              </span>
+              <span className="mt-2.5 flex items-end justify-between gap-3">
+                <span className="text-[26px] font-medium leading-none tracking-tight tabular-nums text-gray-900">
                   {tab.key === 'orders' ? (
-                    <AnimatedCount value={value} />
+                    <AnimatedCount value={value} delay={i * 60} duration={900} />
                   ) : showScrub ? (
                     <Money value={tab.key === 'avg' ? Math.round(value) : value} hidden={hidden} />
                   ) : (
-                    <AnimatedMoney value={value} hidden={hidden} />
+                    <AnimatedMoney value={value} hidden={hidden} delay={i * 60} duration={900} />
                   )}
                 </span>
-                <span className="mt-0.5 block h-4 text-[11px] tabular-nums text-gray-400">
-                  {showScrub ? (
-                    scrubPoint.label
-                  ) : t.prev != null ? (
-                    <>
-                      antes{' '}
-                      {tab.key === 'orders' ? formatCount(t.prev) : <Money value={tab.key === 'avg' ? Math.round(t.prev) : t.prev} hidden={hidden} />}
-                    </>
-                  ) : null}
-                </span>
-                <span
-                  aria-hidden
-                  className={`absolute inset-x-0 bottom-0 h-0.5 bg-gray-900 transition-transform duration-300 ${active ? 'scale-x-100' : 'scale-x-0'}`}
-                />
-              </button>
-            )
-          })}
-          <div className="px-5 py-4">
-            <span className="mb-1.5 block text-[12px] text-gray-500">Activos</span>
-            <span className="block text-[22px] font-semibold tracking-tight tabular-nums text-gray-900">
-              <AnimatedCount value={summary.active_orders} />
-            </span>
-            <span className="mt-0.5 block text-[11px] tabular-nums text-gray-400">
-              {formatCount(summary.delivered_orders)} entregados
-            </span>
-          </div>
-        </div>
-
-        <div className="px-5 pb-4 pt-4">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-4 text-[12px]">
-              <span className="font-semibold text-gray-900">{chartIsDaily ? 'Ventas por día' : 'Ventas por hora'}</span>
-              <span className="flex items-center gap-1.5 text-gray-500">
-                <span className="h-0.5 w-3 rounded-full bg-gray-900" aria-hidden />
-                {chartIsDaily ? 'Período elegido' : 'Últimas 8 h'}
+                <Sparkline values={pastPoints.map(p => pointValue(p, tab.key))} delay={150 + i * 60} />
               </span>
-              {hasComparison && (
-                <span className="flex items-center gap-1.5 text-gray-400">
-                  <span className="w-3 border-t-[1.5px] border-dashed border-gray-400" aria-hidden />
-                  Período anterior
-                </span>
-              )}
-            </div>
-            <div className="inline-flex rounded-lg bg-gray-100 p-0.5" role="group" aria-label="Vista del gráfico">
-              {(
-                [
-                  { v: 'chart', label: 'Gráfico', Icon: BarChart3 },
-                  { v: 'table', label: 'Tabla', Icon: Table2 },
-                ] as const
-              ).map(({ v, label, Icon }) => (
-                <button
-                  key={v}
-                  type="button"
-                  aria-pressed={chartView === v}
-                  aria-label={label}
-                  title={label}
-                  onClick={() => setChartView(v)}
-                  className={`rounded-md p-1.5 transition-colors ${
-                    chartView === v ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-400 hover:text-gray-700'
-                  }`}
-                >
-                  <Icon size={14} strokeWidth={1.75} aria-hidden />
-                </button>
-              ))}
-            </div>
-          </div>
-          <SalesChart
-            points={points}
-            metric={metric}
-            showComparison={hasComparison}
-            hiddenAmounts={hidden}
-            view={chartView}
-            onScrub={setScrub}
-          />
+              <span className="mt-2 block h-4 text-[11.5px] tabular-nums text-gray-400">
+                {t.prev != null && !showScrub && (
+                  <>
+                    antes{' '}
+                    {tab.key === 'orders' ? (
+                      formatCount(t.prev)
+                    ) : (
+                      <Money value={tab.key === 'avg' ? Math.round(t.prev) : t.prev} hidden={hidden} />
+                    )}
+                  </>
+                )}
+              </span>
+            </button>
+          )
+        })}
+        <div className="nb-rise flex min-w-0 flex-col rounded-2xl border border-line bg-white px-5 py-4 shadow-card">
+          <span className="flex min-h-5 items-center text-[12.5px] text-gray-500">Sin retirar</span>
+          <span className="mt-2.5 flex items-end justify-between gap-3">
+            <span className="text-[26px] font-medium leading-none tracking-tight tabular-nums text-gray-900">
+              <AnimatedCount value={summary.active_orders} delay={180} duration={900} />
+            </span>
+            <Sparkline values={pastPoints.flatMap(p => (p.pending != null ? [p.pending] : []))} delay={330} />
+          </span>
+          <span className="mt-2 block h-4 text-[11.5px] tabular-nums text-gray-400">
+            {formatCount(summary.delivered_orders)} retirados
+          </span>
         </div>
+      </div>
+
+      {summary.tickets && <TicketsStrip tickets={summary.tickets} hidden={hidden} />}
+
+      <section className="nb-rise mb-4 rounded-2xl border border-line bg-white px-5 pb-4 pt-4 shadow-card">
+        <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-[15px] font-medium text-gray-900">
+              {METRIC_TABS.find(m => m.key === metric)?.label} {chartIsDaily ? 'por día' : 'por hora'}
+            </h2>
+            <p className="mt-0.5 text-[12.5px] text-gray-500">
+              {chartSubtitle}
+              {hasComparison && ` · la punteada es ${comparisonLabel}`}
+            </p>
+          </div>
+          <div className="inline-flex rounded-lg bg-gray-100 p-0.5" role="group" aria-label="Vista del gráfico">
+            {(
+              [
+                { v: 'chart', label: 'Gráfico', Icon: BarChart3 },
+                { v: 'table', label: 'Tabla', Icon: Table2 },
+              ] as const
+            ).map(({ v, label, Icon }) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={chartView === v}
+                aria-label={label}
+                title={label}
+                onClick={() => setChartView(v)}
+                className={`rounded-md p-1.5 transition-colors ${
+                  chartView === v ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-400 hover:text-gray-700'
+                }`}
+              >
+                <Icon size={14} strokeWidth={1.75} aria-hidden />
+              </button>
+            ))}
+          </div>
+        </div>
+        <SalesChart
+          points={points}
+          metric={metric}
+          showComparison={hasComparison}
+          hiddenAmounts={hidden}
+          view={chartView}
+          onScrub={setScrub}
+          emptyLabel={emptyChartLabel}
+          futureLabel={phase === 'live' ? 'Resta de la noche' : 'Todavía no llegó'}
+          emptyHint={
+            phase === 'ended'
+              ? 'Las ventas fueron antes del evento. Elegí un período para verlas día por día.'
+              : phase === 'presale'
+                ? 'Cuando alguien compre antes del evento, lo vas a ver acá día por día.'
+                : undefined
+          }
+        />
+        {hasComparison && chartView === 'chart' && (
+          <div className="mt-2 flex items-center gap-4 text-[12px] text-gray-500">
+            <span className="flex items-center gap-1.5">
+              <span className="h-0.5 w-3 rounded-full bg-gray-900" aria-hidden />
+              {summary.range ? 'Este período' : 'Este evento'}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-3 border-t-[1.5px] border-dashed border-gray-400" aria-hidden />
+              {summary.range ? 'Período anterior' : summary.comparison?.event?.name ?? 'Evento anterior'}
+            </span>
+          </div>
+        )}
       </section>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <div className="nb-stagger grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <PaymentMethodsPanel summary={summary} hidden={hidden} selected={payment} onSelect={setPayment} />
         </div>
@@ -508,5 +574,54 @@ export function DashboardView({ eventId }: { eventId: string }) {
         <StatusPanel summary={summary} />
       </div>
     </div>
+  )
+}
+
+/** Hora local de inicio del evento ("21 h"), a partir de `starts_at` (hora de Argentina sin zona). */
+function formatEventHour(startsAt: string | null | undefined): string {
+  const m = startsAt?.match(/T(\d{2}):(\d{2})/)
+  if (!m) return 'la apertura'
+  return m[2] === '00' ? `${Number(m[1])} h` : `${Number(m[1])}:${m[2]} h`
+}
+
+/** Entradas del evento: vendidas sobre el cupo, ingresos y cómo se reparte lo recaudado. Solo si las vende. */
+function TicketsStrip({ tickets, hidden }: { tickets: DashboardTickets; hidden: boolean }) {
+  const soldPct = tickets.capacity ? Math.min(Math.round((tickets.sold / tickets.capacity) * 100), 100) : null
+  const inPct = tickets.sold ? Math.round((tickets.checked_in / tickets.sold) * 100) : null
+  return (
+    <section
+      aria-label="Entradas"
+      className="nb-rise mb-3 grid gap-x-8 gap-y-4 rounded-2xl border border-line bg-white px-5 py-4 shadow-card sm:grid-cols-3"
+    >
+      <div className="min-w-0">
+        <p className="text-[12.5px] text-gray-500">Entradas vendidas</p>
+        <p className="mt-1.5 text-[20px] font-medium leading-none tabular-nums text-gray-900">
+          <AnimatedCount value={tickets.sold} />
+          {tickets.capacity != null && (
+            <span className="ml-1.5 text-[13px] font-normal text-gray-400">de {formatCount(tickets.capacity)}</span>
+          )}
+        </p>
+        {soldPct != null && (
+          <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-gray-100" aria-hidden>
+            <div className="nb-grow h-full rounded-full bg-gray-900" style={{ width: `${soldPct}%` }} />
+          </div>
+        )}
+      </div>
+      <div className="min-w-0">
+        <p className="text-[12.5px] text-gray-500">Ingresaron</p>
+        <p className="mt-1.5 text-[20px] font-medium leading-none tabular-nums text-gray-900">
+          <AnimatedCount value={tickets.checked_in} />
+          {inPct != null && <span className="ml-1.5 text-[13px] font-normal text-gray-400">{inPct}% de las vendidas</span>}
+        </p>
+      </div>
+      <div className="min-w-0">
+        <p className="text-[12.5px] text-gray-500">Recaudado</p>
+        <p className="mt-1.5 text-[13.5px] leading-6 tabular-nums text-gray-700">
+          Entradas <AnimatedMoney value={tickets.revenue} hidden={hidden} className="font-medium text-gray-900" />
+          <span className="mx-1.5 text-gray-300">·</span>
+          Consumos <AnimatedMoney value={tickets.consumption_revenue} hidden={hidden} className="font-medium text-gray-900" />
+        </p>
+      </div>
+    </section>
   )
 }

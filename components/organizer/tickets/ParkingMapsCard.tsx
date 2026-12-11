@@ -22,6 +22,7 @@ export function ParkingMapsCard({
   onSaved,
   onError,
   className,
+  embedded = false,
 }: {
   eventId: string
   initialUrl: string | null
@@ -30,6 +31,8 @@ export function ParkingMapsCard({
   onSaved: (url: string | null, resolvedUrl: string | null) => void
   onError: (msg: string) => void
   className?: string
+  /** Dentro de una sección que ya tiene título: sin borde de card ni encabezado propio. */
+  embedded?: boolean
 }) {
   const [draft, setDraft] = useState(initialUrl ?? '')
   /** Formulario abierto a mano ("Cambiar"); sin link guardado el formulario se ve siempre. */
@@ -89,10 +92,46 @@ export function ParkingMapsCard({
   }
 
   const showForm = !saved || editOpen
-  const cardClass = cn(
-    'nb-rise overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]',
-    className,
-  )
+  const cardClass = cn(!embedded && 'nb-rise overflow-hidden rounded-2xl border border-line bg-white shadow-card', className)
+
+  if (!showForm && embedded) {
+    return (
+      <div className={cn('flex flex-col gap-3', className)}>
+        {embed ? (
+          <iframe
+            src={embed}
+            title="Mapa del estacionamiento"
+            className="h-56 w-full rounded-xl border border-gray-200"
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+          />
+        ) : (
+          <div className="flex h-28 items-center justify-center rounded-xl border border-gray-200 bg-gray-50" aria-hidden>
+            <MapPin size={22} strokeWidth={1.75} className="text-gray-400" />
+          </div>
+        )}
+        <div className="flex items-center justify-between gap-3">
+          <a
+            href={saved}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-w-0 items-center gap-1.5 text-[12.5px] font-medium text-gray-500 transition-colors hover:text-gray-900"
+          >
+            <ExternalLink size={13} strokeWidth={1.75} className="shrink-0" aria-hidden />
+            Abrir en Google Maps
+          </a>
+          <button
+            type="button"
+            onClick={() => setEditOpen(true)}
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 text-[12px] font-medium text-gray-700 transition-colors hover:bg-gray-50 hover:text-gray-900"
+          >
+            <Pencil size={13} strokeWidth={1.75} aria-hidden />
+            Cambiar ubicación
+          </button>
+        </div>
+      </div>
+    )
+  }
 
   if (!showForm) {
     return (
@@ -112,12 +151,12 @@ export function ParkingMapsCard({
         )}
         <div className="flex items-center justify-between gap-3 p-4">
           <div className="min-w-0">
-            <p className="text-[14px] font-semibold text-gray-900">Ubicación del estacionamiento</p>
+            <p className="text-[14px] font-medium text-gray-900">Ubicación del estacionamiento</p>
             <a
               href={saved}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-0.5 inline-flex items-center gap-1 text-[12px] font-semibold text-gray-500 transition-colors hover:text-gray-900"
+              className="mt-0.5 inline-flex items-center gap-1 text-[12px] font-medium text-gray-500 transition-colors hover:text-gray-900"
             >
               <ExternalLink size={12} strokeWidth={1.75} aria-hidden />
               Abrir en Google Maps
@@ -126,7 +165,7 @@ export function ParkingMapsCard({
           <button
             type="button"
             onClick={() => setEditOpen(true)}
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 text-[12px] font-semibold text-gray-700 transition-colors hover:bg-gray-50 hover:text-gray-900"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 text-[12px] font-medium text-gray-700 transition-colors hover:bg-gray-50 hover:text-gray-900"
           >
             <Pencil size={13} strokeWidth={1.75} aria-hidden />
             Cambiar
@@ -138,16 +177,22 @@ export function ParkingMapsCard({
 
   return (
     <section className={cardClass}>
-      <div className="flex flex-col gap-3 p-4">
+      <div className={cn('flex flex-col gap-3', !embedded && 'p-4')}>
+        {embedded ? (
+          <p className="text-[12.5px] text-gray-500">
+            En Google Maps buscá el lugar, tocá Compartir y pegá el link acá.
+          </p>
+        ) : (
         <div className="flex items-start gap-2">
           <MapPin size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-gray-500" aria-hidden />
           <div>
-            <p className="text-[14px] font-semibold text-gray-900">Ubicación del estacionamiento</p>
+            <p className="text-[14px] font-medium text-gray-900">Ubicación del estacionamiento</p>
             <p className="mt-0.5 text-[12px] text-gray-500">
               En Google Maps buscá el lugar, tocá Compartir y pegá el link. El comprador lo ve en la página de venta.
             </p>
           </div>
         </div>
+        )}
         <div className="flex flex-col gap-2">
           <input
             className={inputClass}
@@ -175,7 +220,7 @@ export function ParkingMapsCard({
               onClick={() => void save()}
               disabled={saving || !dirty}
               style={organizerAccentFilledButtonStyle()}
-              className="h-[42px] shrink-0 rounded-xl px-5 text-[14px] font-semibold transition-[filter,opacity] hover:brightness-95 disabled:opacity-50"
+              className="h-[42px] shrink-0 rounded-xl px-5 text-[14px] font-medium transition-[filter,opacity] hover:brightness-95 disabled:opacity-50"
             >
               {saving ? 'Guardando…' : trimmed ? 'Guardar' : 'Quitar'}
             </button>
@@ -183,7 +228,7 @@ export function ParkingMapsCard({
               <button
                 type="button"
                 onClick={cancelEdit}
-                className="h-[42px] shrink-0 rounded-xl px-3 text-[14px] font-semibold text-gray-600 transition-colors hover:bg-gray-100"
+                className="h-[42px] shrink-0 rounded-xl px-3 text-[14px] font-medium text-gray-600 transition-colors hover:bg-gray-100"
               >
                 Cancelar
               </button>

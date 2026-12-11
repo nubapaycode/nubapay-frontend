@@ -5,6 +5,7 @@ import { browserFetch } from '@/lib/browserFetch'
 
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ replace: jest.fn(), push: jest.fn() }),
+  useParams: () => ({}),
 }))
 
 jest.mock('@/lib/browserFetch', () => ({
@@ -34,6 +35,7 @@ const row = {
 let eventsList: typeof row[] = []
 
 beforeEach(() => {
+  mockBrowserFetch.mockClear()
   eventsList = [row]
   mockBrowserFetch.mockImplementation(async (input: RequestInfo | URL, init?) => {
     const u =
@@ -79,7 +81,7 @@ describe('EventsView', () => {
   it('lista eventos desde la API', async () => {
     render(<EventsView />)
     await waitFor(() => expect(screen.getByText('Festival de Verano 2026')).toBeInTheDocument())
-    expect(screen.getByRole('link', { name: /Abrir/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Festival de Verano 2026/ })).toHaveAttribute(
       'href',
       '/eventos/11111111-1111-1111-1111-111111111111/resumen',
     )
@@ -89,7 +91,8 @@ describe('EventsView', () => {
     render(<EventsView />)
     await waitFor(() => expect(screen.getByText('Festival de Verano 2026')).toBeInTheDocument())
 
-    await userEvent.click(screen.getByRole('button', { name: 'Eliminar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Opciones de Festival de Verano 2026' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Eliminar' }))
 
     // El modal repite el nombre del evento, así que se confirma dentro del modal.
     const modal = await screen.findByTestId('modal-overlay')
@@ -103,8 +106,24 @@ describe('EventsView', () => {
     render(<EventsView />)
     await waitFor(() => expect(screen.getByText('Festival de Verano 2026')).toBeInTheDocument())
     await userEvent.click(screen.getByRole('button', { name: 'Nuevo evento' }))
-    await userEvent.type(screen.getByPlaceholderText('Nombre del evento *'), 'Nuevo Evento')
+    await userEvent.type(screen.getByLabelText('Nombre del evento'), 'Nuevo Evento')
     await userEvent.click(screen.getByRole('button', { name: 'Crear evento' }))
     await waitFor(() => expect(screen.getByText('Nuevo Evento')).toBeInTheDocument())
+  })
+
+  it('sin nombre no crea el evento y lo marca en el campo', async () => {
+    render(<EventsView />)
+    await waitFor(() => expect(screen.getByText('Festival de Verano 2026')).toBeInTheDocument())
+    await userEvent.click(screen.getByRole('button', { name: 'Nuevo evento' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Crear evento' }))
+    expect(screen.getByText('Ponele un nombre al evento.')).toBeInTheDocument()
+    expect(mockBrowserFetch).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ method: 'POST' }))
+  })
+
+  it('muestra el lugar y la fecha en la fila', async () => {
+    render(<EventsView />)
+    await waitFor(() => expect(screen.getByText('Festival de Verano 2026')).toBeInTheDocument())
+    expect(screen.getByText('Parque')).toBeInTheDocument()
+    expect(screen.getAllByText(/1[45].*ene.*2026/).length).toBeGreaterThan(0)
   })
 })

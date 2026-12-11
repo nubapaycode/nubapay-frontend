@@ -189,7 +189,7 @@ export function AreaChart({
           <p className="text-[11px] text-white/50">{fmtDayLong(active.date)}</p>
           <p className="mt-0.5 flex items-center gap-2 text-sm">
             <span className="inline-block h-0.5 w-3 rounded" style={{ background: color }} />
-            <span className="font-semibold text-white">{format(active.value)}</span>
+            <span className="font-medium text-white">{format(active.value)}</span>
           </p>
           <p className="text-[11px] text-white/60">{seriesName}</p>
         </div>
@@ -205,8 +205,8 @@ export function SeriesTable({ points, format, label }: { points: SeriesPoint[]; 
       <table className="w-full text-left text-sm">
         <thead className="sticky top-0 bg-admin-raised">
           <tr>
-            <th className="px-3 py-2 text-xs font-semibold text-white/50">Día</th>
-            <th className="px-3 py-2 text-right text-xs font-semibold text-white/50">{label}</th>
+            <th className="px-3 py-2 text-xs font-medium text-white/50">Día</th>
+            <th className="px-3 py-2 text-right text-xs font-medium text-white/50">{label}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-white/[0.04]">

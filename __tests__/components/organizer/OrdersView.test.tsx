@@ -17,9 +17,6 @@ jest.mock('@/lib/organizerWorkspace', () => ({
   patchOrderStatus: jest.fn(),
 }))
 
-jest.mock('@/components/organizer/ProductScanSummaryView', () => ({
-  ProductScanSummaryView: () => <div>Resumen de escaneos</div>,
-}))
 
 const mockOrderPending = {
   id: 'aaaaaaaa-bbbb-cccc-dddddddddd01',
@@ -78,11 +75,10 @@ beforeEach(() => {
 })
 
 describe('OrdersView', () => {
-  it('muestra el título y las pestañas Pedidos / Escaneos', async () => {
+  it('muestra el título, sin la vista de Escaneos', async () => {
     await renderLoaded()
     expect(screen.getByRole('heading', { name: 'Pedidos' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Pedidos' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Escaneos' })).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Escaneos' })).not.toBeInTheDocument()
   })
 
   it('muestra el campo de búsqueda', async () => {
@@ -144,8 +140,9 @@ describe('OrdersView', () => {
     fireEvent.keyDown(document, { key: 'ArrowDown' })
     expect(screen.getByRole('dialog', { name: 'Pedido #2' })).toBeInTheDocument()
 
+    // Cierra con una animación corta y después se desmonta.
     fireEvent.keyDown(document, { key: 'Escape' })
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
   it('abre un pedido enlazado que no está en la página', async () => {

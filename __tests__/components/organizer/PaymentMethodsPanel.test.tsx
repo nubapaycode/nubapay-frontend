@@ -36,6 +36,7 @@ describe('PaymentMethodsPanel', () => {
     render(
       <PaymentMethodsPanel summary={summary([])} hidden={false} selected="sipago" onSelect={() => {}} />,
     )
-    expect(screen.getByText('Sipago')).toBeInTheDocument()
+    // La fila sigue en la lista (y el centro de la torta muestra el método filtrado).
+    expect(screen.getByRole('button', { name: /Sipago/ })).toHaveAttribute('aria-pressed', 'true')
   })
 })

@@ -21,7 +21,7 @@ export function CategoryFilter({ active, onOpen }: CategoryFilterProps) {
     <button
       type="button"
       onClick={onOpen}
-      className="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors"
+      className="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors"
       style={
         isFiltered
           ? { background: BUYER_COLORS.accent, color: BUYER_COLORS.accentText, border: 'none' }

@@ -20,24 +20,30 @@ describe('hasModule', () => {
 })
 
 describe('visibleNavItems por módulo', () => {
-  const labels = (modules?: string[]) =>
-    visibleNavItems('/eventos/e1', ORGANIZER_FULL_TOOLS, 'owner', modules).map(i => i.label)
+  const items = (modules?: string[]) => visibleNavItems('/eventos/e1', ORGANIZER_FULL_TOOLS, 'owner', modules)
+  const labels = (modules?: string[]) => items(modules).map(i => i.label)
+  const catalog = (modules?: string[]) => items(modules).find(i => i.label === 'Catálogo')
 
-  it('por defecto muestra Catálogo y Tickets, sin Parking', () => {
+  it('por defecto muestra Catálogo (con Tickets adentro) y Configuración, sin Parking', () => {
     const l = labels()
-    expect(l).toEqual(expect.arrayContaining(['Catálogo', 'Tickets', 'Tienda']))
+    expect(l).toEqual(expect.arrayContaining(['Catálogo', 'Configuración']))
     expect(l).not.toContain('Parking')
+    expect(catalog()?.matchHrefs).toContain('/eventos/e1/tickets')
   })
 
   it('con Parking habilitado aparece la herramienta', () => {
     expect(labels(['catalogo', 'tickets', 'parking'])).toContain('Parking')
   })
 
-  it('oculta lo que el dueño no tiene, pero deja Tienda, Pedidos y Escáner', () => {
+  it('oculta lo que el dueño no tiene, pero deja Configuración, Pedidos y Escáner', () => {
     const l = labels(['parking'])
-    expect(l).toEqual(expect.arrayContaining(['Parking', 'Tienda', 'Pedidos', 'Escáner']))
+    expect(l).toEqual(expect.arrayContaining(['Parking', 'Configuración', 'Pedidos', 'Escáner']))
     expect(l).not.toContain('Catálogo')
-    expect(l).not.toContain('Tickets')
+  })
+
+  it('con solo el módulo de tickets, Catálogo abre directo en Tickets', () => {
+    expect(catalog(['tickets'])?.href).toBe('/eventos/e1/tickets')
+    expect(catalog(['tickets'])?.matchHrefs).not.toContain('/eventos/e1/productos')
   })
 })
 

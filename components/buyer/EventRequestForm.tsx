@@ -120,14 +120,14 @@ function Section({ step, title, description, children }: { step: number; title: 
     <section className="border-t border-black/[0.06] px-5 py-6 first:border-t-0 sm:px-7 sm:py-7">
       <div className="mb-5 flex items-start gap-3">
         <span
-          className="flex size-6 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold"
+          className="flex size-6 shrink-0 items-center justify-center rounded-full text-[12px] font-medium"
           style={{ background: BUYER_COLORS.accent, color: BUYER_COLORS.accentText }}
           aria-hidden
         >
           {step}
         </span>
         <div>
-          <h2 className="text-[16px] font-semibold tracking-tight text-[#0A0A0F]">{title}</h2>
+          <h2 className="text-[16px] font-medium tracking-tight text-[#0A0A0F]">{title}</h2>
           <p className="mt-0.5 text-[13px] text-[#8A8A96]">{description}</p>
         </div>
       </div>
@@ -140,13 +140,13 @@ function ParkingBadge({ name }: { name: string }) {
   return (
     <div className="inline-flex items-center gap-2 rounded-full border border-black/[0.07] bg-white py-1 pl-1 pr-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
       <span
-        className="flex size-6 items-center justify-center rounded-full text-[11px] font-bold uppercase"
+        className="flex size-6 items-center justify-center rounded-full text-[11px] font-medium uppercase"
         style={{ background: BUYER_COLORS.accent, color: BUYER_COLORS.accentText }}
         aria-hidden
       >
         {name.trim().charAt(0) || 'P'}
       </span>
-      <span className="text-[13px] font-semibold text-[#0A0A0F]">{name}</span>
+      <span className="text-[13px] font-medium text-[#0A0A0F]">{name}</span>
     </div>
   )
 }
@@ -162,7 +162,7 @@ function NextSteps({ compact }: { compact?: boolean }) {
     <ol className={cn('space-y-4', compact && 'space-y-3')}>
       {NEXT_STEPS.map((s, i) => (
         <li key={s.title} className="flex gap-3">
-          <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-black/10 bg-white text-[12px] font-semibold text-[#0A0A0F]">
+          <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-black/10 bg-white text-[12px] font-medium text-[#0A0A0F]">
             {i + 1}
           </span>
           <div className="pt-0.5">
@@ -192,7 +192,7 @@ export function EventRequestPaused({ parkingName }: { parkingName: string }) {
         <span className="mt-8 flex size-14 items-center justify-center rounded-2xl bg-white text-[#0A0A0F] shadow-[0_1px_2px_rgba(16,24,40,0.06)]">
           <PauseCircle size={26} strokeWidth={1.75} aria-hidden />
         </span>
-        <h1 className="mt-5 text-[22px] font-semibold tracking-tight text-[#0A0A0F]">Solicitudes pausadas</h1>
+        <h1 className="mt-5 text-[22px] font-medium tracking-tight text-[#0A0A0F]">Solicitudes pausadas</h1>
         <p className="mt-2 text-[14px] leading-relaxed text-[#6B6B78]">
           {parkingName} no está recibiendo pedidos de eventos en este momento. Volvé a intentar más adelante o
           comunicate directamente con el estacionamiento.
@@ -380,7 +380,7 @@ export function EventRequestForm({ parkingSlug, parkingName }: { parkingSlug: st
             >
               <Check size={28} strokeWidth={2.25} aria-hidden />
             </span>
-            <h1 className="mt-5 text-[24px] font-semibold tracking-tight text-[#0A0A0F]">Recibimos tu solicitud</h1>
+            <h1 className="mt-5 text-[24px] font-medium tracking-tight text-[#0A0A0F]">Recibimos tu solicitud</h1>
             <p className="mx-auto mt-2 max-w-sm text-[14px] leading-relaxed text-[#6B6B78]">
               {parkingName} va a revisar los datos de tu evento y se va a comunicar con vos al{' '}
               <span className="font-medium text-[#0A0A0F]">{sent.email}</span> o por teléfono.
@@ -393,12 +393,12 @@ export function EventRequestForm({ parkingSlug, parkingName }: { parkingSlug: st
                 <CalendarClock size={18} aria-hidden />
               </span>
               <div className="min-w-0">
-                <p className="truncate text-[15px] font-semibold text-[#0A0A0F]">{sent.eventName}</p>
+                <p className="truncate text-[15px] font-medium text-[#0A0A0F]">{sent.eventName}</p>
                 <p className="text-[13px] text-[#8A8A96]">{sent.when}</p>
               </div>
             </div>
             <div className="border-t border-black/[0.06] bg-[#FAFAFB] px-5 py-5">
-              <p className="mb-3 text-[14px] font-semibold text-[#0A0A0F]">Qué pasa ahora</p>
+              <p className="mb-3 text-[14px] font-medium text-[#0A0A0F]">Qué pasa ahora</p>
               <NextSteps compact />
             </div>
           </div>
@@ -406,7 +406,7 @@ export function EventRequestForm({ parkingSlug, parkingName }: { parkingSlug: st
           <button
             type="button"
             onClick={resetForAnother}
-            className="mx-auto mt-6 flex items-center gap-1.5 rounded-full px-4 py-2 text-[14px] font-semibold text-[#0A0A0F] transition-colors hover:bg-black/5"
+            className="mx-auto mt-6 flex items-center gap-1.5 rounded-full px-4 py-2 text-[14px] font-medium text-[#0A0A0F] transition-colors hover:bg-black/5"
           >
             Pedir otro evento
             <ArrowRight size={15} aria-hidden />
@@ -424,7 +424,7 @@ export function EventRequestForm({ parkingSlug, parkingName }: { parkingSlug: st
         {/* Intro */}
         <header className="lg:sticky lg:top-20 lg:self-start">
           <ParkingBadge name={parkingName} />
-          <h1 className="mt-5 text-[28px] font-semibold leading-[1.1] tracking-[-0.03em] text-[#0A0A0F] sm:text-[34px]">
+          <h1 className="mt-5 text-[28px] font-medium leading-[1.1] tracking-[-0.03em] text-[#0A0A0F] sm:text-[34px]">
             Informá tu evento
           </h1>
           <p className="mt-3 max-w-md text-[15px] leading-relaxed text-[#6B6B78]">
@@ -432,7 +432,7 @@ export function EventRequestForm({ parkingSlug, parkingName }: { parkingSlug: st
             vender estacionamiento.
           </p>
           <div className="mt-8 hidden lg:block">
-            <p className="mb-4 text-[14px] font-semibold text-[#0A0A0F]">Cómo sigue</p>
+            <p className="mb-4 text-[14px] font-medium text-[#0A0A0F]">Cómo sigue</p>
             <NextSteps />
           </div>
         </header>
@@ -506,7 +506,7 @@ export function EventRequestForm({ parkingSlug, parkingName }: { parkingSlug: st
                     <button
                       type="button"
                       onClick={() => fileRef.current?.click()}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-[12px] font-semibold text-[#0A0A0F] backdrop-blur hover:bg-white"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-[12px] font-medium text-[#0A0A0F] backdrop-blur hover:bg-white"
                     >
                       <RefreshCw size={13} aria-hidden />
                       Cambiar
@@ -514,7 +514,7 @@ export function EventRequestForm({ parkingSlug, parkingName }: { parkingSlug: st
                     <button
                       type="button"
                       onClick={() => setFile(null)}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-[12px] font-semibold text-[#0A0A0F] backdrop-blur hover:bg-white"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-[12px] font-medium text-[#0A0A0F] backdrop-blur hover:bg-white"
                     >
                       <Trash2 size={13} aria-hidden />
                       Quitar
@@ -702,7 +702,7 @@ export function EventRequestForm({ parkingSlug, parkingName }: { parkingSlug: st
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[#0A0A0F] px-6 py-3.5 text-[15px] font-semibold text-white transition-[opacity,transform] hover:opacity-90 active:scale-[0.99] disabled:opacity-60 sm:w-auto"
+                className="inline-flex w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[#0A0A0F] px-6 py-3.5 text-[15px] font-medium text-white transition-[opacity,transform] hover:opacity-90 active:scale-[0.99] disabled:opacity-60 sm:w-auto"
               >
                 {submitting && <Loader2 size={16} className="animate-spin" aria-hidden />}
                 {submitting ? 'Enviando…' : 'Enviar solicitud'}
@@ -712,7 +712,7 @@ export function EventRequestForm({ parkingSlug, parkingName }: { parkingSlug: st
         </form>
 
         <div className="lg:hidden">
-          <p className="mb-4 text-[14px] font-semibold text-[#0A0A0F]">Cómo sigue</p>
+          <p className="mb-4 text-[14px] font-medium text-[#0A0A0F]">Cómo sigue</p>
           <NextSteps />
         </div>
       </div>

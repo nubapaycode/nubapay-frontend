@@ -60,7 +60,7 @@ export function BulkActionsBar({
     >
       {stage === 'idle' && (
         <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
-          <span className="text-[13px] font-semibold tabular-nums tracking-[-0.01em]">
+          <span className="text-[13px] font-medium tabular-nums tracking-[-0.01em]">
             {n} {n === 1 ? 'seleccionado' : 'seleccionados'}
           </span>
           <span className="hidden h-5 w-px bg-black/[0.08] sm:block" aria-hidden />
@@ -76,7 +76,7 @@ export function BulkActionsBar({
             <button
               type="button"
               onClick={() => setStage('confirm')}
-              className="rounded-full border border-red-500/20 bg-red-500/[0.08] px-3.5 py-1.5 text-[13px] font-semibold text-red-600 transition-colors hover:bg-red-500/[0.12]"
+              className="rounded-full border border-red-500/20 bg-red-500/[0.08] px-3.5 py-1.5 text-[13px] font-medium text-red-600 transition-colors hover:bg-red-500/[0.12]"
             >
               Cancelar…
             </button>
@@ -96,7 +96,7 @@ export function BulkActionsBar({
       {(stage === 'confirm' || stage === 'running') && (
         <div className="flex flex-col gap-2 p-2 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-semibold">
+            <p className="text-[13px] font-medium">
               ¿Cancelar {cancellable.length} {cancellable.length === 1 ? 'pedido' : 'pedidos'}?
             </p>
             <p className="text-[12px] text-gray-500">
@@ -109,7 +109,7 @@ export function BulkActionsBar({
               type="button"
               onClick={() => setStage('idle')}
               disabled={stage === 'running'}
-              className="rounded-full px-3.5 py-2 text-[13px] font-semibold text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:opacity-50"
+              className="rounded-full px-3.5 py-2 text-[13px] font-medium text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:opacity-50"
             >
               Volver
             </button>
@@ -117,7 +117,7 @@ export function BulkActionsBar({
               type="button"
               onClick={() => void runCancel()}
               disabled={stage === 'running'}
-              className="rounded-full bg-red-600 px-3.5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-red-700 disabled:opacity-70"
+              className="rounded-full bg-red-600 px-3.5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-red-700 disabled:opacity-70"
             >
               {stage === 'running' ? 'Cancelando…' : `Sí, cancelar ${cancellable.length}`}
             </button>
@@ -129,7 +129,7 @@ export function BulkActionsBar({
         <div className="flex items-start gap-3 p-2">
           <div className="min-w-0 flex-1 text-[13px]">
             {result.ok > 0 && (
-              <p className="font-semibold">
+              <p className="font-medium">
                 {result.ok === 1 ? 'Se canceló 1 pedido.' : `Se cancelaron ${result.ok} pedidos.`}
               </p>
             )}
@@ -147,7 +147,7 @@ export function BulkActionsBar({
           <button
             type="button"
             onClick={onClear}
-            className="shrink-0 rounded-full bg-[#F5F5F7] px-3.5 py-1.5 text-[13px] font-semibold text-gray-700 transition-colors hover:bg-gray-200 hover:text-gray-900"
+            className="shrink-0 rounded-full bg-[#F5F5F7] px-3.5 py-1.5 text-[13px] font-medium text-gray-700 transition-colors hover:bg-gray-200 hover:text-gray-900"
           >
             Listo
           </button>
@@ -167,7 +167,7 @@ function BarButton({
       type="button"
       {...props}
       className={cn(
-        'inline-flex items-center gap-1.5 px-1 py-1.5 text-[13px] font-semibold text-gray-500 transition-colors hover:text-gray-900 disabled:opacity-40 disabled:hover:text-gray-500',
+        'inline-flex items-center gap-1.5 px-1 py-1.5 text-[13px] font-medium text-gray-500 transition-colors hover:text-gray-900 disabled:opacity-40 disabled:hover:text-gray-500',
         className,
       )}
     >

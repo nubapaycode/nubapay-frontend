@@ -2,9 +2,11 @@
 
 import type { ReactNode } from 'react'
 
+import { usePageTitleClass } from '@/components/organizer/PageTitleContext'
+
 const titleStyle = {
   fontSize: '22px',
-  fontWeight: 600,
+  fontWeight: 500,
   letterSpacing: '-0.03em',
   color: '#0A0A0F',
   margin: '0 0 6px 0',
@@ -25,6 +27,7 @@ export type OrganizerToolHeadingProps = {
 }
 
 export function OrganizerToolHeading({ title, description, prefix, actions }: OrganizerToolHeadingProps) {
+  const titleClass = usePageTitleClass()
   return (
     <div
       className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"
@@ -33,7 +36,7 @@ export function OrganizerToolHeading({ title, description, prefix, actions }: Or
       <div className={`flex min-w-0 gap-3 ${prefix ? 'items-start' : ''}`}>
         {prefix ? <span className="shrink-0">{prefix}</span> : null}
         <div className="min-w-0">
-          <h1 style={titleStyle}>{title}</h1>
+          <h1 style={titleStyle} className={titleClass}>{title}</h1>
           {description == null ? null : typeof description === 'string' ? (
             <p style={descStyle}>{description}</p>
           ) : (

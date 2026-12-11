@@ -4,7 +4,7 @@ import { PARKING_OWNER_HOME, hasModule, isParkingOwner, type ModuleKey } from '@
 import { usePathname, useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { Spinner } from '@/components/ui/Spinner'
+import { NubapayLoader } from '@/components/ui/NubapayLoader'
 import { eventsPaths } from '@/lib/api'
 import { authHeadersJson, clearAuthSession, getAuthUser } from '@/lib/authSession'
 import { browserFetch } from '@/lib/browserFetch'
@@ -16,6 +16,8 @@ import type { OrganizerEventDetail } from '@/lib/types/organizer'
 import { CommandPalette } from './CommandPalette'
 import { EventOrganizerSidebar } from './EventOrganizerSidebar'
 import { KeyboardShortcutsDialog } from './KeyboardShortcutsDialog'
+import { OrganizerTopBar } from './OrganizerTopBar'
+import { TopBarShowsPageProvider } from './PageTitleContext'
 import { WorkspaceAccessProvider } from './WorkspaceAccessContext'
 
 export function EventOrganizerShell({
@@ -199,7 +201,8 @@ export function EventOrganizerShell({
 
     if (
       segment === 'cobros' &&
-      visibleSectionTabs('cobros', { membership: eventMeta.membership, tools: toolsNow }).length === 0
+      visibleSectionTabs('cobros', { membership: eventMeta.membership, tools: toolsNow, modules: eventMeta.modules })
+        .length === 0
     ) {
       router.replace(`${base}/${firstAllowedWorkspaceSegment(toolsNow, eventMeta.modules)}`)
       return
@@ -240,7 +243,7 @@ export function EventOrganizerShell({
 
   if (notFound) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gray-100">
+      <div className="flex min-h-screen items-center justify-center bg-white">
         <p className="text-sm text-gray-500">Redirigiendo…</p>
       </div>
     )
@@ -248,8 +251,8 @@ export function EventOrganizerShell({
 
   if (loading || !eventMeta) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gray-100">
-        <Spinner size="lg" className="text-gray-900" />
+      <div className="flex min-h-screen items-center justify-center bg-white">
+        <NubapayLoader />
       </div>
     )
   }
@@ -257,7 +260,7 @@ export function EventOrganizerShell({
   const base = `/eventos/${eventId}`
 
   return (
-    <div className="flex h-[100dvh] max-h-[100dvh] min-h-0 w-full flex-row overflow-hidden bg-gray-100">
+    <div className="flex h-[100dvh] max-h-[100dvh] min-h-0 w-full flex-row overflow-hidden bg-white">
       <EventOrganizerSidebar
         eventTitle={pathname === `${base}/mis-eventos` ? null : eventMeta.title}
         eventSlug={eventMeta.slug}
@@ -273,8 +276,8 @@ export function EventOrganizerShell({
         hasMpToken={eventMeta.hasMpToken}
         hasSipagoCredentials={eventMeta.hasSipagoCredentials}
         hasMobbexCredentials={eventMeta.hasMobbexCredentials}
-        groupLabels={{ principal: 'Operación' }}
-        showGroupTitles
+        showSearch={false}
+        showStoreLink={false}
         backLink={
           // El dueño que entra a uno de sus eventos desde el panel del estacionamiento vuelve con esto.
           eventMeta.parentEventId && isParkingOwner(getAuthUser())
@@ -282,12 +285,19 @@ export function EventOrganizerShell({
             : undefined
         }
       />
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white md:rounded-tl-3xl md:rounded-bl-3xl">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white">
+        <OrganizerTopBar basePath={base} eventSlug={eventMeta.slug} modules={eventMeta.modules} />
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-24 md:pb-0">
           <WorkspaceAccessProvider
-            value={{ basePath: base, membership: eventMeta.membership, tools, partnerBrand: brandNavEligible }}
+            value={{
+              basePath: base,
+              membership: eventMeta.membership,
+              tools,
+              modules: eventMeta.modules,
+              partnerBrand: brandNavEligible,
+            }}
           >
-            {children}
+            <TopBarShowsPageProvider value>{children}</TopBarShowsPageProvider>
           </WorkspaceAccessProvider>
         </div>
       </div>

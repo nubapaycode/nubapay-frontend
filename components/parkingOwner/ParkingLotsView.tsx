@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 
 import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeading'
 import { Button } from '@/components/ui/Button'
-import { Spinner } from '@/components/ui/Spinner'
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useToast } from '@/components/ui/Toast'
 import {
   type ParkingLot,
@@ -15,6 +15,7 @@ import {
   renameParkingLot,
 } from '@/lib/parkingLots'
 import { cn } from '@/lib/utils'
+import { SkeletonRegion } from '@/components/organizer/skeletons'
 
 const inputClass =
   'w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-[14px] text-gray-900 outline-none transition-[border-color,box-shadow] placeholder:text-gray-400 focus:border-gray-400 focus:shadow-[0_0_0_3px_rgba(17,24,39,0.06)]'
@@ -111,7 +112,7 @@ export function ParkingLotsView({ baseEventId }: { baseEventId: string }) {
         }}
         className="mb-6 rounded-2xl border border-gray-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
       >
-        <label htmlFor="new-lot" className="mb-1.5 block text-[13px] font-semibold text-gray-700">
+        <label htmlFor="new-lot" className="mb-1.5 block text-[13px] font-medium text-gray-700">
           Nueva playa
         </label>
         <div className="flex gap-2">
@@ -146,9 +147,21 @@ export function ParkingLotsView({ baseEventId }: { baseEventId: string }) {
           {loadError}
         </p>
       ) : !lots ? (
-        <div className="flex justify-center py-12">
-          <Spinner size="lg" className="text-gray-900" />
-        </div>
+        <SkeletonRegion label="Cargando estacionamientos">
+          <ul className="divide-y divide-gray-100 rounded-2xl border border-gray-200/80 bg-white">
+            {['w-40', 'w-28', 'w-36', 'w-24'].map((w, i) => (
+              <li key={i} className="flex items-center gap-3 px-4 py-3.5">
+                <Skeleton className="size-4 shrink-0 rounded" />
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <Skeleton className={`h-4 ${w}`} />
+                  {i === 0 && <Skeleton className="h-5 w-16 rounded-full" />}
+                </div>
+                <Skeleton className="size-8 rounded-lg" />
+                {i > 0 && <Skeleton className="size-8 rounded-lg" />}
+              </li>
+            ))}
+          </ul>
+        </SkeletonRegion>
       ) : (
         <ul className="divide-y divide-gray-100 rounded-2xl border border-gray-200/80 bg-white">
           {lots.map(lot => {
@@ -196,9 +209,9 @@ export function ParkingLotsView({ baseEventId }: { baseEventId: string }) {
                 ) : (
                   <>
                     <p className="flex min-w-0 flex-1 items-center gap-2 text-[14px]">
-                      <span className="truncate font-semibold text-gray-900">{lot.name}</span>
+                      <span className="truncate font-medium text-gray-900">{lot.name}</span>
                       {lot.is_main && (
-                        <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600">
+                        <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600">
                           Principal
                         </span>
                       )}
