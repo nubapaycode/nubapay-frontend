@@ -13,19 +13,18 @@ import { Spinner } from '@/components/ui/Spinner'
 import { patchAccreditationEvent } from '@/lib/accreditation'
 import {
   KIND_LABEL,
-  PHASES,
+  formatDay,
   formatDni,
   rosterApi,
   type Contractor,
   type ImportPreview,
-  type Phase,
   type RosterTotals,
 } from '@/lib/accreditationRoster'
 import { ACCREDITATION_HOME } from '@/lib/modules'
 
 import {
   ContractorFields,
-  DayChips,
+  DayPicker,
   DocsProgress,
   FilePickButton,
   FormActions,
@@ -132,7 +131,7 @@ export function RosterListView() {
       )}
 
       <div className="mb-4">
-        <PhaseDatesPanel />
+        <EventDaysPanel />
       </div>
 
       <div className="relative mb-4">
@@ -249,6 +248,7 @@ function ImportModal({
   const [skipped, setSkipped] = useState<string[] | null>(null)
   const [doneId, setDoneId] = useState<string | null>(null)
   const [keepFile, setKeepFile] = useState(true)
+  const [days, setDays] = useState<string[]>(event.config?.access_days ?? [])
 
   const people = preview.people.filter(p => !p.duplicate_of)
   const vehicles = preview.vehicles.filter(v => !v.duplicate_of)
@@ -259,7 +259,7 @@ function ImportModal({
     setError('')
     const strip = <T extends { duplicate_of?: string }>(rows: T[]) =>
       rows.map(r => {
-        const copy = { ...r }
+        const copy = { ...r, days }
         delete copy.duplicate_of
         return copy
       })
@@ -347,7 +347,6 @@ function ImportModal({
                     <th className="px-3 py-2 font-medium">DNI</th>
                     <th className="px-3 py-2 font-medium">Puesto</th>
                     <th className="px-3 py-2 font-medium">Seguro</th>
-                    <th className="px-3 py-2 font-medium">Días</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-black/[0.05]">
@@ -357,9 +356,6 @@ function ImportModal({
                       <td className="px-3 py-2 tabular-nums">{formatDni(p.dni)}</td>
                       <td className="px-3 py-2">{p.role}</td>
                       <td className="px-3 py-2">{[p.insurance_type, p.insurer].filter(Boolean).join(' · ')}</td>
-                      <td className="px-3 py-2">
-                        <DayChips days={(p.days ?? []) as Phase[]} />
-                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -381,7 +377,6 @@ function ImportModal({
                     <th className="px-3 py-2 font-medium">Patente</th>
                     <th className="px-3 py-2 font-medium">Color</th>
                     <th className="px-3 py-2 font-medium">Seguro</th>
-                    <th className="px-3 py-2 font-medium">Días</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-black/[0.05]">
@@ -391,9 +386,6 @@ function ImportModal({
                       <td className="px-3 py-2 font-mono">{v.plate}</td>
                       <td className="px-3 py-2">{v.color}</td>
                       <td className="px-3 py-2">{v.insurer}</td>
-                      <td className="px-3 py-2">
-                        <DayChips days={(v.days ?? []) as Phase[]} />
-                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -401,6 +393,13 @@ function ImportModal({
             </div>
           )}
         </div>
+        {(people.length > 0 || vehicles.length > 0) && (
+          <div>
+            <p className="mb-2 text-[13px] font-semibold text-[#0A0A0F]">¿Qué días vale la entrada?</p>
+            <p className="mb-2 text-[12px] text-[#8A8A96]">Se aplica a todo el personal y los vehículos de la planilla. Después se puede cambiar a cada uno.</p>
+            <DayPicker value={days} onChange={setDays} suggestions={event.config?.access_days} />
+          </div>
+        )}
         {file && (
           <label className="flex items-center gap-2 text-[13px] text-[#2A2A33]">
             <input type="checkbox" checked={keepFile} onChange={e => setKeepFile(e.target.checked)} />
@@ -416,47 +415,38 @@ function ImportModal({
   )
 }
 
-/** Qué días son de armado, evento y desarme: con esto el control de acceso sabe quién puede entrar hoy. */
-function PhaseDatesPanel() {
+/** Los días del evento: aparecen como opciones al elegir en qué días vale la entrada de cada uno. */
+function EventDaysPanel() {
   const { event, setEvent } = useAccreditationEvent()
-  const initial = event.config?.access_phases ?? {}
-  const [phases, setPhases] = useState<Partial<Record<Phase, string[]>>>(initial)
-  const [draft, setDraft] = useState<Record<Phase, string>>({ setup: '', event: '', teardown: '' })
+  const [days, setDays] = useState<string[]>(event.config?.access_days ?? [])
+  const [draft, setDraft] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [open, setOpen] = useState(!PHASES.some(p => (initial[p.key] ?? []).length > 0))
+  const [open, setOpen] = useState(days.length === 0)
 
-  const persist = async (next: Partial<Record<Phase, string[]>>) => {
-    setPhases(next)
+  const persist = async (next: string[]) => {
+    setDays(next)
     setSaving(true)
     setError('')
-    const r = await patchAccreditationEvent(event.id, { access_phases: next })
+    const r = await patchAccreditationEvent(event.id, { access_days: next })
     setSaving(false)
     if (r.ok) setEvent(r.data)
     else setError(r.error)
   }
 
-  const add = (p: Phase) => {
-    const d = draft[p]
-    if (!d) return
-    const list = Array.from(new Set([...(phases[p] ?? []), d])).sort()
-    setDraft({ ...draft, [p]: '' })
-    void persist({ ...phases, [p]: list })
+  const add = () => {
+    if (!draft) return
+    setDraft('')
+    void persist(Array.from(new Set([...days, draft])).sort())
   }
-
-  const fmt = (d: string) =>
-    new Intl.DateTimeFormat('es-AR', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${d}T12:00:00`))
-
-  const summary = PHASES.filter(p => (phases[p.key] ?? []).length > 0)
-    .map(p => `${p.label}: ${(phases[p.key] ?? []).map(fmt).join(', ')}`)
-    .join(' · ')
 
   return (
     <Panel
-      title="Días de acreditación"
+      title="Días del evento"
       description={
-        summary ||
-        'Cargá qué días son de armado, evento y desarme. Así el control de acceso avisa si alguien no está autorizado para hoy.'
+        days.length > 0
+          ? days.map(formatDay).join(' · ')
+          : 'Cargá los días del evento para elegirlos rápido al indicar en qué días vale la entrada de cada persona o vehículo.'
       }
       actions={
         <Btn variant="ghost" onClick={() => setOpen(o => !o)}>
@@ -465,39 +455,34 @@ function PhaseDatesPanel() {
       }
     >
       {open && (
-        <div className="grid gap-4 sm:grid-cols-3">
-          {PHASES.map(p => (
-            <div key={p.key}>
-              <p className="mb-1.5 text-[13px] font-medium text-[#2A2A33]">{p.label}</p>
-              <div className="flex gap-2">
-                <input
-                  type="date"
-                  className={inputClass}
-                  value={draft[p.key]}
-                  onChange={e => setDraft({ ...draft, [p.key]: e.target.value })}
-                  aria-label={`Agregar día de ${p.label}`}
-                />
-                <Btn variant="secondary" onClick={() => add(p.key)} disabled={!draft[p.key] || saving} aria-label={`Agregar día de ${p.label}`}>
-                  <Plus size={14} aria-hidden />
-                </Btn>
-              </div>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {(phases[p.key] ?? []).map(d => (
-                  <span key={d} className="inline-flex items-center gap-1 rounded-lg bg-gray-100 px-2 py-1 text-[12px] text-[#2A2A33]">
-                    {fmt(d)}
-                    <button
-                      type="button"
-                      aria-label={`Quitar ${fmt(d)}`}
-                      onClick={() => void persist({ ...phases, [p.key]: (phases[p.key] ?? []).filter(x => x !== d) })}
-                      className="text-[#8A8A96] hover:text-[#0A0A0F]"
-                    >
-                      <X size={12} />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            </div>
-          ))}
+        <div>
+          <div className="flex max-w-xs gap-2">
+            <input
+              type="date"
+              className={inputClass}
+              value={draft}
+              onChange={e => setDraft(e.target.value)}
+              aria-label="Agregar un día del evento"
+            />
+            <Btn variant="secondary" onClick={add} disabled={!draft || saving} aria-label="Agregar día">
+              <Plus size={14} aria-hidden />
+            </Btn>
+          </div>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {days.map(d => (
+              <span key={d} className="inline-flex items-center gap-1 rounded-lg bg-gray-100 px-2 py-1 text-[12px] capitalize text-[#2A2A33]">
+                {formatDay(d)}
+                <button
+                  type="button"
+                  aria-label={`Quitar ${formatDay(d)}`}
+                  onClick={() => void persist(days.filter(x => x !== d))}
+                  className="text-[#8A8A96] hover:text-[#0A0A0F]"
+                >
+                  <X size={12} />
+                </button>
+              </span>
+            ))}
+          </div>
         </div>
       )}
       <ErrorNote>{error}</ErrorNote>

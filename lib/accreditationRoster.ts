@@ -8,13 +8,13 @@ import type { Result } from '@/lib/accreditation'
  * su personal y sus vehículos, y el control de acceso por DNI o patente.
  */
 
-export type Phase = 'setup' | 'event' | 'teardown'
-export const PHASES: { key: Phase; label: string }[] = [
-  { key: 'setup', label: 'Armado' },
-  { key: 'event', label: 'Evento' },
-  { key: 'teardown', label: 'Desarme' },
-]
-export const PHASE_LABEL: Record<Phase, string> = { setup: 'Armado', event: 'Evento', teardown: 'Desarme' }
+/** `2026-12-15` → `lun 15 dic`. */
+export function formatDay(iso: string): string {
+  return new Intl.DateTimeFormat('es-AR', { weekday: 'short', day: 'numeric', month: 'short' })
+    .format(new Date(`${iso}T12:00:00`))
+    .replace(/\./g, '')
+    .replace(',', '')
+}
 
 export type ContractorKind = 'employee' | 'autonomous'
 export const KIND_LABEL: Record<ContractorKind, string> = {
@@ -77,7 +77,8 @@ export type Person = {
   role: string | null
   insurance_type: 'ART' | 'AP' | null
   insurer: string | null
-  days: Phase[]
+  /** Fechas (AAAA-MM-DD) en que vale su entrada; vacío = todos los días. */
+  days: string[]
   blocked: boolean
   notes: string | null
   /** Solo en el detalle de la empresa y en el control. */
@@ -92,7 +93,7 @@ export type Vehicle = {
   color: string | null
   insurer: string | null
   insurance_doc: DocInfo
-  days: Phase[]
+  days: string[]
   blocked: boolean
   notes: string | null
   files?: Attachment[]
@@ -175,7 +176,6 @@ export type CheckResult = {
 export type CheckResponse = {
   results: CheckResult[]
   today: string
-  phases_today: { key: Phase; label: string }[]
   event_name: string
 }
 

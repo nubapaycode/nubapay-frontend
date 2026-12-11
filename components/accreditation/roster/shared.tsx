@@ -2,16 +2,17 @@
 
 import { useState } from 'react'
 
+import { Plus } from 'lucide-react'
+
 import { Btn, ErrorNote, FieldLabel, Switch, inputClass } from '@/components/accreditation/ui'
 import {
   DOC_STATE_LABEL,
   KIND_LABEL,
-  PHASES,
+  formatDay,
   type ContractorInput,
   type ContractorKind,
   type DocState,
   type DocsSummary,
-  type Phase,
 } from '@/lib/accreditationRoster'
 import { cn } from '@/lib/utils'
 
@@ -43,48 +44,96 @@ export function DocsProgress({ summary }: { summary: DocsSummary }) {
   )
 }
 
-export function DayChips({ days, size = 'sm' }: { days: Phase[]; size?: 'sm' | 'lg' }) {
+/** Días en que vale la entrada. Sin días: todos. `today` resalta el día de hoy (y tacha si no está). */
+export function DayChips({ days, size = 'sm', today }: { days: string[]; size?: 'sm' | 'lg'; today?: string }) {
+  const pad = size === 'lg' ? 'px-2.5 py-1 text-[13px]' : 'px-1.5 py-0.5 text-[11px]'
+  if (days.length === 0) {
+    return <span className={cn('inline-flex rounded-md bg-gray-100 font-medium text-[#55555F]', pad)}>Todos los días</span>
+  }
   return (
     <span className="inline-flex flex-wrap gap-1">
-      {PHASES.map(p => {
-        const on = days.includes(p.key)
-        return (
-          <span
-            key={p.key}
-            className={cn(
-              'rounded-md font-medium',
-              size === 'lg' ? 'px-2.5 py-1 text-[13px]' : 'px-1.5 py-0.5 text-[11px]',
-              on ? 'bg-[#0A0A0F] text-white' : 'bg-gray-100 text-gray-400 line-through',
-            )}
-          >
-            {p.label}
-          </span>
-        )
-      })}
+      {days.map(d => (
+        <span
+          key={d}
+          className={cn(
+            'rounded-md font-medium capitalize',
+            pad,
+            today && d === today ? 'bg-green-600 text-white' : today ? 'bg-gray-100 text-[#55555F]' : 'bg-[#0A0A0F] text-white',
+          )}
+        >
+          {formatDay(d)}
+          {today && d === today ? ' · hoy' : ''}
+        </span>
+      ))}
     </span>
   )
 }
 
-export function DayToggles({ value, onChange }: { value: Phase[]; onChange: (v: Phase[]) => void }) {
+/**
+ * Elegir en qué fechas vale la entrada: los días del evento como botones para marcar, y una fecha
+ * cualquiera para sumar. Sin nada marcado vale todos los días.
+ */
+export function DayPicker({
+  value,
+  onChange,
+  suggestions = [],
+}: {
+  value: string[]
+  onChange: (v: string[]) => void
+  suggestions?: string[]
+}) {
+  const [draft, setDraft] = useState('')
+  const options = Array.from(new Set([...suggestions, ...value])).sort()
+  const toggle = (d: string) => onChange(value.includes(d) ? value.filter(x => x !== d) : [...value, d].sort())
+  const add = () => {
+    if (!draft) return
+    if (!value.includes(draft)) onChange([...value, draft].sort())
+    setDraft('')
+  }
   return (
-    <div className="flex flex-wrap gap-2">
-      {PHASES.map(p => {
-        const on = value.includes(p.key)
-        return (
-          <button
-            key={p.key}
-            type="button"
-            aria-pressed={on}
-            onClick={() => onChange(on ? value.filter(d => d !== p.key) : PHASES.map(x => x.key).filter(k => k === p.key || value.includes(k)))}
-            className={cn(
-              'rounded-xl border px-3 py-1.5 text-[13px] font-medium transition-colors',
-              on ? 'border-[#0A0A0F] bg-[#0A0A0F] text-white' : 'border-black/10 bg-white text-[#55555F] hover:bg-gray-50',
-            )}
-          >
-            {p.label}
-          </button>
-        )
-      })}
+    <div className="space-y-2">
+      {options.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {options.map(d => {
+            const on = value.includes(d)
+            return (
+              <button
+                key={d}
+                type="button"
+                aria-pressed={on}
+                onClick={() => toggle(d)}
+                className={cn(
+                  'rounded-xl border px-3 py-1.5 text-[13px] font-medium capitalize transition-colors',
+                  on ? 'border-[#0A0A0F] bg-[#0A0A0F] text-white' : 'border-black/10 bg-white text-[#55555F] hover:bg-gray-50',
+                )}
+              >
+                {formatDay(d)}
+              </button>
+            )
+          })}
+        </div>
+      )}
+      <div className="flex max-w-xs gap-2">
+        <input
+          type="date"
+          className={inputClass}
+          value={draft}
+          onChange={e => setDraft(e.target.value)}
+          onKeyDown={e => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              add()
+            }
+          }}
+          aria-label="Agregar una fecha"
+        />
+        <Btn variant="secondary" onClick={add} disabled={!draft} aria-label="Agregar fecha">
+          <Plus size={14} aria-hidden />
+        </Btn>
+      </div>
+      <p className="text-[12px] text-[#8A8A96]">
+        {value.length === 0 ? 'Sin días marcados la entrada vale todos los días.' : `Vale ${value.length === 1 ? 'solo ese día' : `esos ${value.length} días`}.`}
+      </p>
     </div>
   )
 }

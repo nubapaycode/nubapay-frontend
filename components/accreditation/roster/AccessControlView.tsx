@@ -8,6 +8,7 @@ import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeadin
 import { Spinner } from '@/components/ui/Spinner'
 import {
   KIND_LABEL,
+  formatDay,
   formatDni,
   openSignedFile,
   rosterApi,
@@ -116,8 +117,8 @@ export function AccessControlView({ eventId }: { eventId: string }) {
       <OrganizerToolHeading
         title="Control de acceso"
         description={
-          data?.phases_today.length
-            ? `Hoy: ${data.phases_today.map(p => p.label).join(' y ')}. Ingresá el DNI de la persona o la patente del vehículo.`
+          data?.today
+            ? `Hoy es ${formatDay(data.today)}. Ingresá el DNI de la persona o la patente del vehículo.`
             : 'Ingresá el DNI de la persona o la patente del vehículo.'
         }
       />
@@ -172,6 +173,7 @@ export function AccessControlView({ eventId }: { eventId: string }) {
               <ResultCard
                 key={r.type === 'person' ? r.person.id : r.vehicle.id}
                 result={r}
+                today={data?.today}
                 onLogged={async () => {
                   await search(q)
                   await loadRecent()
@@ -209,10 +211,12 @@ export function AccessControlView({ eventId }: { eventId: string }) {
 
 function ResultCard({
   result: r,
+  today,
   onLogged,
   api,
 }: {
   result: CheckResult
+  today?: string
   onLogged: () => Promise<void>
   api: ReturnType<typeof rosterApi>
 }) {
@@ -308,9 +312,9 @@ function ResultCard({
             )}
           </div>
           <div>
-            <dt className="mb-1 text-[#8A8A96]">Días autorizados</dt>
+            <dt className="mb-1 text-[#8A8A96]">Entrada válida</dt>
             <dd>
-              <DayChips days={r.type === 'person' ? r.person.days : r.vehicle.days} size="lg" />
+              <DayChips days={r.type === 'person' ? r.person.days : r.vehicle.days} size="lg" today={today} />
             </dd>
           </div>
           {(c.manager_name || c.manager_phone) && (
