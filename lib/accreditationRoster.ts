@@ -111,6 +111,8 @@ export type Contractor = {
   manager_phone: string | null
   manager_email: string | null
   notes: string | null
+  /** Fechas (AAAA-MM-DD) en que vale la entrada; se copian a cada persona/vehículo nuevo. */
+  days: string[]
   documents: ContractorDoc[]
   docs_summary: DocsSummary
   counts: { people: number; vehicles: number }
@@ -134,6 +136,7 @@ export type ContractorInput = Partial<
     | 'manager_phone'
     | 'manager_email'
     | 'notes'
+    | 'days'
   >
 >
 export type PersonInput = Partial<Omit<Person, 'id' | 'contractor_id' | 'files'>>

@@ -170,6 +170,12 @@ export function EventOrganizerShell({
     const segment = pathname.slice(base.length + 1).split('/')[0] ?? 'mis-eventos'
     if (segment === 'mis-eventos') return
 
+    // El equipo de un evento de acreditación trabaja en su panel, con las secciones que tenga habilitadas.
+    if (eventMeta.isAccreditation && eventMeta.membership === 'staff') {
+      router.replace(`/acreditaciones/${eventId}`)
+      return
+    }
+
     if (segment === 'marca') {
       if (eventMeta.membership !== 'owner' || !brandNavEligible) {
         router.replace(`${base}/${firstAllowedWorkspaceSegment(toolsNow, eventMeta.modules)}`)

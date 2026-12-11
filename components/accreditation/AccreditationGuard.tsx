@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 
 import { Spinner } from '@/components/ui/Spinner'
 import { authPaths } from '@/lib/api'
@@ -16,7 +16,8 @@ import { browserFetch } from '@/lib/browserFetch'
 import { hasAccreditation } from '@/lib/modules'
 
 /**
- * Deja pasar solo a cuentas con el módulo `accreditation` (mismo criterio que `ParkingOwnerGuard`).
+ * Deja pasar a cuentas con el módulo `accreditation` (mismo criterio que `ParkingOwnerGuard`) y, dentro de
+ * un evento (`/acreditaciones/<id>/...`), al equipo de ese evento: el backend decide qué puede ver.
  *
  * `OrganizerGuard` (el layout padre) ya valida el token, pero no los permisos, y el usuario guardado en
  * localStorage puede estar desactualizado (p. ej. el admin acaba de darle el permiso). Por eso se
@@ -24,6 +25,8 @@ import { hasAccreditation } from '@/lib/modules'
  */
 export function AccreditationGuard({ children }: { children: React.ReactNode }) {
   const router = useRouter()
+  const pathname = usePathname()
+  const eventId = /^\/acreditaciones\/([0-9a-f-]{36})(\/|$)/i.exec(pathname ?? '')?.[1] ?? null
   const [allowed, setAllowed] = useState(false)
 
   useEffect(() => {
@@ -53,14 +56,15 @@ export function AccreditationGuard({ children }: { children: React.ReactNode }) 
         /* falla transitoria: se decide con el usuario guardado */
       }
       if (cancelled) return
-      if (hasAccreditation(user)) setAllowed(true)
+      const isStaff = !!eventId && !!user?.staff_memberships?.some(m => m.event_id === eventId)
+      if (hasAccreditation(user) || isStaff) setAllowed(true)
       else router.replace('/panel')
     })()
 
     return () => {
       cancelled = true
     }
-  }, [router])
+  }, [router, eventId])
 
   if (!allowed) {
     return (

@@ -143,6 +143,11 @@ export function ContractorDetailView({ contractorId }: { contractorId: string })
       />
       <ErrorNote>{error}</ErrorNote>
 
+      <p className="flex flex-wrap items-center gap-2 text-[13px] text-[#55555F]">
+        <span className="font-medium text-[#0A0A0F]">Entrada válida:</span>
+        <DayChips days={c.days} />
+      </p>
+
       {(c.manager_name || c.manager_phone || c.manager_email) && (
         <p className="text-[13px] text-[#55555F]">
           <span className="font-medium text-[#0A0A0F]">Responsable en el predio:</span>{' '}
@@ -331,7 +336,7 @@ function PeoplePanel({ contractor, onChanged }: { contractor: Contractor; onChan
   const [error, setError] = useState('')
 
   const open = (p: Person | 'new') => {
-    setForm(personForm(p === 'new' ? undefined : p, event.config?.access_days ?? []))
+    setForm(personForm(p === 'new' ? undefined : p, contractor.days))
     setError('')
     setEditing(p)
   }
@@ -454,7 +459,8 @@ function PeoplePanel({ contractor, onChanged }: { contractor: Contractor; onChan
           </div>
           <div>
             <FieldLabel>Días en que vale su entrada</FieldLabel>
-            <DayPicker value={form.days} onChange={days => setForm({ ...form, days })} suggestions={event.config?.access_days} />
+            <p className="mb-2 text-[12px] text-[#8A8A96]">Vienen de la empresa; cambialos solo si esta persona o vehículo entra otros días.</p>
+            <DayPicker value={form.days} onChange={days => setForm({ ...form, days })} suggestions={contractor.days} />
           </div>
           <label className="flex items-center gap-2.5 text-[13px] text-[#2A2A33]">
             <Switch checked={form.blocked} onChange={v => setForm({ ...form, blocked: v })} label="Bloquear ingreso" />
@@ -553,7 +559,7 @@ function VehiclesPanel({ contractor, onChanged }: { contractor: Contractor; onCh
   const [panelError, setPanelError] = useState('')
 
   const open = (v: Vehicle | 'new') => {
-    setForm(vehicleForm(v === 'new' ? undefined : v, event.config?.access_days ?? []))
+    setForm(vehicleForm(v === 'new' ? undefined : v, contractor.days))
     setError('')
     setEditing(v)
   }
@@ -671,7 +677,8 @@ function VehiclesPanel({ contractor, onChanged }: { contractor: Contractor; onCh
           </div>
           <div>
             <FieldLabel>Días en que vale su entrada</FieldLabel>
-            <DayPicker value={form.days} onChange={days => setForm({ ...form, days })} suggestions={event.config?.access_days} />
+            <p className="mb-2 text-[12px] text-[#8A8A96]">Vienen de la empresa; cambialos solo si esta persona o vehículo entra otros días.</p>
+            <DayPicker value={form.days} onChange={days => setForm({ ...form, days })} suggestions={contractor.days} />
           </div>
           <label className="flex items-center gap-2.5 text-[13px] text-[#2A2A33]">
             <Switch checked={form.blocked} onChange={b => setForm({ ...form, blocked: b })} label="Bloquear ingreso" />

@@ -7,6 +7,11 @@ export type OrganizerStaffTools = {
   pickup_points: boolean
   regrets: boolean
   payments: boolean
+  /** Eventos de acreditación: asistentes, control por DNI/patente, administración y personal. */
+  attendees: boolean
+  access_control: boolean
+  accreditation_admin: boolean
+  roster: boolean
 }
 
 export type StaffMembership = {

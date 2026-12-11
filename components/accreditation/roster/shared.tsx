@@ -152,6 +152,7 @@ export function emptyContractor(): ContractorFormValue {
     manager_phone: '',
     manager_email: '',
     notes: '',
+    days: [],
   }
 }
 
@@ -168,6 +169,7 @@ export function contractorToForm(c: ContractorInput): ContractorFormValue {
     manager_phone: c.manager_phone ?? '',
     manager_email: c.manager_email ?? '',
     notes: c.notes ?? '',
+    days: c.days ?? [],
   }
 }
 
@@ -239,6 +241,13 @@ export function ContractorFields({
           <FieldLabel htmlFor="c-memail" optional>Email</FieldLabel>
           <input id="c-memail" type="email" className={inputClass} value={value.manager_email} onChange={e => set('manager_email', e.target.value)} />
         </div>
+      </div>
+      <div className="border-t border-black/[0.06] pt-4">
+        <FieldLabel>Días en que vale la entrada</FieldLabel>
+        <p className="mb-2 text-[12px] text-[#8A8A96]">
+          Se copian a cada persona y vehículo de la empresa. Después se pueden cambiar a alguien en particular.
+        </p>
+        <DayPicker value={value.days} onChange={days => set('days', days)} />
       </div>
     </div>
   )

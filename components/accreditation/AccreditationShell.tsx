@@ -2,10 +2,10 @@
 
 import { CalendarDays, ClipboardList, HardHat, Info, QrCode, ShieldCheck, Users, UsersRound } from 'lucide-react'
 import { usePathname, useRouter } from 'next/navigation'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 
 import { EventOrganizerSidebar, type NavItem } from '@/components/organizer/EventOrganizerSidebar'
-import { clearAuthSession } from '@/lib/authSession'
+import { clearAuthSession, type OrganizerStaffTools } from '@/lib/authSession'
 import { ACCREDITATION_HOME } from '@/lib/modules'
 import { ORGANIZER_FULL_TOOLS } from '@/lib/organizerStaffTools'
 
@@ -15,17 +15,35 @@ const LIST_NAV: NavItem[] = [
   { href: ACCREDITATION_HOME, label: 'Eventos', icon: icon(CalendarDays), group: 'principal', showDesktop: true, mobileTabOrder: 0 },
 ]
 
-function eventNav(eventId: string): NavItem[] {
+type SectionTool = 'attendees' | 'scanner' | 'roster' | 'access_control' | 'accreditation_admin'
+
+/** Secciones del evento con el permiso del equipo que las habilita (el dueño ve todas). */
+const SECTIONS: { segment: string; tool: SectionTool; item: Omit<NavItem, 'href'> }[] = [
+  { segment: 'asistentes', tool: 'attendees', item: { label: 'Asistentes', icon: icon(UsersRound), group: 'principal', showDesktop: true, mobileTabOrder: 0, shortcut: 'p' } },
+  { segment: 'escaner', tool: 'scanner', item: { label: 'Escáner', icon: icon(QrCode, 20), group: 'principal', showDesktop: true, mobileFab: true, shortcut: 's' } },
+  { segment: 'personal', tool: 'roster', item: { label: 'Personal y vehículos', icon: icon(HardHat), group: 'principal', showDesktop: true, mobileTabOrder: 1 } },
+  { segment: 'control', tool: 'access_control', item: { label: 'Control de acceso', icon: icon(ShieldCheck), group: 'principal', showDesktop: true, mobileTabOrder: 2 } },
+  { segment: 'formulario', tool: 'accreditation_admin', item: { label: 'Formulario', icon: icon(ClipboardList), group: 'ajustes', showDesktop: true } },
+  { segment: 'evento', tool: 'accreditation_admin', item: { label: 'Evento', icon: icon(Info), group: 'ajustes', showDesktop: true, shortcut: 'a' } },
+  { segment: 'equipo', tool: 'accreditation_admin', item: { label: 'Equipo', icon: icon(Users), group: 'ajustes', showDesktop: true, shortcut: 'e' } },
+]
+
+/** Permisos de quien mira: `null` = dueño (todo). */
+export type AccreditationViewerTools = OrganizerStaffTools | null
+
+function allowedSections(tools: AccreditationViewerTools) {
+  return SECTIONS.filter(s => !tools || tools[s.tool])
+}
+
+/** Primera sección que puede ver (para la portada del evento y para sacarlo de una sin permiso). */
+export function firstAccreditationSection(eventId: string, tools: AccreditationViewerTools): string | null {
+  const first = allowedSections(tools)[0]
+  return first ? `${ACCREDITATION_HOME}/${eventId}/${first.segment}` : null
+}
+
+function eventNav(eventId: string, tools: AccreditationViewerTools): NavItem[] {
   const base = `${ACCREDITATION_HOME}/${eventId}`
-  return [
-    { href: `${base}/asistentes`, label: 'Asistentes', icon: icon(UsersRound), group: 'principal', showDesktop: true, mobileTabOrder: 0, shortcut: 'p' },
-    { href: `${base}/escaner`, label: 'Escáner', icon: icon(QrCode, 20), group: 'principal', showDesktop: true, mobileFab: true, shortcut: 's' },
-    { href: `${base}/personal`, label: 'Personal y vehículos', icon: icon(HardHat), group: 'principal', showDesktop: true, mobileTabOrder: 1 },
-    { href: `${base}/control`, label: 'Control de acceso', icon: icon(ShieldCheck), group: 'principal', showDesktop: true, mobileTabOrder: 2 },
-    { href: `${base}/formulario`, label: 'Formulario', icon: icon(ClipboardList), group: 'ajustes', showDesktop: true },
-    { href: `${base}/evento`, label: 'Evento', icon: icon(Info), group: 'ajustes', showDesktop: true, shortcut: 'a' },
-    { href: `${base}/equipo`, label: 'Equipo', icon: icon(Users), group: 'ajustes', showDesktop: true, shortcut: 'e' },
-  ]
+  return allowedSections(tools).map(s => ({ ...s.item, href: `${base}/${s.segment}` }) as NavItem)
 }
 
 /**
@@ -35,15 +53,33 @@ function eventNav(eventId: string): NavItem[] {
 export function AccreditationShell({
   eventId,
   eventName,
+  viewer,
   children,
 }: {
   eventId?: string
   eventName?: string | null
+  /** Quién mira el evento: `undefined` mientras carga; el staff trae sus permisos. */
+  viewer?: { membership: 'owner' | 'staff'; tools: AccreditationViewerTools }
   children: React.ReactNode
 }) {
   const pathname = usePathname()
   const router = useRouter()
-  const nav = useMemo(() => (eventId ? eventNav(eventId) : LIST_NAV), [eventId])
+  const isStaff = viewer?.membership === 'staff'
+  const tools = isStaff ? (viewer?.tools ?? null) : null
+  const nav = useMemo(
+    () => (eventId ? (viewer ? eventNav(eventId, tools) : []) : LIST_NAV),
+    [eventId, viewer, tools],
+  )
+
+  // El staff que entra a una sección que no tiene habilitada va a la primera que sí.
+  useEffect(() => {
+    if (!eventId || !isStaff) return
+    const segment = pathname?.split('/')[3]
+    const section = SECTIONS.find(s => s.segment === segment)
+    if (section && tools && tools[section.tool]) return
+    const first = firstAccreditationSection(eventId, tools)
+    if (first && first !== pathname) router.replace(first)
+  }, [eventId, isStaff, tools, pathname, router])
 
   return (
     <div className="flex h-[100dvh] max-h-[100dvh] min-h-0 w-full flex-row overflow-hidden bg-gray-100">
@@ -54,8 +90,8 @@ export function AccreditationShell({
         workspaceMembership="owner"
         tools={ORGANIZER_FULL_TOOLS}
         navItemsOverride={nav}
-        switcher={{ href: ACCREDITATION_HOME, caption: 'Acreditaciones', hint: 'Ver todos los eventos' }}
-        backLink={eventId ? { href: ACCREDITATION_HOME, label: 'Todos los eventos' } : undefined}
+        switcher={isStaff ? { href: '/panel', caption: 'Acreditación', hint: 'Ver mis eventos' } : { href: ACCREDITATION_HOME, caption: 'Acreditaciones', hint: 'Ver todos los eventos' }}
+        backLink={isStaff ? { href: '/panel', label: 'Mis eventos' } : eventId ? { href: ACCREDITATION_HOME, label: 'Todos los eventos' } : undefined}
         accountHref={null}
         showSearch={false}
         groupLabels={{ principal: 'Operación', ajustes: 'Configuración' }}

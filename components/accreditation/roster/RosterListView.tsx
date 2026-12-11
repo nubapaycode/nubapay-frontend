@@ -1,19 +1,17 @@
 'use client'
 
-import { Building2, CalendarDays, Car, ChevronRight, FileSpreadsheet, Plus, Search, Users, X } from 'lucide-react'
+import { Building2, Car, ChevronRight, FileSpreadsheet, Plus, Search, Users } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { useAccreditationEvent } from '@/components/accreditation/AccreditationEventContext'
-import { Btn, ErrorNote, Panel, inputClass } from '@/components/accreditation/ui'
+import { Btn, ErrorNote, inputClass } from '@/components/accreditation/ui'
 import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeading'
 import { Modal } from '@/components/ui/Modal'
 import { Spinner } from '@/components/ui/Spinner'
-import { patchAccreditationEvent } from '@/lib/accreditation'
 import {
   KIND_LABEL,
-  formatDay,
   rosterApi,
   type Contractor,
   type RosterTotals,
@@ -105,10 +103,6 @@ export function RosterListView() {
         </div>
       )}
 
-      <div className="mb-4">
-        <EventDaysPanel />
-      </div>
-
       <div className="relative mb-4">
         <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A8A8B3]" aria-hidden />
         <input
@@ -191,77 +185,3 @@ function Stat({ icon, label, value, tone }: { icon: React.ReactNode; label: stri
   )
 }
 
-/** Los días del evento: aparecen como opciones al elegir en qué días vale la entrada de cada uno. */
-function EventDaysPanel() {
-  const { event, setEvent } = useAccreditationEvent()
-  const [days, setDays] = useState<string[]>(event.config?.access_days ?? [])
-  const [draft, setDraft] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-  const [open, setOpen] = useState(days.length === 0)
-
-  const persist = async (next: string[]) => {
-    setDays(next)
-    setSaving(true)
-    setError('')
-    const r = await patchAccreditationEvent(event.id, { access_days: next })
-    setSaving(false)
-    if (r.ok) setEvent(r.data)
-    else setError(r.error)
-  }
-
-  const add = () => {
-    if (!draft) return
-    setDraft('')
-    void persist(Array.from(new Set([...days, draft])).sort())
-  }
-
-  return (
-    <Panel
-      title="Días del evento"
-      description={
-        days.length > 0
-          ? days.map(formatDay).join(' · ')
-          : 'Cargá los días del evento para elegirlos rápido al indicar en qué días vale la entrada de cada persona o vehículo.'
-      }
-      actions={
-        <Btn variant="ghost" onClick={() => setOpen(o => !o)}>
-          <CalendarDays size={14} aria-hidden /> {open ? 'Cerrar' : 'Editar'}
-        </Btn>
-      }
-    >
-      {open && (
-        <div>
-          <div className="flex max-w-xs gap-2">
-            <input
-              type="date"
-              className={inputClass}
-              value={draft}
-              onChange={e => setDraft(e.target.value)}
-              aria-label="Agregar un día del evento"
-            />
-            <Btn variant="secondary" onClick={add} disabled={!draft || saving} aria-label="Agregar día">
-              <Plus size={14} aria-hidden />
-            </Btn>
-          </div>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {days.map(d => (
-              <span key={d} className="inline-flex items-center gap-1 rounded-lg bg-gray-100 px-2 py-1 text-[12px] capitalize text-[#2A2A33]">
-                {formatDay(d)}
-                <button
-                  type="button"
-                  aria-label={`Quitar ${formatDay(d)}`}
-                  onClick={() => void persist(days.filter(x => x !== d))}
-                  className="text-[#8A8A96] hover:text-[#0A0A0F]"
-                >
-                  <X size={12} />
-                </button>
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
-      <ErrorNote>{error}</ErrorNote>
-    </Panel>
-  )
-}

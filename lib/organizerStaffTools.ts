@@ -11,6 +11,10 @@ export const ORGANIZER_FULL_TOOLS: OrganizerStaffTools = {
   pickup_points: true,
   regrets: true,
   payments: true,
+  attendees: true,
+  access_control: true,
+  accreditation_admin: true,
+  roster: true,
 }
 
 export const ORGANIZER_ZERO_TOOLS: OrganizerStaffTools = {
@@ -22,6 +26,10 @@ export const ORGANIZER_ZERO_TOOLS: OrganizerStaffTools = {
   pickup_points: false,
   regrets: false,
   payments: false,
+  attendees: false,
+  access_control: false,
+  accreditation_admin: false,
+  roster: false,
 }
 
 function coerceTools(raw: Partial<OrganizerStaffTools> | undefined): OrganizerStaffTools {

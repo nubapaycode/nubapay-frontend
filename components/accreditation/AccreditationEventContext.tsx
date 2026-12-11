@@ -48,7 +48,11 @@ export function AccreditationEventProvider({ eventId, children }: { eventId: str
   }, [eventId])
 
   return (
-    <AccreditationShell eventId={eventId} eventName={event?.name}>
+    <AccreditationShell
+      eventId={eventId}
+      eventName={event?.name}
+      viewer={event ? { membership: event.membership ?? 'owner', tools: event.membership === 'staff' ? (event.tools ?? null) : null } : undefined}
+    >
       {event ? (
         <AccreditationEventCtx.Provider value={{ event, setEvent, reload }}>{children}</AccreditationEventCtx.Provider>
       ) : error ? (
