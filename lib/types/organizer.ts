@@ -55,6 +55,8 @@ export type OrganizerEventDetail = OrganizerEventRow & {
   /** URL larga de un link corto de Google Maps, para la vista previa. */
   parking_maps_resolved_url?: string | null
   /** Módulos que ofrece el evento = los habilitados a su dueño. Ausente en respuestas viejas. */
+  /** Evento de acreditación (módulo `accreditation`). */
+  is_accreditation?: boolean
   modules?: string[]
   /** true = el comprador paga costo de servicio. false = el organizador paga comisión del 1%. */
   service_fee_enabled: boolean

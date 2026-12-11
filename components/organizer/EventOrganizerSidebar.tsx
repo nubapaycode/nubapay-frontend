@@ -34,6 +34,7 @@ import {
   UserRound,
   Users,
   ParkingSquare,
+  ShieldCheck,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -69,6 +70,8 @@ export type NavItem = {
   matchHrefs?: string[]
   /** Solo visible para el dueño del evento (ej. equipo / staff). */
   ownerOnly?: boolean
+  /** Solo en eventos de acreditación (ej. control de acceso por DNI / patente). */
+  accreditationOnly?: boolean
   /** data-tour attribute for guided onboarding. */
   tourId?: string
   /** Sección de la sidebar de escritorio. */
@@ -136,6 +139,16 @@ function navItems(basePath: string): NavItem[] {
       mobileFab: true,
       tool: 'scanner',
       tourId: 'sidebar-scanner',
+    },
+    {
+      // Evento de acreditación: búsqueda por DNI / patente en la nómina de personal y vehículos.
+      href: `${basePath}/control-acceso`,
+      label: 'Control de acceso',
+      group: 'principal',
+      icon: icon(ShieldCheck),
+      showDesktop: true,
+      tool: 'scanner',
+      accreditationOnly: true,
     },
     {
       // Junto al escáner: es lo que se opera en la entrada del estacionamiento.
@@ -231,9 +244,11 @@ export function visibleNavItems(
   workspaceMembership: 'owner' | 'staff',
   /** Módulos del dueño del evento (catalogo, tickets, parking). Ausente = los de por defecto. */
   modules?: readonly string[] | null,
+  opts?: { isAccreditation?: boolean },
 ): NavItem[] {
   return navItems(basePath).flatMap((it): NavItem[] => {
     if (it.module && !hasModule(modules, it.module)) return []
+    if (it.accreditationOnly && !opts?.isAccreditation) return []
     if (it.section) {
       const tabs = visibleSectionTabs(it.section, { membership: workspaceMembership, tools, modules })
       if (tabs.length === 0) return []
@@ -304,6 +319,8 @@ type Props = {
   backLink?: { href: string; label: string }
   /** Panel sin cobros (acreditaciones): no muestra el aviso "Conectar pagos". */
   hidePayments?: boolean
+  /** Evento de acreditación: suma el control de acceso por DNI / patente. */
+  isAccreditation?: boolean
 }
 
 export function EventOrganizerSidebar({
@@ -328,6 +345,7 @@ export function EventOrganizerSidebar({
   showGroupTitles = false,
   backLink,
   hidePayments = false,
+  isAccreditation = false,
 }: Props) {
   const pubTheme = useOrganizerPublicTheme()
   const { bg: ORG_ACC, fg: ORG_INK } = useMemo(() => organizerAccentColorsFromTheme(pubTheme), [pubTheme])
@@ -354,8 +372,8 @@ export function EventOrganizerSidebar({
   }, [hasAnyPaymentMethod])
 
   const items = useMemo(
-    () => navItemsOverride ?? visibleNavItems(basePath, tools, workspaceMembership, modules),
-    [navItemsOverride, basePath, tools, workspaceMembership, modules],
+    () => navItemsOverride ?? visibleNavItems(basePath, tools, workspaceMembership, modules, { isAccreditation }),
+    [navItemsOverride, basePath, tools, workspaceMembership, modules, isAccreditation],
   )
 
   const desktopItems = useMemo(() => items.filter(item => item.showDesktop), [items])

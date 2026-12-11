@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { CourtesyView } from '@/components/organizer/CourtesyView'
@@ -32,10 +32,12 @@ jest.mock('@/lib/courtesyQrPdf', () => ({
 const t = (id: string, name: string, kind: 'parking' | 'ticket'): WorkspaceTicket =>
   ({ id, name, kind, description: '', price: 1000, currency: 'ARS', stock: null, sold: 0, sort_order: 0, is_active: true }) as WorkspaceTicket
 
+const EMPTY_PAGE = { page: 1, page_size: 10, total: 0 }
+
 beforeEach(() => {
   jest.clearAllMocks()
-  jest.mocked(fetchCourtesies).mockResolvedValue({ ok: true, data: { courtesies: [], whatsappEnabled: false } })
-  jest.mocked(fetchCourtesyBatches).mockResolvedValue({ ok: true, data: [] })
+  jest.mocked(fetchCourtesies).mockResolvedValue({ ok: true, data: { courtesies: [], whatsappEnabled: false, pagination: EMPTY_PAGE } })
+  jest.mocked(fetchCourtesyBatches).mockResolvedValue({ ok: true, data: { batches: [], pagination: EMPTY_PAGE } })
   jest.mocked(fetchParkingLots).mockResolvedValue({ ok: true, data: [] })
   jest.mocked(fetchTickets).mockImplementation(async (_ev, kind) => ({
     ok: true,
@@ -71,7 +73,7 @@ describe('CourtesyView', () => {
   })
 
   it('con WhatsApp activo pide celular y avisa que el QR también salió por WhatsApp', async () => {
-    jest.mocked(fetchCourtesies).mockResolvedValue({ ok: true, data: { courtesies: [], whatsappEnabled: true } })
+    jest.mocked(fetchCourtesies).mockResolvedValue({ ok: true, data: { courtesies: [], whatsappEnabled: true, pagination: EMPTY_PAGE } })
     jest.mocked(createCourtesy).mockResolvedValue({
       ok: true,
       data: { id: 'o2', order_number: 13, event_id: 'ev', event_name: null, parking_lot_id: null, parking_lot_name: null, customer_name: 'Ana', customer_email: 'ana@x.com', vehicle_plate: null, whatsapp: true, item: 'General', quantity: 1, status: 'paid', created_at: null },
@@ -119,7 +121,7 @@ describe('CourtesyView', () => {
     await user.selectOptions(screen.getByLabelText('Evento'), 'ev1')
     await waitFor(() => expect(fetchTickets).toHaveBeenCalledWith('ev1', 'parking'))
     // La lista de cortesías es la de todo el estacionamiento.
-    expect(fetchCourtesies).toHaveBeenCalledWith('base')
+    expect(fetchCourtesies).toHaveBeenCalledWith('base', { page: 1, pageSize: 10 })
   })
 
   it('por cantidad (lo principal): elige la playa, genera el lote y descarga los PDF', async () => {
@@ -132,7 +134,7 @@ describe('CourtesyView', () => {
     })
     const batch = {
       id: 'b1', event_id: 'ev', event_name: 'Festival', parking_lot_id: 'norte', parking_lot_name: 'Playa Norte',
-      kind: 'parking' as const, item: 'Auto', quantity: 2, label: 'Prensa', used: 0, created_at: null,
+      kind: 'parking' as const, item: 'Auto', quantity: 2, label: 'Prensa', used: 0, valid_from: null, valid_until: null, created_at: null,
     }
     jest.mocked(createCourtesyBatch).mockResolvedValue({ ok: true, data: batch })
     jest.mocked(fetchCourtesyBatchCodes).mockResolvedValue({
@@ -167,12 +169,16 @@ describe('CourtesyView', () => {
   it('lista los lotes y las cortesías a nombre en pestañas', async () => {
     jest.mocked(fetchCourtesyBatches).mockResolvedValue({
       ok: true,
-      data: [{ id: 'b1', event_id: 'ev', event_name: null, parking_lot_id: null, parking_lot_name: null, kind: 'ticket', item: 'General', quantity: 20, label: 'Prensa', used: 5, created_at: null }],
+      data: {
+        batches: [{ id: 'b1', event_id: 'ev', event_name: null, parking_lot_id: null, parking_lot_name: null, kind: 'ticket', item: 'General', quantity: 20, label: 'Prensa', used: 5, valid_from: null, valid_until: null, created_at: null }],
+        pagination: { page: 1, page_size: 10, total: 1 },
+      },
     })
     jest.mocked(fetchCourtesies).mockResolvedValue({
       ok: true,
       data: {
         whatsappEnabled: false,
+        pagination: { page: 1, page_size: 10, total: 1 },
         courtesies: [{ id: 'o1', order_number: 7, event_id: 'ev', event_name: null, parking_lot_id: null, parking_lot_name: null, customer_name: 'Ana Pérez', customer_email: 'ana@x.com', vehicle_plate: null, whatsapp: false, item: 'General', quantity: 2, status: 'delivered', created_at: null }],
       },
     })
@@ -183,6 +189,127 @@ describe('CourtesyView', () => {
     await user.click(screen.getByRole('tab', { name: /A nombre/ }))
     expect(screen.getByText('Ana Pérez')).toBeInTheDocument()
     expect(screen.getAllByText('Usada').length).toBeGreaterThan(0)
+  })
+
+  it('pagina los lotes de a 10 y pide la página elegida al backend', async () => {
+    const batch = (id: string, page: number) => ({
+      id, event_id: 'ev', event_name: null, parking_lot_id: null, parking_lot_name: null,
+      kind: 'parking' as const, item: 'Auto', quantity: 5, label: `Lote pág ${page}`, used: 0, valid_from: null, valid_until: null, created_at: null,
+    })
+    jest.mocked(fetchCourtesyBatches).mockImplementation(async (_ev, opts) => {
+      const page = opts?.page ?? 1
+      return { ok: true, data: { batches: [batch(`b${page}`, page)], pagination: { page, page_size: 10, total: 25 } } }
+    })
+    const user = userEvent.setup()
+    render(<CourtesyView eventId="ev" modules={['parking']} />)
+    expect(await screen.findByText(/Lote pág 1/)).toBeInTheDocument()
+    expect(fetchCourtesyBatches).toHaveBeenLastCalledWith('ev', { page: 1, pageSize: 10 })
+
+    await user.click(screen.getByRole('button', { name: '3' }))
+    expect(await screen.findByText(/Lote pág 3/)).toBeInTheDocument()
+    expect(fetchCourtesyBatches).toHaveBeenLastCalledWith('ev', { page: 3, pageSize: 10 })
+  })
+
+  it('no muestra la barra de paginación si todo entra en una página', async () => {
+    jest.mocked(fetchCourtesyBatches).mockResolvedValue({
+      ok: true,
+      data: { batches: [], pagination: { page: 1, page_size: 10, total: 10 } },
+    })
+    render(<CourtesyView eventId="ev" modules={['parking']} />)
+    await waitFor(() => expect(fetchCourtesyBatches).toHaveBeenCalled())
+    await act(async () => {}) // deja asentar las respuestas antes de mirar
+    expect(screen.queryByRole('navigation', { name: 'Paginación' })).not.toBeInTheDocument()
+  })
+
+  it('pagina las cortesías a nombre', async () => {
+    const c = (page: number) => ({
+      id: `c${page}`, order_number: page, event_id: 'ev', event_name: null, parking_lot_id: null, parking_lot_name: null,
+      customer_name: `Persona pág ${page}`, customer_email: 'p@x.com', vehicle_plate: null, whatsapp: false,
+      item: 'General', quantity: 1, status: 'paid', created_at: null,
+    })
+    jest.mocked(fetchCourtesies).mockImplementation(async (_ev, opts) => {
+      const page = opts?.page ?? 1
+      return { ok: true, data: { courtesies: [c(page)], whatsappEnabled: false, pagination: { page, page_size: 10, total: 12 } } }
+    })
+    const user = userEvent.setup()
+    render(<CourtesyView eventId="ev" modules={['tickets']} />)
+    await user.click(screen.getByRole('button', { name: /A nombre de alguien/ }))
+    expect(await screen.findByText('Persona pág 1')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '2' }))
+    expect(await screen.findByText('Persona pág 2')).toBeInTheDocument()
+    expect(fetchCourtesies).toHaveBeenLastCalledWith('ev', { page: 2, pageSize: 10 })
+  })
+
+  describe('vigencia de los lotes', () => {
+    const baseBatch = {
+      id: 'b1', event_id: 'ev', event_name: null, parking_lot_id: null, parking_lot_name: null,
+      kind: 'parking' as const, item: 'Auto', quantity: 2, label: 'Prensa', used: 0, created_at: null,
+    }
+
+    async function fillAndSubmit(fields: { from?: string; until?: string }) {
+      render(<CourtesyView eventId="ev" modules={['parking']} />)
+      await userEvent.setup().click(await screen.findByRole('button', { name: 'Generar cortesías' }))
+      await waitFor(() => expect(screen.getByRole('radio', { name: 'Auto' })).toBeInTheDocument())
+      if (fields.from) fireEvent.change(screen.getByLabelText(/Válida desde/), { target: { value: fields.from } })
+      if (fields.until) fireEvent.change(screen.getByLabelText(/Válida hasta/), { target: { value: fields.until } })
+      await userEvent.setup().click(screen.getByRole('button', { name: /Generar 10 cortesías/ }))
+    }
+
+    it('manda la vigencia en ISO y la deja afuera si no se completa', async () => {
+      jest.mocked(createCourtesyBatch).mockResolvedValue({ ok: true, data: { ...baseBatch, valid_from: null, valid_until: null } })
+      jest.mocked(fetchCourtesyBatchCodes).mockResolvedValue({
+        ok: true,
+        data: { batch: { ...baseBatch, valid_from: null, valid_until: null }, eventStartsAt: null, codes: [{ qr: 'o1', order_number: 1, status: 'paid' }] },
+      })
+      jest.mocked(courtesyPdf).mockResolvedValue(new ArrayBuffer(1))
+      jest.mocked(zipFiles).mockResolvedValue(new Blob(['zip']))
+      await fillAndSubmit({ from: '2099-12-12T09:00', until: '2099-12-12T18:00' })
+      await waitFor(() => expect(createCourtesyBatch).toHaveBeenCalled())
+      expect(jest.mocked(createCourtesyBatch).mock.calls[0][1]).toMatchObject({
+        valid_from: new Date('2099-12-12T09:00:00-03:00').toISOString(),
+        valid_until: new Date('2099-12-12T18:00:00-03:00').toISOString(),
+      })
+    })
+
+    it('sin fechas no manda vigencia (el lote no vence)', async () => {
+      jest.mocked(createCourtesyBatch).mockResolvedValue({ ok: false, error: 'x' })
+      await fillAndSubmit({})
+      await waitFor(() => expect(createCourtesyBatch).toHaveBeenCalled())
+      const payload = jest.mocked(createCourtesyBatch).mock.calls[0][1]
+      expect(payload).not.toHaveProperty('valid_from')
+      expect(payload).not.toHaveProperty('valid_until')
+    })
+
+    it('rechaza un vencimiento que ya pasó, sin llamar al backend', async () => {
+      await fillAndSubmit({ until: '2000-01-01T10:00' })
+      expect(await screen.findByText('El vencimiento tiene que ser una fecha futura')).toBeInTheDocument()
+      expect(createCourtesyBatch).not.toHaveBeenCalled()
+    })
+
+    it('rechaza un vencimiento anterior al inicio', async () => {
+      await fillAndSubmit({ from: '2099-12-12T18:00', until: '2099-12-12T09:00' })
+      expect(await screen.findByText('El vencimiento tiene que ser posterior al inicio')).toBeInTheDocument()
+      expect(createCourtesyBatch).not.toHaveBeenCalled()
+    })
+
+    it('en la lista marca vencido en rojo y muestra cuándo vence el que sigue vigente', async () => {
+      jest.mocked(fetchCourtesyBatches).mockResolvedValue({
+        ok: true,
+        data: {
+          batches: [
+            { ...baseBatch, id: 'old', label: 'Viejo', valid_from: null, valid_until: '2000-01-01T12:00:00Z' },
+            { ...baseBatch, id: 'new', label: 'Nuevo', valid_from: null, valid_until: '2099-01-01T12:00:00Z' },
+          ],
+          pagination: { page: 1, page_size: 10, total: 2 },
+        },
+      })
+      render(<CourtesyView eventId="ev" modules={['parking']} />)
+      expect(await screen.findByText(/^Venció /)).toHaveClass('text-red-600')
+      expect(screen.getByText(/^Vence /)).not.toHaveClass('text-red-600')
+      // 12:00 UTC son las 09:00 en Argentina, estés donde estés.
+      expect(screen.getByText(/^Vence /)).toHaveTextContent('09:00')
+      expect(screen.getByText(/^Venció /)).toHaveTextContent('09:00')
+    })
   })
 
   it('sin parking ni entradas lo avisa', () => {

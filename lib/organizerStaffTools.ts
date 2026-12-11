@@ -11,6 +11,11 @@ export const ORGANIZER_FULL_TOOLS: OrganizerStaffTools = {
   pickup_points: true,
   regrets: true,
   payments: true,
+  courtesies: true,
+  attendees: true,
+  access_control: true,
+  accreditation_admin: true,
+  roster: true,
 }
 
 export const ORGANIZER_ZERO_TOOLS: OrganizerStaffTools = {
@@ -22,6 +27,11 @@ export const ORGANIZER_ZERO_TOOLS: OrganizerStaffTools = {
   pickup_points: false,
   regrets: false,
   payments: false,
+  courtesies: false,
+  attendees: false,
+  access_control: false,
+  accreditation_admin: false,
+  roster: false,
 }
 
 function coerceTools(raw: Partial<OrganizerStaffTools> | undefined): OrganizerStaffTools {
@@ -66,6 +76,7 @@ const FIRST_ROUTE_FOR_TOOL: { key: keyof OrganizerStaffTools; segment: string; m
   { key: 'orders', segment: 'pedidos' },
   ...(PICKUP_POINTS_ENABLED ? [{ key: 'pickup_points' as const, segment: 'puntos-de-retiro' }] : []),
   { key: 'payments', segment: 'pagos' },
+  { key: 'courtesies', segment: 'cortesias' },
 ]
 
 /** Segmento de ruta (`dashboard`, `orders`, …) o `all` si no hay ninguna herramienta activa. */

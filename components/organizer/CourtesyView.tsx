@@ -7,6 +7,7 @@ import { CourtesyFormDrawer, type CourtesyMode } from '@/components/organizer/co
 import { ORGANIZER_MOTION_CSS } from '@/components/organizer/motionStyles'
 import { usePageTitleClass } from '@/components/organizer/PageTitleContext'
 import { FaceAvatar } from '@/components/ui/FaceAvatar'
+import { PaginationBar } from '@/components/ui/PaginationBar'
 import {
   type Courtesy,
   type CourtesyBatch,
@@ -29,14 +30,48 @@ const COURTESY_STATUS: Record<string, { label: string; dot: string; badge: strin
   cancelled: { label: 'Anulada', dot: 'bg-red-400', badge: 'bg-red-50 text-red-700' },
 }
 
+const PAGE_SIZE = 10
+
 /** "25 nov, 18:14": corto y en 24 h. */
-function shortDate(iso: string | null): string {
+function shortDate(iso: string | null, timeZone?: string): string {
   if (!iso) return '—'
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return '—'
-  const date = d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }).replace('.', '')
-  const time = d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })
+  const date = d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short', timeZone }).replace('.', '')
+  const time = d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone })
   return `${date}, ${time}`
+}
+
+/** La vigencia de las cortesías es siempre en hora argentina, sin importar dónde esté el navegador. */
+const AR_TZ = 'America/Argentina/Buenos_Aires'
+
+/** "12/12/2026, 18:00" en 24 h, hora argentina. */
+function fullDate(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleString('es-AR', {
+    day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: AR_TZ,
+  })
+}
+
+/** Vigencia de un lote para el PDF: "Válida desde … hasta …". Null si no tiene. */
+function validityText(b: { valid_from: string | null; valid_until: string | null }): string | null {
+  const from = b.valid_from ? fullDate(b.valid_from) : ''
+  const until = b.valid_until ? fullDate(b.valid_until) : ''
+  if (from && until) return `Válida desde ${from} hasta ${until}`
+  if (until) return `Válida hasta ${until}`
+  if (from) return `Válida desde ${from}`
+  return null
+}
+
+/** Estado de la vigencia en la lista de lotes: "Venció 12 dic, 18:00", "Vence …" o "Desde …". */
+function validityStatus(b: { valid_from: string | null; valid_until: string | null }, now = Date.now()): { text: string; expired: boolean } | null {
+  const until = b.valid_until ? new Date(b.valid_until).getTime() : NaN
+  const from = b.valid_from ? new Date(b.valid_from).getTime() : NaN
+  if (!Number.isNaN(until) && now > until) return { text: `Venció ${shortDate(b.valid_until, AR_TZ)}`, expired: true }
+  if (!Number.isNaN(from) && now < from) return { text: `Desde ${shortDate(b.valid_from, AR_TZ)}`, expired: false }
+  if (!Number.isNaN(until)) return { text: `Vence ${shortDate(b.valid_until, AR_TZ)}`, expired: false }
+  return null
 }
 
 /** Arma un PDF por QR del lote y descarga la carpeta .zip con todos. */
@@ -64,6 +99,7 @@ async function downloadBatchZip(eventId: string, batchId: string): Promise<strin
           lotName: batch.parking_lot_name,
           label: batch.label,
           dateLine: dateLine ? dateLine.charAt(0).toUpperCase() + dateLine.slice(1) : null,
+          validityLine: validityText(batch),
           footer: `Cortesía ${i + 1} de ${codes.length}${c.order_number != null ? ` · #${c.order_number}` : ''}`,
         }),
       })
@@ -152,23 +188,52 @@ export function CourtesyView({
   const [downloadError, setDownloadError] = useState('')
   const [reloadToken, setReloadToken] = useState(0)
   const [freshId, setFreshId] = useState<string | null>(null)
+  const [recentPage, setRecentPage] = useState(1)
+  const [recentTotal, setRecentTotal] = useState(0)
+  const [batchPage, setBatchPage] = useState(1)
+  const [batchTotal, setBatchTotal] = useState(0)
 
   useEffect(() => {
     let cancelled = false
-    void fetchCourtesies(eventId).then(r => {
+    void fetchCourtesies(eventId, { page: recentPage, pageSize: PAGE_SIZE }).then(r => {
       if (cancelled) return
-      if (r.ok) {
-        setRecent(r.data.courtesies)
-        setWhatsappEnabled(r.data.whatsappEnabled)
-      } else setRecent([])
-    })
-    void fetchCourtesyBatches(eventId).then(r => {
-      if (!cancelled) setBatches(r.ok ? r.data : [])
+      if (!r.ok) {
+        setRecent([])
+        return
+      }
+      // Si la página quedó vacía (se achicó la lista), se vuelve a la última que tenga algo.
+      if (r.data.courtesies.length === 0 && recentPage > 1) {
+        setRecentPage(Math.max(1, Math.ceil(r.data.pagination.total / PAGE_SIZE)))
+        return
+      }
+      setRecent(r.data.courtesies)
+      setRecentTotal(r.data.pagination.total)
+      setWhatsappEnabled(r.data.whatsappEnabled)
     })
     return () => {
       cancelled = true
     }
-  }, [eventId, reloadToken])
+  }, [eventId, reloadToken, recentPage])
+
+  useEffect(() => {
+    let cancelled = false
+    void fetchCourtesyBatches(eventId, { page: batchPage, pageSize: PAGE_SIZE }).then(r => {
+      if (cancelled) return
+      if (!r.ok) {
+        setBatches([])
+        return
+      }
+      if (r.data.batches.length === 0 && batchPage > 1) {
+        setBatchPage(Math.max(1, Math.ceil(r.data.pagination.total / PAGE_SIZE)))
+        return
+      }
+      setBatches(r.data.batches)
+      setBatchTotal(r.data.pagination.total)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [eventId, reloadToken, batchPage])
 
   const download = useCallback(
     async (batchId: string) => {
@@ -202,8 +267,8 @@ export function CourtesyView({
   const nothingYet = !loading && batches.length === 0 && recent.length === 0
   const tab: CourtesyMode = chosenTab ?? (!loading && batches.length === 0 && recent.length > 0 ? 'person' : 'batch')
   const tabs: { key: CourtesyMode; label: string; count: number | null }[] = [
-    { key: 'batch', label: 'Lotes', count: batches?.length ?? null },
-    { key: 'person', label: 'A nombre', count: recent?.length ?? null },
+    { key: 'batch', label: 'Lotes', count: batches ? batchTotal : null },
+    { key: 'person', label: 'A nombre', count: recent ? recentTotal : null },
   ]
 
   return (
@@ -270,7 +335,7 @@ export function CourtesyView({
       )}
 
       {loading ? (
-<CourtesyTableSkeleton />
+        <CourtesyTableSkeleton />
       ) : nothingYet ? (
         <div className="rounded-2xl border border-line bg-white px-6 py-12 shadow-card">
           <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-gray-50">
@@ -317,7 +382,9 @@ export function CourtesyView({
               <span className="text-right">QR</span>
             </div>
             <ul className="divide-y divide-gray-100">
-              {batches.map(b => (
+              {batches.map(b => {
+                const validity = validityStatus(b)
+                return (
                 <li
                   key={b.id}
                   className={cn('grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 px-4 py-3.5 md:py-3', BATCH_GRID, freshId === b.id && 'nb-flash')}
@@ -329,6 +396,9 @@ export function CourtesyView({
                     <p className="truncate text-[12px] text-gray-500">
                       {[b.label ?? 'Sin destinatario', b.kind === 'parking' ? 'Parking' : 'Entrada'].join(' · ')}
                     </p>
+                    {validity && (
+                      <p className={cn('truncate text-[12px]', validity.expired ? 'text-red-600' : 'text-gray-500')}>{validity.text}</p>
+                    )}
                   </div>
                   <span className="hidden truncate text-[13px] text-gray-600 md:block">
                     {(events ? b.event_name : b.parking_lot_name) ?? <span className="text-gray-300">—</span>}
@@ -350,7 +420,8 @@ export function CourtesyView({
                     </button>
                   </div>
                 </li>
-              ))}
+                )
+              })}
             </ul>
           </div>
         )
@@ -419,6 +490,16 @@ export function CourtesyView({
         </div>
       )}
 
+      {!loading && !nothingYet && (tab === 'batch' ? batchTotal : recentTotal) > PAGE_SIZE && (
+        <div className="mt-4 flex justify-center">
+          {tab === 'batch' ? (
+            <PaginationBar page={batchPage} pageSize={PAGE_SIZE} total={batchTotal} onPageChange={setBatchPage} />
+          ) : (
+            <PaginationBar page={recentPage} pageSize={PAGE_SIZE} total={recentTotal} onPageChange={setRecentPage} />
+          )}
+        </div>
+      )}
+
       <CourtesyFormDrawer
         open={drawer !== null}
         mode={drawer ?? lastMode}
@@ -433,11 +514,13 @@ export function CourtesyView({
           setReloadToken(n => n + 1)
           if ('batch' in created) {
             setTab('batch')
+            setBatchPage(1)
             setFreshId(created.batch.id)
             // Las cortesías ya quedaron creadas: se descargan solas (y se pueden volver a bajar desde la lista).
             void download(created.batch.id)
           } else {
             setTab('person')
+            setRecentPage(1)
             setFreshId(created.courtesy.id)
           }
         }}

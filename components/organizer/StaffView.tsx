@@ -1,6 +1,6 @@
 'use client'
 
-import { Check, ChevronRight, Plus, Search, Send, Trash2, UsersRound } from 'lucide-react'
+import { Check, ChevronRight, ClipboardList, Gift, HardHat, Plus, Search, Send, ShieldCheck, Store, Trash2, UsersRound } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { DrawerField, fieldClass } from '@/components/organizer/catalog/CatalogDrawerParts'
@@ -13,7 +13,9 @@ import { SkeletonRegion, TableSkeleton } from '@/components/organizer/skeletons'
 import { FaceAvatar } from '@/components/ui/FaceAvatar'
 import { Modal } from '@/components/ui/Modal'
 import { useToast } from '@/components/ui/Toast'
-import type { OrganizerStaffTools } from '@/lib/authSession'
+import { eventsPaths } from '@/lib/api'
+import { authHeadersJson, type OrganizerStaffTools } from '@/lib/authSession'
+import { browserFetch } from '@/lib/browserFetch'
 import { organizerAccentFilledButtonStyle } from '@/lib/organizerAccentCss'
 import { ORGANIZER_ZERO_TOOLS } from '@/lib/organizerStaffTools'
 import { PICKUP_POINTS_ENABLED } from '@/lib/features'
@@ -26,6 +28,14 @@ import {
   type EventStaffRow,
 } from '@/lib/organizerStaff'
 import { normalizeRole, roleCounts, typicalToolsForRole } from '@/lib/staffRoles'
+import {
+  ACCREDITATION_STAFF_TOOLS,
+  maskStaffTools,
+  productsToolLabel,
+  relevantStaffTools,
+  type StaffEventKind,
+  type StaffToolKey,
+} from '@/lib/staffToolsForEvent'
 import { cn } from '@/lib/utils'
 
 // ---------------------------------------------------------------------------
@@ -102,36 +112,82 @@ type ToolOpt = {
 
 const ALL_TOOL_OPTS: ToolOpt[] = [
   { key: 'dashboard', label: 'Dashboard / métricas', short: 'Dashboard', hint: 'Ventas y métricas del evento', Icon: IcDashboard },
+  // Tienda, datos del evento, portada y cuentas de cobro (backend: can_manage_event).
+  { key: 'storefront', label: 'Administración', short: 'Admin.', hint: 'Tienda y datos del evento', Icon: ({ size = 12 }) => <Store size={size} strokeWidth={2} /> },
   { key: 'products', label: 'Catálogo y promos', short: 'Catálogo', hint: 'Productos, combos y promociones', Icon: IcProducts },
   { key: 'scanner', label: 'Escáner QR', short: 'Escáner', hint: 'Valida los QR en la entrada o la barra', Icon: IcScanner },
   { key: 'orders', label: 'Pedidos', short: 'Pedidos', hint: 'Ve los pedidos y los marca como entregados', Icon: IcOrders },
   { key: 'pickup_points', label: 'Puntos de retiro', short: 'Retiro', hint: 'Arma los puntos donde se retira', Icon: IcPickupPoints },
+  // Ya no se ofrece: Arrepentimientos va con Pagos. Se deja para mostrar a quien ya lo tenía.
   { key: 'regrets', label: 'Arrepentimientos', short: 'Arrepent.', hint: 'Gestiona las solicitudes de devolución', Icon: IcOrders },
-  { key: 'payments', label: 'Pagos', short: 'Pagos', hint: 'Cobros, métodos de pago y comisión', Icon: IcPayments },
+  { key: 'payments', label: 'Pagos', short: 'Pagos', hint: 'Cobros, compradores y arrepentimientos', Icon: IcPayments },
+  { key: 'courtesies', label: 'Cortesías', short: 'Cortesías', hint: 'Regala entradas o lugares sin cargo', Icon: ({ size = 12 }) => <Gift size={size} strokeWidth={2} /> },
+  // Solo en eventos de acreditación.
+  { key: 'attendees', label: 'Listado de asistentes', short: 'Asistentes', hint: 'Ve y acredita a los registrados', Icon: ({ size = 12 }) => <UsersRound size={size} strokeWidth={2} /> },
+  { key: 'access_control', label: 'Control de acceso', short: 'Control', hint: 'Busca por DNI o patente en la puerta', Icon: ({ size = 12 }) => <ShieldCheck size={size} strokeWidth={2} /> },
+  { key: 'accreditation_admin', label: 'Administración', short: 'Admin.', hint: 'Formulario, evento y equipo', Icon: ({ size = 12 }) => <ClipboardList size={size} strokeWidth={2} /> },
+  { key: 'roster', label: 'Personal y vehículos', short: 'Personal', hint: 'Nómina de empresas, personas y vehículos', Icon: ({ size = 12 }) => <HardHat size={size} strokeWidth={2} /> },
 ]
 
 /** Herramientas que se pueden asignar (sin las apagadas en `lib/features.ts`). */
 const TOOL_OPTS = ALL_TOOL_OPTS.filter(t => PICKUP_POINTS_ENABLED || t.key !== 'pickup_points')
+// Mientras no se sabe el tipo de evento, no se ofrecen las de acreditación.
+const BASE_TOOL_KEYS = new Set(TOOL_OPTS.map(t => t.key).filter(k => k !== 'regrets' && !ACCREDITATION_STAFF_TOOLS.includes(k)))
 
-/** Plantillas para invitar rápido: completan rol y herramientas típicas de cada puesto. */
-const ROLE_TEMPLATES: { role: string; hint: string; tools: Partial<OrganizerStaffTools> }[] = [
-  { role: 'Acreditación', hint: 'Escanea QR en la entrada', tools: { scanner: true } },
-  { role: 'Barra', hint: 'Despacha y escanea pedidos', tools: { orders: true, scanner: true } },
-  { role: 'Producción', hint: 'Sigue ventas y pedidos', tools: { dashboard: true, orders: true, scanner: true } },
-  { role: 'Administración', hint: 'Acceso a todo', tools: { dashboard: true, products: true, scanner: true, orders: true, pickup_points: true, regrets: true, payments: true } },
-]
-
-function defaultTools(): OrganizerStaffTools {
-  return { ...ORGANIZER_ZERO_TOOLS, orders: true, scanner: true }
+/** Permisos que se ofrecen para el tipo de evento (sin saberlo todavía: los de siempre). */
+function toolsFor(kind: StaffEventKind | null): Set<StaffToolKey> {
+  return relevantStaffTools(kind) ?? BASE_TOOL_KEYS
 }
 
+/**
+ * Permisos para mostrar según el tipo de evento. `alsoActive`: los que ya tiene alguien se siguen
+ * mostrando aunque no correspondan, para no perderlos al editar.
+ */
+function toolOptsFor(kind: StaffEventKind | null, alsoActive?: Partial<OrganizerStaffTools>): ToolOpt[] {
+  const relevant = toolsFor(kind)
+  const products = productsToolLabel(kind)
+  return TOOL_OPTS.filter(t => relevant.has(t.key) || !!alsoActive?.[t.key]).map(t => (t.key === 'products' ? { ...t, ...products } : t))
+}
+
+/** Plantillas para invitar rápido: completan rol y herramientas típicas de cada puesto. */
+type RoleTemplate = { role: string; hint: string; tools: Partial<OrganizerStaffTools>; needs?: StaffToolKey }
+const ROLE_TEMPLATES: RoleTemplate[] = [
+  { role: 'Acreditación', hint: 'Escanea QR en la entrada', tools: { scanner: true } },
+  { role: 'Barra', hint: 'Despacha y escanea pedidos', tools: { orders: true, scanner: true }, needs: 'pickup_points' },
+  { role: 'Producción', hint: 'Sigue ventas y pedidos', tools: { dashboard: true, orders: true, scanner: true } },
+  { role: 'Control de acceso', hint: 'Verifica DNI y patentes en la puerta', tools: { access_control: true, scanner: true }, needs: 'access_control' },
+  {
+    role: 'Administración',
+    hint: 'Acceso a todo',
+    tools: {
+      dashboard: true, storefront: true, products: true, scanner: true, orders: true, pickup_points: true, payments: true, courtesies: true,
+      attendees: true, access_control: true, accreditation_admin: true, roster: true,
+    },
+  },
+]
+
+/** Plantillas que aplican al tipo de evento, con sus permisos recortados (sin repetidas). */
+function templatesFor(kind: StaffEventKind | null): RoleTemplate[] {
+  const relevant = toolsFor(kind)
+  const seen = new Set<string>()
+  return ROLE_TEMPLATES.flatMap(tpl => {
+    if (tpl.needs && !relevant.has(tpl.needs)) return []
+    const tools = maskStaffTools({ ...ORGANIZER_ZERO_TOOLS, ...tpl.tools }, relevant)
+    const sig = JSON.stringify(tools)
+    if (!Object.values(tools).some(Boolean) || seen.has(sig)) return []
+    seen.add(sig)
+    return [{ ...tpl, tools }]
+  })
+}
+
+function defaultTools(relevant: Set<StaffToolKey> | null = null): OrganizerStaffTools {
+  const tools = maskStaffTools({ ...ORGANIZER_ZERO_TOOLS, orders: true, scanner: true }, relevant)
+  return Object.values(tools).some(Boolean) ? tools : { ...ORGANIZER_ZERO_TOOLS, scanner: true }
+}
 
 /** Columnas de la tabla: integrante, rol, una por herramienta y la flecha. */
-// Clases escritas completas para que Tailwind las genere (6 herramientas, o 7 con Puntos de retiro).
-const STAFF_GRID =
-  TOOL_OPTS.length === 7
-    ? 'md:grid-cols-[minmax(220px,1.6fr)_minmax(110px,0.8fr)_repeat(7,68px)_20px] md:gap-x-3'
-    : 'md:grid-cols-[minmax(220px,1.6fr)_minmax(110px,0.8fr)_repeat(6,68px)_20px] md:gap-x-3'
+// La cantidad de herramientas depende del tipo de evento: se pasa en la variable --tool-cols.
+const STAFF_GRID = 'md:grid-cols-[minmax(220px,1.6fr)_minmax(110px,0.8fr)_repeat(var(--tool-cols),68px)_20px] md:gap-x-3'
 
 // ---------------------------------------------------------------------------
 // Fila de herramienta en el formulario: ícono, qué permite y el interruptor
@@ -171,23 +227,25 @@ function ToolSwitchRow({
 }
 
 function ToolsField({
+  opts,
   tools,
   onToggle,
   onSetAll,
   disabled,
 }: {
+  opts: ToolOpt[]
   tools: OrganizerStaffTools
   onToggle: (k: keyof OrganizerStaffTools) => void
   onSetAll: (on: boolean) => void
   disabled?: boolean
 }) {
-  const active = TOOL_OPTS.filter(t => tools[t.key]).length
-  const all = active === TOOL_OPTS.length
+  const active = opts.filter(t => tools[t.key]).length
+  const all = active === opts.length
   return (
     <div>
       <div className="mb-1.5 flex items-center justify-between gap-3">
         <span className="text-[12px] font-medium text-gray-700">
-          Herramientas <span className="font-normal text-gray-400">· {active} de {TOOL_OPTS.length}</span>
+          Herramientas <span className="font-normal text-gray-400">· {active} de {opts.length}</span>
         </span>
         <button
           type="button"
@@ -199,7 +257,7 @@ function ToolsField({
         </button>
       </div>
       <ul className="divide-y divide-gray-100 overflow-hidden rounded-xl border border-gray-200">
-        {TOOL_OPTS.map(tool => (
+        {opts.map(tool => (
           <ToolSwitchRow key={tool.key} tool={tool} checked={tools[tool.key]} onChange={() => onToggle(tool.key)} disabled={disabled} />
         ))}
       </ul>
@@ -217,8 +275,11 @@ function FormError({ message }: { message: string }) {
   )
 }
 
-function allTools(on: boolean): OrganizerStaffTools {
-  return Object.fromEntries(Object.keys(ORGANIZER_ZERO_TOOLS).map(k => [k, on && TOOL_OPTS.some(t => t.key === k)])) as OrganizerStaffTools
+/** Todas las herramientas de la lista prendidas o apagadas; las que no se muestran quedan como estaban. */
+function allTools(current: OrganizerStaffTools, on: boolean, opts: ToolOpt[]): OrganizerStaffTools {
+  const out = { ...current }
+  for (const t of opts) out[t.key] = on
+  return out
 }
 
 // ---------------------------------------------------------------------------
@@ -232,7 +293,9 @@ function InviteDrawer({
   onSuccess,
   onError,
   existing,
+  kind,
 }: {
+  kind: StaffEventKind | null
   open: boolean
   onClose: () => void
   eventId: string
@@ -245,7 +308,10 @@ function InviteDrawer({
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
   const [role, setRole] = useState('')
-  const [tools, setTools] = useState<OrganizerStaffTools>(defaultTools)
+  const relevant = toolsFor(kind)
+  const toolOpts = toolOptsFor(kind)
+  const templates = templatesFor(kind)
+  const [tools, setTools] = useState<OrganizerStaffTools>(() => defaultTools(relevant))
   const [saving, setSaving] = useState(false)
   const [formErr, setFormErr] = useState('')
   const [touched, setTouched] = useState(false)
@@ -258,20 +324,21 @@ function InviteDrawer({
       setEmail('')
       setName('')
       setRole('')
-      setTools(defaultTools())
+      setTools(defaultTools(relevant))
       setFormErr('')
       setTouched(false)
     }
   }
 
-  const applyTemplate = (tpl: (typeof ROLE_TEMPLATES)[number]) => {
+  const applyTemplate = (tpl: RoleTemplate) => {
     setRole(tpl.role)
     setTools({ ...ORGANIZER_ZERO_TOOLS, ...tpl.tools })
   }
 
   // Si el rol escrito ya existe en el equipo, se ofrece copiar las herramientas que suele tener.
   const knownRoles = roleCounts(existing.map(r => r.role))
-  const typical = role.trim().length >= 3 ? typicalToolsForRole(existing, role) : null
+  const typicalRaw = role.trim().length >= 3 ? typicalToolsForRole(existing, role) : null
+  const typical = typicalRaw ? maskStaffTools(typicalRaw, relevant) : null
   const typicalDiffers = typical != null && JSON.stringify(typical) !== JSON.stringify(tools)
 
   const nameErr = touched && name.trim().length < 2 ? 'Escribí el nombre (mínimo 2 letras).' : ''
@@ -360,7 +427,7 @@ function InviteDrawer({
         <div>
           <p className="mb-1.5 text-[12px] font-medium text-gray-700">Puesto</p>
           <div className="grid grid-cols-2 gap-2">
-            {ROLE_TEMPLATES.map(tpl => {
+            {templates.map(tpl => {
               const active = normalizeRole(role) === normalizeRole(tpl.role)
               return (
                 <button
@@ -406,14 +473,15 @@ function InviteDrawer({
             onClick={() => setTools(typical)}
             className="-mt-3 self-start text-left text-[12px] font-medium text-gray-700 underline-offset-4 hover:underline"
           >
-            Usar las herramientas que ya tiene este rol ({TOOL_OPTS.filter(o => typical[o.key]).map(o => o.short).join(', ')})
+            Usar las herramientas que ya tiene este rol ({toolOpts.filter(o => typical[o.key]).map(o => o.short).join(', ')})
           </button>
         )}
 
         <ToolsField
+          opts={toolOpts}
           tools={tools}
           onToggle={k => setTools(t => ({ ...t, [k]: !t[k] }))}
-          onSetAll={on => setTools(allTools(on))}
+          onSetAll={on => setTools(t => allTools(t, on, toolOpts))}
           disabled={saving}
         />
 
@@ -435,7 +503,9 @@ function EditDrawer({
   onSuccess,
   onRemoveRequest,
   knownRoles,
+  kind,
 }: {
+  kind: StaffEventKind | null
   row: EventStaffRow | null
   onClose: () => void
   eventId: string
@@ -459,6 +529,7 @@ function EditDrawer({
     setFormErr('')
   }
 
+  const toolOpts = toolOptsFor(kind, shown?.tools)
   const dirty = shown != null && (role !== shown.role || JSON.stringify(tools) !== JSON.stringify(shown.tools))
 
   const save = async () => {
@@ -575,9 +646,10 @@ function EditDrawer({
           </DrawerField>
 
           <ToolsField
+            opts={toolOpts}
             tools={tools}
             onToggle={k => setTools(t => ({ ...t, [k]: !t[k] }))}
-            onSetAll={on => setTools(allTools(on))}
+            onSetAll={on => setTools(t => allTools(t, on, toolOpts))}
             disabled={busy}
           />
 
@@ -633,8 +705,20 @@ function ConfirmRemoveModal({
 // ---------------------------------------------------------------------------
 // Fila del equipo: en escritorio, una columna por herramienta (se lee como una matriz de permisos)
 // ---------------------------------------------------------------------------
-function StaffRow({ row, index, fresh, onOpen }: { row: EventStaffRow; index: number; fresh: boolean; onOpen: () => void }) {
-  const activeTools = TOOL_OPTS.filter(o => row.tools[o.key])
+function StaffRow({
+  row,
+  index,
+  fresh,
+  onOpen,
+  opts,
+}: {
+  row: EventStaffRow
+  index: number
+  fresh: boolean
+  onOpen: () => void
+  opts: ToolOpt[]
+}) {
+  const activeTools = opts.filter(o => row.tools[o.key])
   return (
     <li
       className={cn('nb-row border-t border-gray-100 first:border-t-0', fresh && 'nb-flash')}
@@ -688,7 +772,7 @@ function StaffRow({ row, index, fresh, onOpen }: { row: EventStaffRow; index: nu
             <span className="text-[12px] text-gray-300">—</span>
           )}
         </span>
-        {TOOL_OPTS.map(t => (
+        {opts.map(t => (
           <span key={t.key} className="hidden justify-center md:flex">
             {row.tools[t.key] ? (
               <span className="flex size-5 items-center justify-center rounded-full bg-gray-900 text-white" title={`${t.label}: sí`}>
@@ -724,6 +808,22 @@ export function StaffView({ eventId }: { eventId: string }) {
   // Email del último invitado: su fila se resalta al aparecer.
   const [freshEmail, setFreshEmail] = useState<string | null>(null)
   const { show, ToastPortal } = useToast()
+  const [kind, setKind] = useState<StaffEventKind | null>(null)
+
+  // Tipo de evento (acreditación, módulos): define qué permisos se ofrecen y qué columnas tiene la tabla.
+  useEffect(() => {
+    let cancelled = false
+    browserFetch(eventsPaths.detail(eventId), { headers: authHeadersJson() })
+      .then(async res => {
+        if (!res.ok) return
+        const body = (await res.json()) as { event?: { modules?: string[]; is_accreditation?: boolean } }
+        if (!cancelled && body.event) setKind({ modules: body.event.modules, isAccreditation: !!body.event.is_accreditation })
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [eventId])
 
   const apply = useCallback((res: Awaited<ReturnType<typeof fetchEventStaffList>> | null) => {
     if (!res) setListErr('Error de red')
@@ -762,7 +862,13 @@ export function StaffView({ eventId }: { eventId: string }) {
 
   const roles = useMemo(() => roleCounts(rows.map(r => r.role)), [rows])
   const hasFilters = search.trim() !== '' || toolFilter !== '' || roleFilter !== ''
-  const toolLabel = TOOL_OPTS.find(t => t.key === toolFilter)?.short
+  // Columnas: las del tipo de evento, más cualquier permiso que ya tenga alguien.
+  const tableOpts = useMemo(
+    () => toolOptsFor(kind, Object.fromEntries(TOOL_OPTS.map(t => [t.key, rows.some(r => r.tools[t.key])]))),
+    [kind, rows],
+  )
+  const gridVars = { '--tool-cols': tableOpts.length } as React.CSSProperties
+  const toolLabel = tableOpts.find(t => t.key === toolFilter)?.short
 
   const remove = async () => {
     if (!confirmingRow) return
@@ -827,7 +933,7 @@ export function StaffView({ eventId }: { eventId: string }) {
         {rows.length > 0 && (
           <FilterMenu
             label={toolLabel ? `Herramienta: ${toolLabel}` : 'Herramienta'}
-            options={TOOL_OPTS.map(t => ({ value: t.key, label: t.label }))}
+            options={tableOpts.map(t => ({ value: t.key, label: t.label }))}
             selected={toolFilter ? [toolFilter] : []}
             onChange={v => setToolFilter((v[0] as keyof OrganizerStaffTools | undefined) ?? '')}
             hideCount
@@ -857,17 +963,19 @@ export function StaffView({ eventId }: { eventId: string }) {
 
       {loading ? (
         <SkeletonRegion label="Cargando el equipo">
+          <div style={gridVars}>
           <TableSkeleton
             grid={STAFF_GRID}
             rows={4}
-            header={['w-16', 'w-8', ...TOOL_OPTS.map(() => 'w-10'), '']}
+            header={['w-16', 'w-8', ...tableOpts.map(() => 'w-10'), '']}
             cells={[
               { type: 'stack', avatar: 'round', size: 32, w: ['w-28', 'w-36', 'w-24'], w2: ['w-40', 'w-32', 'w-36'] },
               { type: 'pill', w: ['w-16', 'w-20'] },
-              ...TOOL_OPTS.map(() => ({ type: 'check' as const })),
+              ...tableOpts.map(() => ({ type: 'check' as const })),
               { type: 'empty' as const },
             ]}
           />
+          </div>
         </SkeletonRegion>
       ) : rows.length === 0 ? (
         <div className="nb-rise flex flex-col items-center rounded-2xl border border-line bg-white px-6 py-14 text-center shadow-card">
@@ -886,11 +994,11 @@ export function StaffView({ eventId }: { eventId: string }) {
           <p className="mt-0.5 text-[12px] text-gray-400">Probá con otro nombre o quitá los filtros.</p>
         </div>
       ) : (
-        <div className="nb-rise overflow-hidden rounded-2xl border border-line bg-white shadow-card">
+        <div className="nb-rise overflow-hidden rounded-2xl border border-line bg-white shadow-card" style={gridVars}>
           <div className={cn('hidden items-end border-b border-gray-100 bg-gray-50/60 px-4 py-2.5 text-[11.5px] text-gray-500 md:grid', STAFF_GRID)}>
             <span>Integrante</span>
             <span>Rol</span>
-            {TOOL_OPTS.map(t => (
+            {tableOpts.map(t => (
               <span key={t.key} className="flex flex-col items-center gap-1 text-center" title={t.label}>
                 <span className="text-gray-400" aria-hidden>
                   <t.Icon size={12} />
@@ -908,6 +1016,7 @@ export function StaffView({ eventId }: { eventId: string }) {
                 index={i}
                 fresh={freshEmail != null && row.email.toLowerCase() === freshEmail}
                 onOpen={() => setEditingRow(row)}
+                opts={tableOpts}
               />
             ))}
           </ul>
@@ -928,6 +1037,7 @@ export function StaffView({ eventId }: { eventId: string }) {
         onSuccess={msg => show(msg, 'success')}
         onError={msg => show(msg, 'error')}
         existing={rows}
+        kind={kind}
       />
       <EditDrawer
         row={editingRow}
@@ -941,6 +1051,7 @@ export function StaffView({ eventId }: { eventId: string }) {
           setConfirmingRow(r)
         }}
         knownRoles={roles.map(r => r.role)}
+        kind={kind}
       />
       <ConfirmRemoveModal row={confirmingRow} onClose={() => setConfirmingRow(null)} onConfirm={() => void remove()} busy={removeBusy} />
 

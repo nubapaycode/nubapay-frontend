@@ -41,6 +41,8 @@ export function EventOrganizerShell({
     tools?: OrganizerStaffTools
     /** Módulos que ofrece el evento (los habilitados a su dueño). */
     modules?: string[]
+    /** Evento de acreditación: suma el control de acceso por DNI / patente. */
+    isAccreditation: boolean
   } | null>(null)
   const [notFound, setNotFound] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -70,6 +72,7 @@ export function EventOrganizerShell({
           hasMobbexCredentials: body.event.has_mobbex_credentials ?? false,
           tools: body.event.tools,
           modules: body.event.modules,
+          isAccreditation: body.event.is_accreditation ?? false,
         })
       }
     } catch {
@@ -169,6 +172,12 @@ export function EventOrganizerShell({
     const segment = pathname.slice(base.length + 1).split('/')[0] ?? 'mis-eventos'
     if (segment === 'mis-eventos') return
 
+    // El equipo de un evento de acreditación trabaja en su panel, con las secciones que tenga habilitadas.
+    if (eventMeta.isAccreditation && eventMeta.membership === 'staff') {
+      router.replace(`/acreditaciones/${eventId}`)
+      return
+    }
+
     if (segment === 'marca') {
       if (eventMeta.membership !== 'owner' || !brandNavEligible) {
         router.replace(`${base}/${firstAllowedWorkspaceSegment(toolsNow, eventMeta.modules)}`)
@@ -186,14 +195,14 @@ export function EventOrganizerShell({
       escaner: 'scanner',
       pedidos: 'orders',
       escaneos: 'orders',
-      arrepentimientos: 'orders',
-      cortesias: 'orders',
-      clientes: 'orders',
+      arrepentimientos: 'payments',
+      cortesias: 'courtesies',
+      clientes: 'payments',
       'puntos-de-retiro': 'pickup_points',
       pagos: 'payments',
     }
 
-    const ownerOnlySegments = ['equipo', 'configuracion', 'metodos-pago', 'comision']
+    const ownerOnlySegments = ['equipo', 'configuracion', 'metodos-pago', 'cuentas-cobro', 'comision']
     if (ownerOnlySegments.includes(segment) && eventMeta.membership === 'staff') {
       router.replace(`${base}/${firstAllowedWorkspaceSegment(toolsNow, eventMeta.modules)}`)
       return
@@ -269,6 +278,7 @@ export function EventOrganizerShell({
         workspaceMembership={eventMeta.membership}
         tools={tools}
         modules={eventMeta.modules}
+        isAccreditation={eventMeta.isAccreditation}
         onLogout={() => {
           clearAuthSession()
           router.replace('/')

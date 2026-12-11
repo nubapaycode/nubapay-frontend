@@ -80,7 +80,7 @@ describe('CommandPalette', () => {
   })
 
   it('no muestra herramientas sin permiso', async () => {
-    renderPalette('/eventos/ev/resumen', { ...allTools, orders: false })
+    renderPalette('/eventos/ev/resumen', { ...allTools, orders: false, payments: false })
     openPalette()
     await screen.findByRole('combobox')
     expect(screen.queryByRole('option', { name: /^Pedidos/ })).not.toBeInTheDocument()

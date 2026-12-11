@@ -258,13 +258,15 @@ export function AccreditationEventSettingsView() {
         )}
       </Panel>
 
-      <Panel title="Eliminar evento" description="Borra el evento, el formulario y todos los registros.">
-        <div>
-          <Btn variant="danger" onClick={() => void remove()}>
-            <Trash2 size={14} aria-hidden /> Eliminar evento
-          </Btn>
-        </div>
-      </Panel>
+      {event.membership !== 'staff' && (
+        <Panel title="Eliminar evento" description="Borra el evento, el formulario y todos los registros.">
+          <div>
+            <Btn variant="danger" onClick={() => void remove()}>
+              <Trash2 size={14} aria-hidden /> Eliminar evento
+            </Btn>
+          </div>
+        </Panel>
+      )}
     </div>
   )
 }

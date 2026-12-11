@@ -19,6 +19,17 @@ import { cn } from '@/lib/utils'
 
 export const MAX_BATCH = 500
 const QUICK_QTY = [10, 25, 50, 100]
+/** Argentina no tiene horario de verano: UTC-3 todo el año. */
+const AR_OFFSET = '-03:00'
+
+/** `datetime-local` ("2026-12-12T18:00") es hora de Argentina; lo pasa a ISO en UTC, o undefined si está vacío. */
+function localInputToIso(value: string): string | undefined {
+  if (!value) return undefined
+  const withSeconds = value.length === 16 ? `${value}:00` : value
+  const d = new Date(`${withSeconds}${AR_OFFSET}`)
+  return Number.isNaN(d.getTime()) ? undefined : d.toISOString()
+}
+
 const EMPTY_PERSON = { name: '', email: '', phone: '', plate: '', dni: '', quantity: '1' }
 
 export type CourtesyMode = 'batch' | 'person'
@@ -130,6 +141,8 @@ export function CourtesyFormDrawer({
   const [person, setPerson] = useState(EMPTY_PERSON)
   const [batchQty, setBatchQty] = useState('10')
   const [batchLabel, setBatchLabel] = useState('')
+  const [batchFrom, setBatchFrom] = useState('')
+  const [batchUntil, setBatchUntil] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<{ message: string; field?: string } | null>(null)
   const [sent, setSent] = useState<Courtesy | null>(null)
@@ -219,6 +232,16 @@ export function CourtesyFormDrawer({
       setError({ message: `La cantidad va de 1 a ${MAX_BATCH}`, field: 'quantity' })
       return
     }
+    const validFrom = localInputToIso(batchFrom)
+    const validUntil = localInputToIso(batchUntil)
+    if (validUntil && new Date(validUntil).getTime() <= Date.now()) {
+      setError({ message: 'El vencimiento tiene que ser una fecha futura', field: 'valid_until' })
+      return
+    }
+    if (validFrom && validUntil && new Date(validUntil).getTime() <= new Date(validFrom).getTime()) {
+      setError({ message: 'El vencimiento tiene que ser posterior al inicio', field: 'valid_until' })
+      return
+    }
     setSaving(true)
     clearFeedback()
     const r = await createCourtesyBatch(targetEventId, {
@@ -226,6 +249,8 @@ export function CourtesyFormDrawer({
       ticket_id: ticketId,
       quantity,
       label: batchLabel.trim() || undefined,
+      ...(validFrom ? { valid_from: validFrom } : {}),
+      ...(validUntil ? { valid_until: validUntil } : {}),
       ...(showLots && lotId ? { parking_lot_id: lotId } : {}),
     })
     setSaving(false)
@@ -242,7 +267,7 @@ export function CourtesyFormDrawer({
   const fieldError = (field: string) => (error?.field === field ? error.message : undefined)
   const visibleFields =
     mode === 'batch'
-      ? ['quantity', 'label', ...(showLots ? ['parking_lot_id'] : [])]
+      ? ['quantity', 'label', 'valid_from', 'valid_until', ...(showLots ? ['parking_lot_id'] : [])]
       : [
           'quantity',
           'customer_name',
@@ -509,6 +534,32 @@ export function CourtesyFormDrawer({
                 autoComplete="off"
               />
             </DrawerField>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <DrawerField label="Válida desde" htmlFor="courtesy-from" optional error={fieldError('valid_from')} hint="Hora de Argentina. Antes, el QR no entra.">
+                <input
+                  id="courtesy-from"
+                  type="datetime-local"
+                  className={fieldClass(invalid('valid_from'))}
+                  value={batchFrom}
+                  onChange={e => {
+                    setBatchFrom(e.target.value)
+                    clearFeedback()
+                  }}
+                />
+              </DrawerField>
+              <DrawerField label="Válida hasta" htmlFor="courtesy-until" optional error={fieldError('valid_until')} hint="Pasada esta hora, el escáner dice «vencido».">
+                <input
+                  id="courtesy-until"
+                  type="datetime-local"
+                  className={fieldClass(invalid('valid_until'))}
+                  value={batchUntil}
+                  onChange={e => {
+                    setBatchUntil(e.target.value)
+                    clearFeedback()
+                  }}
+                />
+              </DrawerField>
+            </div>
           </fieldset>
         ) : (
           <fieldset className="space-y-4 border-t border-gray-100 pt-5">

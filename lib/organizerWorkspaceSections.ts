@@ -3,6 +3,7 @@ import {
   CreditCard,
   Gift,
   Landmark,
+  Layers,
   LayoutTemplate,
   type LucideIcon,
   Megaphone,
@@ -56,7 +57,7 @@ export const WORKSPACE_SECTION_HUBS: Partial<Record<WorkspaceSectionKey, string>
 export const WORKSPACE_SECTIONS: Record<WorkspaceSectionKey, WorkspaceSectionTab[]> = {
   pedidos: [
     { segment: 'pedidos', label: 'Pedidos', icon: ReceiptText, tool: 'orders' },
-    { segment: 'arrepentimientos', label: 'Arrepentimientos', icon: Undo2, tool: 'orders' },
+    { segment: 'arrepentimientos', label: 'Arrepentimientos', icon: Undo2, tool: 'payments' },
   ],
   parking: [
     { segment: 'parking', label: 'Vehículos', icon: ParkingSquare, tool: 'products', module: 'parking' },
@@ -69,13 +70,14 @@ export const WORKSPACE_SECTIONS: Record<WorkspaceSectionKey, WorkspaceSectionTab
     { segment: 'tickets', label: 'Tickets', icon: Ticket, tool: 'products', module: 'tickets' },
   ],
   clientes: [
-    { segment: 'clientes', label: 'Compradores', icon: UserRound, tool: 'orders' },
-    { segment: 'cortesias', label: 'Cortesías', icon: Gift, tool: 'orders' },
+    { segment: 'clientes', label: 'Compradores', icon: UserRound, tool: 'payments' },
+    { segment: 'cortesias', label: 'Cortesías', icon: Gift, tool: 'courtesies' },
     { segment: 'avisos', label: 'Avisos', icon: Megaphone, ownerOnly: true },
   ],
   cobros: [
     { segment: 'pagos', label: 'Pagos', icon: CreditCard, tool: 'payments' },
     { segment: 'metodos-pago', label: 'Métodos de pago', icon: Landmark, ownerOnly: true },
+    { segment: 'cuentas-cobro', label: 'Cuentas y topes', icon: Layers, ownerOnly: true },
     { segment: 'comision', label: 'Comisión', icon: BadgePercent, ownerOnly: true },
   ],
   configuracion: [

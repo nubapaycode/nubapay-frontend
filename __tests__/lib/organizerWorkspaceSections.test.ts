@@ -12,7 +12,7 @@ const staff = (tools: Partial<typeof ORGANIZER_ZERO_TOOLS> = {}): WorkspaceSecti
 
 describe('visibleSectionTabs', () => {
   it('el dueño ve todas las pestañas de cobros', () => {
-    expect(segments(visibleSectionTabs('cobros', owner))).toEqual(['pagos', 'metodos-pago', 'comision'])
+    expect(segments(visibleSectionTabs('cobros', owner))).toEqual(['pagos', 'metodos-pago', 'cuentas-cobro', 'comision'])
   })
 
   it('un staff con permiso de pagos solo ve Pagos', () => {
@@ -39,13 +39,15 @@ describe('visibleSectionTabs', () => {
     ])
   })
 
-  it('Pedidos agrupa pedidos y arrepentimientos con el permiso de pedidos', () => {
-    expect(segments(visibleSectionTabs('pedidos', staff({ orders: true })))).toEqual(['pedidos', 'arrepentimientos'])
+  it('Pedidos agrupa pedidos (permiso de pedidos) y arrepentimientos (permiso de pagos)', () => {
+    expect(segments(visibleSectionTabs('pedidos', staff({ orders: true })))).toEqual(['pedidos'])
+    expect(segments(visibleSectionTabs('pedidos', staff({ orders: true, payments: true })))).toEqual(['pedidos', 'arrepentimientos'])
     expect(visibleSectionTabs('pedidos', staff())).toEqual([])
   })
 
-  it('un staff con pedidos ve Compradores y Cortesías, pero no Avisos', () => {
-    expect(segments(visibleSectionTabs('clientes', staff({ orders: true })))).toEqual(['clientes', 'cortesias'])
+  it('Compradores va con pagos y Cortesías con su permiso; Avisos solo el dueño', () => {
+    expect(segments(visibleSectionTabs('clientes', staff({ payments: true, courtesies: true })))).toEqual(['clientes', 'cortesias'])
+    expect(segments(visibleSectionTabs('clientes', staff({ courtesies: true })))).toEqual(['cortesias'])
     expect(segments(visibleSectionTabs('clientes', owner))).toEqual(['clientes', 'cortesias', 'avisos'])
   })
 

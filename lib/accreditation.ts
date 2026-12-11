@@ -1,5 +1,5 @@
 import { accreditationPaths, accreditationPublicPaths } from '@/lib/api'
-import { authHeadersJson, getAuthToken } from '@/lib/authSession'
+import { authHeadersJson, getAuthToken, type OrganizerStaffTools } from '@/lib/authSession'
 import { browserFetch } from '@/lib/browserFetch'
 
 /** Campo del formulario de acreditación (backend: services/accreditation.py). */
@@ -45,6 +45,7 @@ export type AccreditationConfig = {
   maps_url: string | null
   socials: Socials
   success_message: string | null
+  /** Días de cada etapa para el control de acceso (AAAA-MM-DD). */
 }
 
 export type AccreditationCounts = { registered: number; checked_in: number }
@@ -67,6 +68,9 @@ export type AccreditationEvent = {
   config?: AccreditationConfig
   capacity?: number | null
   whatsapp_enabled?: boolean
+  /** Solo en el detalle: quién mira. El staff trae sus permisos (`tools`). */
+  membership?: 'owner' | 'staff'
+  tools?: OrganizerStaffTools | null
 }
 
 export type Attendee = {
