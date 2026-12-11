@@ -195,8 +195,8 @@ function DocumentsPanel({ contractor, onChange }: { contractor: Contractor; onCh
 
   return (
     <Panel
-      title="Documentación de la empresa"
-      description="Los documentos de la empresa. Los de cada trabajador (CAT, AFIP, libreta sanitaria, etc.) se suben en Personal."
+      title="Archivos globales"
+      description="Valen para todo el personal de la empresa. Si un documento es distinto para cada persona, subilo como archivo individual al agregarla o editarla."
     >
       <ErrorNote>{error}</ErrorNote>
       {groups.map(([group, docs]) => (
@@ -208,7 +208,9 @@ function DocumentsPanel({ contractor, onChange }: { contractor: Contractor; onCh
                 key={d.key}
                 label={d.label}
                 doc={d}
-                hint={d.scope === 'either' ? eitherHint(contractor, d.key) : undefined}
+                uploadLabel="Subir global"
+                hint={individualHint(contractor, d.key)}
+                coveredIndividually={d.state !== 'loaded' && (contractor.people?.length ?? 0) > 0 && individualCount(contractor, d.key) === contractor.people?.length}
                 onPatch={async patch => {
                   const r = await api.patchDoc(contractor.id, d.key, patch)
                   if (r.ok) onChange(r.data)
@@ -232,23 +234,29 @@ function DocumentsPanel({ contractor, onChange }: { contractor: Contractor; onCh
   )
 }
 
-/** Aclaración de un documento que puede ir en la empresa o en cada trabajador. */
-function eitherHint(contractor: Contractor, key: string): string {
-  const people = contractor.people ?? []
-  const own = people.filter(p => p.documents.some(d => d.key === key && d.source === 'person' && d.state === 'loaded')).length
-  const base = 'Subilo acá si es uno para todos, o en cada persona si son individuales.'
-  return own > 0 ? `${base} ${own} de ${people.length} ya ${own === 1 ? 'tiene' : 'tienen'} el suyo.` : base
+/** Cuántas personas tienen su archivo individual de este documento. */
+function individualCount(contractor: Contractor, key: string): number {
+  return (contractor.people ?? []).filter(p => p.documents.some(d => d.key === key && d.source === 'person' && d.state === 'loaded')).length
+}
+
+function individualHint(contractor: Contractor, key: string): string | undefined {
+  const own = individualCount(contractor, key)
+  const total = contractor.people?.length ?? 0
+  if (own === 0) return undefined
+  return `${own} de ${total} ${total === 1 ? 'persona' : 'personas'} con archivo individual`
 }
 
 /**
  * Una fila de documento: estado, archivo, vencimiento, subir / reemplazar y quitar. Con `fromCompany` el
- * archivo que vale es el de la empresa: se puede abrir o subir uno propio, pero no tocar el de la empresa.
+ * archivo que vale es el global: se puede abrir o subir uno individual, pero no tocar el de la empresa.
  */
 export function DocRow({
   label,
   doc,
   hint,
   fromCompany = false,
+  coveredIndividually = false,
+  uploadLabel = 'Subir',
   onPatch,
   onUpload,
   onOpen,
@@ -257,6 +265,9 @@ export function DocRow({
   doc: DocInfo
   hint?: string
   fromCompany?: boolean
+  /** Falta el global, pero cada persona tiene el suyo. */
+  coveredIndividually?: boolean
+  uploadLabel?: string
   onPatch: (p: DocPatch) => Promise<void>
   onUpload: (f: File) => Promise<void>
   onOpen: () => Promise<void>
@@ -273,8 +284,8 @@ export function DocRow({
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[13px] font-medium text-[#0A0A0F]">{label}</span>
-          <DocStatePill state={doc.state} />
-          {fromCompany && <span className="text-[11px] text-[#8A8A96]">con el de la empresa</span>}
+          <DocStatePill state={coveredIndividually ? 'loaded' : doc.state} />
+          {fromCompany && <span className="text-[11px] text-[#8A8A96]">con el archivo global</span>}
         </div>
         {hint && <p className="mt-0.5 text-[12px] text-[#8A8A96]">{hint}</p>}
         {doc.has_file && (
@@ -301,7 +312,7 @@ export function DocRow({
           </label>
         )}
         <FilePickButton accept={DOC_ACCEPT} onFile={f => void run(() => onUpload(f))} loading={busy} variant="ghost">
-          <Upload size={13} aria-hidden /> {fromCompany ? 'Subir propio' : doc.has_file ? 'Reemplazar' : 'Subir'}
+          <Upload size={13} aria-hidden /> {own ? 'Reemplazar' : uploadLabel}
         </FilePickButton>
         {own && (
           <button
@@ -369,7 +380,7 @@ function PeoplePanel({ contractor, onChanged }: { contractor: Contractor; onChan
     }
     const failed: string[] = []
     if (editing === 'new') {
-      for (const d of contractor.person_requirements) {
+      for (const d of contractor.documents) {
         const file = staged[d.key]
         if (!file) continue
         const up = await api.uploadPersonDoc(r.data.person.id, d.key, file)
@@ -393,6 +404,8 @@ function PeoplePanel({ contractor, onChanged }: { contractor: Contractor; onChan
   }
 
   const people = contractor.people ?? []
+  // La persona con sus documentos al día (cambian al subir un archivo con el formulario abierto).
+  const editedPerson = editing && editing !== 'new' ? people.find(p => p.id === editing.id) : undefined
   return (
     <Panel
       title={`Personal (${people.length})`}
@@ -459,7 +472,7 @@ function PeoplePanel({ contractor, onChanged }: { contractor: Contractor; onChan
         </div>
       )}
 
-      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'Agregar persona' : 'Editar persona'} className="max-w-xl">
+      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'Agregar persona' : 'Editar persona'} className="max-w-2xl">
         <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -508,6 +521,13 @@ function PeoplePanel({ contractor, onChanged }: { contractor: Contractor; onChan
             <input id="p-notes" className={inputClass} value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} />
           </div>
           {editing === 'new' && <StagedDocs contractor={contractor} value={staged} onChange={setStaged} disabled={saving} />}
+          {editedPerson && (
+            <div className="border-t border-black/[0.06] pt-4">
+              <FieldLabel optional>Archivos individuales</FieldLabel>
+              <p className="mb-2 text-[12px] text-[#8A8A96]">Solo para esta persona. Se guardan apenas los subís.</p>
+              <PersonDocs api={api} contractorId={contractor.id} person={editedPerson} onChanged={onChanged} />
+            </div>
+          )}
         </div>
         <FormActions onCancel={() => setEditing(null)} onSave={() => void save()} saving={saving} error={error} />
       </Modal>
@@ -520,7 +540,13 @@ function PeoplePanel({ contractor, onChanged }: { contractor: Contractor; onChan
         onClose={() => setFilesOf(null)}
         onChanged={onChanged}
       >
-        {p => <PersonDocs key={p.id} api={api} contractorId={contractor.id} person={p} initialError={docsError} onChanged={onChanged} />}
+        {p => (
+          <div className="mb-5">
+            <p className="mb-2 text-[12px] text-[#8A8A96]">Archivos individuales: solo para esta persona.</p>
+            <PersonDocs key={p.id} api={api} contractorId={contractor.id} person={p} initialError={docsError} onChanged={onChanged} />
+            <p className="pt-5 text-[12px] font-semibold uppercase tracking-wide text-[#8A8A96]">Otros archivos</p>
+          </div>
+        )}
       </FilesModal>
     </Panel>
   )
@@ -540,12 +566,14 @@ function StagedDocs({
 }) {
   return (
     <div className="border-t border-black/[0.06] pt-4">
-      <FieldLabel optional>Documentos</FieldLabel>
-      <p className="mb-2 text-[12px] text-[#8A8A96]">Podés subirlos ahora o después, desde la lista de personal.</p>
+      <FieldLabel optional>Archivos individuales</FieldLabel>
+      <p className="mb-2 text-[12px] text-[#8A8A96]">
+        Solo para esta persona. Podés subirlos ahora o después. Si es el mismo para todos, subilo en Archivos globales.
+      </p>
       <ul className="divide-y divide-black/[0.06] rounded-xl border border-black/[0.07]">
-        {contractor.person_requirements.map(d => {
+        {contractor.documents.map(d => {
           const file = value[d.key]
-          const covered = d.scope === 'either' && contractor.documents.some(x => x.key === d.key && x.state === 'loaded')
+          const covered = d.state === 'loaded'
           return (
             <li key={d.key} className="flex flex-col gap-2 px-3.5 py-2.5 sm:flex-row sm:items-center">
               <div className="min-w-0 flex-1">
@@ -553,14 +581,12 @@ function StagedDocs({
                 {file ? (
                   <p className="truncate text-[12px] text-[#55555F]">{file.name}</p>
                 ) : covered ? (
-                  <p className="text-[12px] text-green-700">Ya está cubierto con el de la empresa</p>
-                ) : d.scope === 'either' ? (
-                  <p className="text-[12px] text-[#8A8A96]">Acá si es individual, o en la empresa si es uno para todos</p>
+                  <p className="text-[12px] text-green-700">Cubierto con el archivo global</p>
                 ) : null}
               </div>
               <div className="flex items-center gap-1">
                 <FilePickButton accept={DOC_ACCEPT} onFile={f => onChange({ ...value, [d.key]: f })} loading={disabled} variant="ghost">
-                  <Upload size={13} aria-hidden /> {file ? 'Cambiar' : covered ? 'Subir propio' : 'Elegir archivo'}
+                  <Upload size={13} aria-hidden /> {file ? 'Cambiar' : 'Subir individual'}
                 </FilePickButton>
                 {file && (
                   <button
@@ -591,13 +617,13 @@ function PersonDocs({
   api,
   contractorId,
   person,
-  initialError,
+  initialError = '',
   onChanged,
 }: {
   api: RosterApi
   contractorId: string
   person: Person
-  initialError: string
+  initialError?: string
   onChanged: () => Promise<void>
 }) {
   const [error, setError] = useState(initialError)
@@ -606,7 +632,7 @@ function PersonDocs({
     if (r.ok) await onChanged()
   }
   return (
-    <div className="mb-5 space-y-3">
+    <div className="space-y-3">
       <ErrorNote>{error}</ErrorNote>
       <ul className="divide-y divide-black/[0.06] rounded-xl border border-black/[0.07]">
         {person.documents.map(d => (
@@ -615,7 +641,7 @@ function PersonDocs({
             label={d.label}
             doc={d}
             fromCompany={d.source === 'contractor'}
-            hint={d.scope === 'either' && !d.source ? 'Acá si es individual, o en la empresa si es uno para todos.' : undefined}
+            uploadLabel="Subir individual"
             onPatch={async patch => done(await api.patchPersonDoc(person.id, d.key, patch))}
             onUpload={async file => done(await api.uploadPersonDoc(person.id, d.key, file))}
             onOpen={async () => {
@@ -627,7 +653,6 @@ function PersonDocs({
           />
         ))}
       </ul>
-      <p className="pt-2 text-[12px] font-semibold uppercase tracking-wide text-[#8A8A96]">Otros archivos</p>
     </div>
   )
 }

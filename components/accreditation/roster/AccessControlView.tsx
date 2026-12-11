@@ -230,14 +230,7 @@ function ResultCard({
   const v = VERDICT[r.verdict]
   const c = r.contractor
   const personId = r.type === 'person' ? r.person.id : ''
-  // Los de la persona (propios o cubiertos por la empresa) y los que son solo de la empresa.
-  const docs =
-    r.type === 'person'
-      ? [
-          ...r.person.documents.map(d => ({ ...d, fromCompany: d.source === 'contractor' })),
-          ...c.documents.filter(d => d.scope === 'contractor').map(d => ({ ...d, fromCompany: true })),
-        ]
-      : []
+  const docs = r.type === 'person' ? r.person.documents : []
 
   const log = async (decision: 'allowed' | 'denied') => {
     setBusy(decision)
@@ -383,7 +376,7 @@ function ResultCard({
                       {d.has_file ? (
                         <button
                           type="button"
-                          onClick={() => void openFile(() => (d.fromCompany ? api.docUrl(c.id, d.key) : api.personDocUrl(personId, d.key)))}
+                          onClick={() => void openFile(() => (d.source === 'contractor' ? api.docUrl(c.id, d.key) : api.personDocUrl(personId, d.key)))}
                           className="inline-flex items-center gap-1 text-left underline-offset-2 hover:underline"
                           title="Abrir para revisar"
                         >
@@ -392,7 +385,7 @@ function ResultCard({
                       ) : (
                         d.label
                       )}
-                      {d.fromCompany && <span className="text-[#8A8A96]"> · de la empresa</span>}
+                      {d.source && <span className="text-[#8A8A96]"> · {d.source === 'contractor' ? 'global' : 'individual'}</span>}
                       {d.expires_on && <span className="text-[#8A8A96]"> · vence {d.expires_on.split('-').reverse().join('/')}</span>}
                     </span>
                     <DocStatePill state={d.state} />

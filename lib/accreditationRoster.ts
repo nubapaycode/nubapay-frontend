@@ -44,14 +44,9 @@ export type DocInfo = {
   expires_on: string | null
 }
 
-/** Dónde se sube: en la empresa, en cada persona, o en cualquiera de los dos. */
-export type DocScope = 'contractor' | 'person' | 'either'
-export type ContractorDoc = DocInfo & { key: string; label: string; group: string; scope: DocScope }
-/** `source`: de quién es el archivo que vale (null si falta). */
+export type ContractorDoc = DocInfo & { key: string; label: string; group: string }
+/** `source`: si vale el archivo individual (`person`) o el global de la empresa (null si falta). */
 export type PersonDoc = ContractorDoc & { source: 'person' | 'contractor' | null }
-
-/** Qué documentos se le piden a una persona nueva de la empresa (sin nada propio cargado). */
-export type PersonDocRequirement = Pick<ContractorDoc, 'key' | 'label' | 'scope'>
 
 /** Archivo adjunto opcional (para revisar; no cambia si está habilitado). */
 export type Attachment = {
@@ -116,10 +111,8 @@ export type Contractor = {
   notes: string | null
   /** Fechas (AAAA-MM-DD) en que vale la entrada; se copian a cada persona/vehículo nuevo. */
   days: string[]
-  /** Los que se suben en la empresa (incluye los `either`). */
+  /** Archivos globales: valen para todo el personal. */
   documents: ContractorDoc[]
-  /** Lo que se le pide a cada persona. */
-  person_requirements: PersonDocRequirement[]
   docs_summary: DocsSummary
   counts: { people: number; vehicles: number }
   created_at: string | null
@@ -161,7 +154,7 @@ export type LastAccess = { decision: 'allowed' | 'denied'; at: string | null; en
 
 type ContractorBrief = Pick<
   Contractor,
-  'id' | 'business_name' | 'cuit' | 'task' | 'kind' | 'risk_work' | 'gastronomic' | 'manager_name' | 'manager_phone' | 'documents'
+  'id' | 'business_name' | 'cuit' | 'task' | 'kind' | 'risk_work' | 'gastronomic' | 'manager_name' | 'manager_phone'
 >
 
 export type CheckResult = {
