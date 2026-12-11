@@ -27,6 +27,8 @@ export interface Product {
   imageUrl?: string
   category: string
   available: boolean
+  /** Unidades que quedan para vender; `null`/ausente si no tiene tope de venta. */
+  remaining?: number | null
 }
 
 export interface Combo {
@@ -39,6 +41,8 @@ export interface Combo {
   products: Product[]
   imageUrl?: string
   available: boolean
+  /** Unidades que quedan para vender; `null`/ausente si no tiene tope de venta. */
+  remaining?: number | null
 }
 
 /** Entrada, parking u otro acceso con categoría y precio propios (se vende aparte del catálogo). */
@@ -68,6 +72,8 @@ export interface CartItem {
   price: number
   listPrice?: number
   quantity: number
+  /** Carrito: máximo que se puede llevar (lo que quedaba al agregarlo); ausente si no hay tope. */
+  maxQuantity?: number
   subtotal?: number
   categoryName?: string | null
   imageUrl?: string

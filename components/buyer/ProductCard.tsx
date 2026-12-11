@@ -35,6 +35,7 @@ export function ProductCard({ product, quantity, catalogSlug = '', onAdd, onUpda
   const router = useRouter()
   const remote = Boolean(product.imageUrl && product.imageUrl.startsWith('http'))
   const available = product.available !== false
+  const atLimit = product.remaining != null && quantity >= product.remaining
   const btnBase = 'flex items-center justify-center rounded-full transition-colors active:opacity-90'
 
   return (
@@ -116,7 +117,8 @@ export function ProductCard({ product, quantity, catalogSlug = '', onAdd, onUpda
                 <button
                   type="button"
                   onClick={() => onUpdateQuantity(product.id, quantity + 1)}
-                  className={`${btnBase} h-7 w-7 text-sm font-semibold`}
+                  disabled={atLimit}
+                  className={`${btnBase} h-7 w-7 text-sm font-semibold disabled:opacity-40`}
                   style={{ background: BUYER_COLORS.subtleFill, color: BUYER_COLORS.text }}
                   aria-label="Agregar uno"
                 >
@@ -140,6 +142,11 @@ export function ProductCard({ product, quantity, catalogSlug = '', onAdd, onUpda
             {product.description}
           </p>
         ) : null}
+        {available && product.remaining != null && product.remaining <= 10 && (
+          <p className="mt-1 text-xs font-semibold" style={{ color: '#B45309' }}>
+            {product.remaining === 1 ? '¡Queda 1!' : `¡Quedan ${product.remaining}!`}
+          </p>
+        )}
         <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           {product.listPrice != null && product.listPrice > product.price ? (
             <span className="text-xs font-semibold line-through" style={{ color: BUYER_COLORS.muted }}>

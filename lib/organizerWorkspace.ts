@@ -22,6 +22,12 @@ export type WorkspaceProduct = {
   type: 'single' | 'combo'
   is_active: boolean
   image_url: string | null
+  /** Tope de venta; `null` = sin tope. */
+  sales_limit?: number | null
+  /** Vendidas (con las reservas en curso). Solo si tiene tope. */
+  sold?: number | null
+  /** Producto que llegó a su tope y pausó la venta: este mismo o, en un combo, uno de los suyos. */
+  paused_by?: string | null
   combo_lines: { product_id: string; quantity: number; name: string }[]
 }
 
@@ -879,6 +885,7 @@ export async function createWorkspaceProduct(
     type?: 'single' | 'combo'
     lines?: { product_id: string; quantity: number }[]
     is_active?: boolean
+    sales_limit?: number | null
   },
 ): Promise<{ ok: true; product: WorkspaceProduct } | { ok: false; error: string }> {
   const res = await browserFetch(workspacePath(eventId, 'products'), {
@@ -900,6 +907,7 @@ export async function patchWorkspaceProduct(
     price: number
     is_active: boolean
     category_id: string | null
+    sales_limit: number | null
     lines: { product_id: string; quantity: number }[]
   }>,
 ): Promise<{ ok: true; product: WorkspaceProduct } | { ok: false; error: string }> {

@@ -32,6 +32,7 @@ export function ComboCard({ combo, quantity, catalogSlug = '', onAdd, onUpdateQu
   const includedNames = combo.products.map(p => p.name).join(', ')
   const remote = Boolean(combo.imageUrl && combo.imageUrl.startsWith('http'))
   const available = combo.available !== false
+  const atLimit = combo.remaining != null && quantity >= combo.remaining
   const btnBase = 'flex items-center justify-center rounded-full transition-colors active:opacity-90'
 
   return (
@@ -113,7 +114,8 @@ export function ComboCard({ combo, quantity, catalogSlug = '', onAdd, onUpdateQu
                 <button
                   type="button"
                   onClick={() => onUpdateQuantity(combo.id, quantity + 1)}
-                  className={`${btnBase} h-7 w-7 text-sm font-semibold`}
+                  disabled={atLimit}
+                  className={`${btnBase} h-7 w-7 text-sm font-semibold disabled:opacity-40`}
                   style={{ background: BUYER_COLORS.subtleFill, color: BUYER_COLORS.text }}
                   aria-label="Agregar uno"
                 >
@@ -135,6 +137,11 @@ export function ComboCard({ combo, quantity, catalogSlug = '', onAdd, onUpdateQu
         <p className="mt-0.5 line-clamp-2 text-xs leading-snug" style={{ color: BUYER_COLORS.muted }}>
           {includedNames}
         </p>
+        {available && combo.remaining != null && combo.remaining <= 10 && (
+          <p className="mt-1 text-xs font-semibold" style={{ color: '#B45309' }}>
+            {combo.remaining === 1 ? '¡Queda 1!' : `¡Quedan ${combo.remaining}!`}
+          </p>
+        )}
         <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           {combo.listPrice != null && combo.listPrice > combo.price ? (
             <span className="text-xs font-semibold line-through" style={{ color: BUYER_COLORS.muted }}>

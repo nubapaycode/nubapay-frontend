@@ -3,7 +3,7 @@
 import { BadgePercent, Boxes, Camera, ChevronDown, GripVertical, Package, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-import { Money } from '@/components/organizer/dashboard/AnimatedNumber'
+import { formatCount, Money } from '@/components/organizer/dashboard/AnimatedNumber'
 import { organizerAccentFilledButtonStyle } from '@/lib/organizerAccentCss'
 import type { WorkspaceProduct, WorkspaceProductPromotion } from '@/lib/organizerWorkspace'
 import { Checkbox } from '@/components/ui/Checkbox'
@@ -211,6 +211,14 @@ export function CatalogItemRow({
             {!item.is_active && (
               <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-500">Pausado</span>
             )}
+            {item.is_active && item.paused_by && (
+              <span
+                className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700"
+                title={item.paused_by === item.name ? 'Llegó al tope: no se vende más. Subí el tope para volver a vender.' : `${item.paused_by} llegó a su tope de venta`}
+              >
+                {item.paused_by === item.name ? 'Tope alcanzado' : `Pausado: se agotó ${item.paused_by}`}
+              </span>
+            )}
             {promoActive && (
               <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
                 <BadgePercent size={11} strokeWidth={2} aria-hidden />
@@ -229,6 +237,11 @@ export function CatalogItemRow({
           ) : (
             <p className="mt-0.5 truncate text-[12px] text-gray-500">{item.category_name ?? 'Sin categoría'}</p>
           )}
+          {item.sales_limit != null && (
+            <p className="mt-0.5 text-[12px] tabular-nums text-gray-500">
+              {formatCount(item.sold ?? 0)} de {formatCount(item.sales_limit)} vendidas
+            </p>
+          )}
           {/* Celular: precio y acciones debajo del nombre, así el nombre usa todo el ancho. */}
           <div className="mt-1.5 flex items-center justify-between gap-2 md:hidden">
             <div className="flex items-baseline gap-1.5">{price}</div>
@@ -244,6 +257,43 @@ export function CatalogItemRow({
         {actions}
       </div>
       <div className="ml-1 shrink-0">{toggle}</div>
+    </div>
+  )
+}
+
+/** Campo "Tope de venta" de productos y combos (vacío = sin tope). */
+export function SalesLimitField({
+  value,
+  onChange,
+  sold,
+  isCombo,
+  disabled,
+}: {
+  value: string
+  onChange: (value: string) => void
+  /** Vendidas hasta ahora, si ya tenía tope. */
+  sold: number | null
+  isCombo?: boolean
+  disabled?: boolean
+}) {
+  return (
+    <div>
+      <label htmlFor="sales-limit" className="mb-1.5 block text-[11px] font-semibold text-[#9A9AA8]">
+        Tope de venta <span className="font-normal text-[#C8C8D0]">· opcional</span>
+      </label>
+      <input
+        id="sales-limit"
+        type="text"
+        inputMode="numeric"
+        value={value}
+        onChange={e => onChange(e.target.value.replace(/\D/g, '').slice(0, 7))}
+        placeholder="Sin tope"
+        disabled={disabled}
+        className="w-full rounded-xl border border-black/10 bg-[#FAFAFA] px-3.5 py-[11px] text-[13px] text-[#0A0A0F] outline-none"
+      />
+      <p className="mt-1.5 text-[11px] text-gray-500">
+        {sold != null && value ? `Van ${formatCount(sold)} vendidas. ` : ''}Al llegar a esta cantidad se pausa la venta.{isCombo ? '' : ' Incluye lo vendido dentro de combos.'}
+      </p>
     </div>
   )
 }

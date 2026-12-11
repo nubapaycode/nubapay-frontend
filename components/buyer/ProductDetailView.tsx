@@ -35,8 +35,11 @@ export function ProductDetailView({ item, paymentsEnabled = true, purchaseClosed
     if (cartQty > 0) setLocalQty(cartQty)
   }, [cartQty])
 
+  const available = item.available !== false
+  const remaining = item.remaining ?? null
+
   const handleConfirm = () => {
-    if (!paymentsEnabled) return
+    if (!paymentsEnabled || !available) return
     // Functional updates se procesan en orden: addItem primero, luego updateQuantity
     // recibe el estado resultante del addItem como prev
     addItem(item as Product & Combo)
@@ -242,7 +245,8 @@ export function ProductDetailView({ item, paymentsEnabled = true, purchaseClosed
             <button
               type="button"
               onClick={() => setLocalQty(q => q + 1)}
-              className={`${btnBase} h-9 w-9`}
+              disabled={!available || (remaining !== null && localQty >= remaining)}
+              className={`${btnBase} h-9 w-9 disabled:opacity-40`}
               style={{ background: BUYER_COLORS.surface, color: BUYER_COLORS.text }}
               aria-label="Agregar uno"
             >
@@ -254,11 +258,11 @@ export function ProductDetailView({ item, paymentsEnabled = true, purchaseClosed
           <button
             type="button"
             onClick={handleConfirm}
-            disabled={!paymentsEnabled}
+            disabled={!paymentsEnabled || !available}
             className="flex h-[54px] flex-1 items-center justify-center rounded-full text-[17px] font-semibold tracking-tight transition-opacity active:opacity-85 disabled:opacity-40"
             style={{ background: BUYER_COLORS.accent, color: BUYER_COLORS.accentText }}
           >
-            {paymentsEnabled ? 'Agregar' : buyBlockedLabel(purchaseClosed)}
+            {!paymentsEnabled ? buyBlockedLabel(purchaseClosed) : available ? 'Agregar' : 'Agotado'}
           </button>
         </div>
       </div>
