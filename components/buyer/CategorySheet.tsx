@@ -98,7 +98,11 @@ function CategoryIcon({ category, active }: { category: string; active: boolean 
 }
 
 export function CategorySheet({ open, onClose, categories, active, onChange, counts }: CategorySheetProps) {
-  const allOptions = ['all', 'descuentos', ...categories, 'combos']
+  // Las opciones sin nada (ej. "Descuentos" o "Combos" en 0) no se muestran. "Todos" siempre, y la activa
+  // también, así no desaparece del selector la categoría que se está viendo.
+  const allOptions = ['all', 'descuentos', ...categories, 'combos'].filter(
+    cat => cat === 'all' || cat === active || (counts[cat] ?? 0) > 0,
+  )
 
   useEffect(() => {
     if (!open) return
