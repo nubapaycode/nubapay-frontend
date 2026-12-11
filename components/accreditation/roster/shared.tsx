@@ -171,7 +171,7 @@ export function contractorToForm(c: ContractorInput): ContractorFormValue {
   }
 }
 
-/** Datos de la empresa (los mismos que la cabecera de la planilla) + qué documentación le corresponde. */
+/** Datos de la empresa + qué documentación le corresponde. */
 export function ContractorFields({
   value,
   onChange,

@@ -1,12 +1,12 @@
 'use client'
 
-import { AlertTriangle, Building2, CalendarDays, Car, ChevronRight, FileSpreadsheet, Plus, Search, Users, X } from 'lucide-react'
+import { Building2, CalendarDays, Car, ChevronRight, FileSpreadsheet, Plus, Search, Users, X } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { useAccreditationEvent } from '@/components/accreditation/AccreditationEventContext'
-import { Btn, ErrorNote, Hint, Panel, inputClass } from '@/components/accreditation/ui'
+import { Btn, ErrorNote, Panel, inputClass } from '@/components/accreditation/ui'
 import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeading'
 import { Modal } from '@/components/ui/Modal'
 import { Spinner } from '@/components/ui/Spinner'
@@ -14,26 +14,21 @@ import { patchAccreditationEvent } from '@/lib/accreditation'
 import {
   KIND_LABEL,
   formatDay,
-  formatDni,
   rosterApi,
   type Contractor,
-  type ImportPreview,
   type RosterTotals,
 } from '@/lib/accreditationRoster'
 import { ACCREDITATION_HOME } from '@/lib/modules'
 
 import {
   ContractorFields,
-  DayPicker,
   DocsProgress,
-  FilePickButton,
   FormActions,
-  contractorToForm,
   emptyContractor,
   type ContractorFormValue,
 } from './shared'
 
-/** Empresas del evento con su personal y vehículos: alta a mano o importando la planilla Excel. */
+/** Empresas del evento con su personal y vehículos: cada empresa se carga en la plataforma. */
 export function RosterListView() {
   const { event } = useAccreditationEvent()
   const api = useMemo(() => rosterApi(event.id), [event.id])
@@ -48,10 +43,6 @@ export function RosterListView() {
   const [form, setForm] = useState<ContractorFormValue>(emptyContractor())
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState('')
-
-  const [importing, setImporting] = useState(false)
-  const [preview, setPreview] = useState<ImportPreview | null>(null)
-  const [importFile, setImportFile] = useState<File | null>(null)
 
   const load = useCallback(
     async (query: string) => {
@@ -82,28 +73,13 @@ export function RosterListView() {
     router.push(`${ACCREDITATION_HOME}/${event.id}/personal/${r.data.contractor.id}`)
   }
 
-  const onExcel = async (file: File) => {
-    setImporting(true)
-    setError('')
-    const r = await api.importPreview(file)
-    setImporting(false)
-    if (r.ok) {
-      setPreview(r.data)
-      setImportFile(file)
-    } else setError(r.error)
-  }
-
   return (
     <div className="mx-auto max-w-5xl">
       <OrganizerToolHeading
         title="Personal y vehículos"
         description="Las empresas que trabajan en el evento, con su personal, sus vehículos y la documentación del protocolo. En la puerta se buscan por DNI o patente."
         actions={
-          <>
-            <FilePickButton accept=".xlsx" onFile={f => void onExcel(f)} loading={importing}>
-              {importing ? <Spinner size="sm" /> : <FileSpreadsheet size={14} aria-hidden />} Importar planilla
-            </FilePickButton>
-            <Btn
+          <Btn
               onClick={() => {
                 setForm(emptyContractor())
                 setFormError('')
@@ -112,7 +88,6 @@ export function RosterListView() {
             >
               <Plus size={14} aria-hidden /> Nueva empresa
             </Btn>
-          </>
         }
       />
 
@@ -155,7 +130,7 @@ export function RosterListView() {
           <p className="text-[15px] font-semibold text-[#0A0A0F]">{q ? 'Sin resultados' : 'Todavía no cargaste empresas'}</p>
           {!q && (
             <p className="mx-auto mt-1 max-w-md text-[13px] text-[#8A8A96]">
-              Importá la planilla de acreditaciones que completa cada proveedor, o cargá la empresa a mano.
+              Creá la empresa con sus datos y después cargá su personal, sus vehículos y la documentación.
             </p>
           )}
         </div>
@@ -200,17 +175,6 @@ export function RosterListView() {
         <FormActions onCancel={() => setCreating(false)} onSave={() => void create()} saving={saving} error={formError} saveLabel="Crear empresa" />
       </Modal>
 
-      {preview && (
-        <ImportModal
-          preview={preview}
-          file={importFile}
-          onClose={() => setPreview(null)}
-          onDone={cid => {
-            setPreview(null)
-            router.push(`${ACCREDITATION_HOME}/${event.id}/personal/${cid}`)
-          }}
-        />
-      )}
     </div>
   )
 }
@@ -224,194 +188,6 @@ function Stat({ icon, label, value, tone }: { icon: React.ReactNode; label: stri
       </div>
       <p className={`mt-1 text-[20px] font-semibold tracking-tight ${tone === 'warn' ? 'text-amber-600' : 'text-[#0A0A0F]'}`}>{value}</p>
     </div>
-  )
-}
-
-/** Revisión de la planilla antes de guardarla: datos de la empresa, personal, vehículos y avisos. */
-function ImportModal({
-  preview,
-  file,
-  onClose,
-  onDone,
-}: {
-  preview: ImportPreview
-  file: File | null
-  onClose: () => void
-  onDone: (cid: string) => void
-}) {
-  const { event } = useAccreditationEvent()
-  const api = useMemo(() => rosterApi(event.id), [event.id])
-  const [form, setForm] = useState<ContractorFormValue>(contractorToForm(preview.contractor))
-  const [target, setTarget] = useState<'new' | 'existing'>(preview.existing_contractor ? 'existing' : 'new')
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-  const [skipped, setSkipped] = useState<string[] | null>(null)
-  const [doneId, setDoneId] = useState<string | null>(null)
-  const [keepFile, setKeepFile] = useState(true)
-  const [days, setDays] = useState<string[]>(event.config?.access_days ?? [])
-
-  const people = preview.people.filter(p => !p.duplicate_of)
-  const vehicles = preview.vehicles.filter(v => !v.duplicate_of)
-  const dupes = preview.people.length - people.length + (preview.vehicles.length - vehicles.length)
-
-  const save = async () => {
-    setSaving(true)
-    setError('')
-    const strip = <T extends { duplicate_of?: string }>(rows: T[]) =>
-      rows.map(r => {
-        const copy = { ...r, days }
-        delete copy.duplicate_of
-        return copy
-      })
-    const payload = { people: strip(people), vehicles: strip(vehicles) }
-    const r =
-      target === 'existing' && preview.existing_contractor
-        ? await api.bulk(preview.existing_contractor.id, payload)
-        : await api.create({ ...form, ...payload })
-    setSaving(false)
-    if (!r.ok) {
-      setError(r.error)
-      return
-    }
-    const notes = [...r.data.skipped]
-    if (keepFile && file) {
-      // La planilla queda adjunta a la empresa, para poder revisarla después.
-      const up = await api.uploadFile('contractor', r.data.contractor.id, file, 'Planilla de acreditación')
-      if (!up.ok) notes.push(`No se pudo guardar la planilla como adjunto: ${up.error}`)
-    }
-    if (notes.length > 0) {
-      setSkipped(notes)
-      setDoneId(r.data.contractor.id)
-    } else onDone(r.data.contractor.id)
-  }
-
-  if (skipped && doneId) {
-    return (
-      <Modal isOpen onClose={() => onDone(doneId)} title="Planilla importada" className="max-w-lg">
-        <p className="mb-3 text-[13px] text-[#55555F]">Se importó la planilla. Revisá estos avisos:</p>
-        <ul className="max-h-60 space-y-1 overflow-y-auto text-[13px] text-amber-700">
-          {skipped.map(s => (
-            <li key={s}>• {s}</li>
-          ))}
-        </ul>
-        <div className="mt-5 flex justify-end">
-          <Btn onClick={() => onDone(doneId)}>Ver empresa</Btn>
-        </div>
-      </Modal>
-    )
-  }
-
-  return (
-    <Modal isOpen onClose={onClose} title="Revisar planilla" className="max-w-3xl">
-      <div className="max-h-[70vh] space-y-5 overflow-y-auto pr-1">
-        {preview.existing_contractor && (
-          <div className="rounded-xl border border-black/10 bg-gray-50 p-3.5 text-[13px]">
-            <p className="font-medium text-[#0A0A0F]">Ya hay una empresa con estos datos: {preview.existing_contractor.business_name}</p>
-            <div className="mt-2 flex flex-wrap gap-4">
-              <label className="flex items-center gap-2">
-                <input type="radio" checked={target === 'existing'} onChange={() => setTarget('existing')} /> Sumar el personal a esa empresa
-              </label>
-              <label className="flex items-center gap-2">
-                <input type="radio" checked={target === 'new'} onChange={() => setTarget('new')} /> Crear otra empresa
-              </label>
-            </div>
-          </div>
-        )}
-
-        {target === 'new' && <ContractorFields value={form} onChange={setForm} />}
-
-        {(preview.warnings.length > 0 || dupes > 0) && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-[13px] text-amber-800">
-            <p className="mb-1 flex items-center gap-1.5 font-semibold">
-              <AlertTriangle size={14} aria-hidden /> Revisá antes de importar
-            </p>
-            <ul className="space-y-0.5">
-              {preview.warnings.map(w => (
-                <li key={w}>• {w}</li>
-              ))}
-              {dupes > 0 && <li>• {dupes} ya estaban cargados en el evento y no se van a duplicar (tachados abajo)</li>}
-            </ul>
-          </div>
-        )}
-
-        <div>
-          <p className="mb-2 text-[13px] font-semibold text-[#0A0A0F]">Personal ({people.length})</p>
-          {preview.people.length === 0 ? (
-            <p className="text-[13px] text-[#8A8A96]">La planilla no tiene personal.</p>
-          ) : (
-            <div className="overflow-x-auto rounded-xl border border-black/[0.07]">
-              <table className="w-full text-left text-[13px]">
-                <thead className="bg-gray-50 text-[12px] text-[#8A8A96]">
-                  <tr>
-                    <th className="px-3 py-2 font-medium">Apellido y nombre</th>
-                    <th className="px-3 py-2 font-medium">DNI</th>
-                    <th className="px-3 py-2 font-medium">Puesto</th>
-                    <th className="px-3 py-2 font-medium">Seguro</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-black/[0.05]">
-                  {preview.people.map(p => (
-                    <tr key={p.dni} className={p.duplicate_of ? 'text-[#A8A8B3] line-through' : ''} title={p.duplicate_of ? `Ya está en ${p.duplicate_of}` : undefined}>
-                      <td className="px-3 py-2">{p.full_name}</td>
-                      <td className="px-3 py-2 tabular-nums">{formatDni(p.dni)}</td>
-                      <td className="px-3 py-2">{p.role}</td>
-                      <td className="px-3 py-2">{[p.insurance_type, p.insurer].filter(Boolean).join(' · ')}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-
-        <div>
-          <p className="mb-2 text-[13px] font-semibold text-[#0A0A0F]">Vehículos ({vehicles.length})</p>
-          {preview.vehicles.length === 0 ? (
-            <p className="text-[13px] text-[#8A8A96]">La planilla no tiene vehículos.</p>
-          ) : (
-            <div className="overflow-x-auto rounded-xl border border-black/[0.07]">
-              <table className="w-full text-left text-[13px]">
-                <thead className="bg-gray-50 text-[12px] text-[#8A8A96]">
-                  <tr>
-                    <th className="px-3 py-2 font-medium">Marca / modelo</th>
-                    <th className="px-3 py-2 font-medium">Patente</th>
-                    <th className="px-3 py-2 font-medium">Color</th>
-                    <th className="px-3 py-2 font-medium">Seguro</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-black/[0.05]">
-                  {preview.vehicles.map(v => (
-                    <tr key={v.plate} className={v.duplicate_of ? 'text-[#A8A8B3] line-through' : ''}>
-                      <td className="px-3 py-2">{v.brand_model}</td>
-                      <td className="px-3 py-2 font-mono">{v.plate}</td>
-                      <td className="px-3 py-2">{v.color}</td>
-                      <td className="px-3 py-2">{v.insurer}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-        {(people.length > 0 || vehicles.length > 0) && (
-          <div>
-            <p className="mb-2 text-[13px] font-semibold text-[#0A0A0F]">¿Qué días vale la entrada?</p>
-            <p className="mb-2 text-[12px] text-[#8A8A96]">Se aplica a todo el personal y los vehículos de la planilla. Después se puede cambiar a cada uno.</p>
-            <DayPicker value={days} onChange={setDays} suggestions={event.config?.access_days} />
-          </div>
-        )}
-        {file && (
-          <label className="flex items-center gap-2 text-[13px] text-[#2A2A33]">
-            <input type="checkbox" checked={keepFile} onChange={e => setKeepFile(e.target.checked)} />
-            Guardar la planilla como archivo adjunto de la empresa
-          </label>
-        )}
-        <Hint>
-          La documentación (ART, seguros, F.931, etc.) y otros archivos opcionales se suben después, en la ficha de la empresa.
-        </Hint>
-      </div>
-      <FormActions onCancel={onClose} onSave={() => void save()} saving={saving} error={error} saveLabel="Importar" />
-    </Modal>
   )
 }
 

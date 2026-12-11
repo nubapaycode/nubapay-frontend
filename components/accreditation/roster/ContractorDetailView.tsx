@@ -153,7 +153,7 @@ export function ContractorDetailView({ contractorId }: { contractorId: string })
       <DocumentsPanel contractor={c} onChange={setC} />
       <Panel
         title="Otros archivos"
-        description="Adjuntos opcionales de la empresa para revisar: la planilla original, constancias, pólizas grupales, etc."
+        description="Adjuntos opcionales de la empresa para revisar: constancias, pólizas grupales, etc."
       >
         <AttachmentsEditor
           api={api}
@@ -161,7 +161,7 @@ export function ContractorDetailView({ contractorId }: { contractorId: string })
           subjectId={c.id}
           files={c.files ?? []}
           onChanged={load}
-          placeholder="Descripción (opcional): planilla, constancia, póliza…"
+          placeholder="Descripción (opcional): constancia, póliza…"
         />
       </Panel>
       <PeoplePanel contractor={c} onChanged={load} />

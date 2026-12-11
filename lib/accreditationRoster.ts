@@ -144,14 +144,6 @@ export type DocPatch = { status?: DocStatus; note?: string | null; expires_on?: 
 
 export type RosterTotals = { contractors: number; complete: number; people: number; vehicles: number }
 
-export type ImportPreview = {
-  contractor: Partial<Pick<Contractor, 'business_name' | 'cuit' | 'task' | 'manager_name' | 'manager_phone' | 'manager_email'>>
-  people: (PersonInput & { full_name: string; dni: string; duplicate_of?: string })[]
-  vehicles: (VehicleInput & { plate: string; duplicate_of?: string })[]
-  warnings: string[]
-  existing_contractor: { id: string; business_name: string } | null
-}
-
 export type BulkResult = { added: { people: number; vehicles: number }; skipped: string[] }
 
 export type Verdict = 'allowed' | 'warning' | 'denied'
@@ -262,7 +254,6 @@ export function rosterApi(eventId: string) {
     removeFile: (fid: string) => request<{ ok: true }>(p.file(fid), json('DELETE'), 'No se pudo quitar el archivo'),
     fileUrl: (fid: string) =>
       request<{ url: string; file_name: string | null }>(p.file(fid), json('GET'), 'No se pudo abrir el archivo'),
-    importPreview: (file: File) => request<ImportPreview>(p.importPreview(), upload(file), 'No se pudo leer la planilla'),
     check: (q: string) => request<CheckResponse>(p.check(q), json('GET'), 'No se pudo buscar'),
     log: (input: { subject_type: 'person' | 'vehicle'; subject_id: string; decision: 'allowed' | 'denied'; note?: string }) =>
       request<{ ok: true; last_access: LastAccess }>(p.checkLog(), json('POST', input), 'No se pudo registrar'),
