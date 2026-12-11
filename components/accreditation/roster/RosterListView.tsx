@@ -17,7 +17,9 @@ import {
   type RosterTotals,
 } from '@/lib/accreditationRoster'
 import { ACCREDITATION_HOME } from '@/lib/modules'
+import { cn } from '@/lib/utils'
 
+import { AttendanceView } from './AttendanceView'
 import {
   ContractorFields,
   DocsProgress,
@@ -32,6 +34,7 @@ export function RosterListView() {
   const api = useMemo(() => rosterApi(event.id), [event.id])
   const router = useRouter()
 
+  const [tab, setTab] = useState<'companies' | 'attendance'>('companies')
   const [q, setQ] = useState('')
   const [rows, setRows] = useState<Contractor[] | null>(null)
   const [totals, setTotals] = useState<RosterTotals | null>(null)
@@ -89,77 +92,106 @@ export function RosterListView() {
         }
       />
 
-      {totals && (
-        <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Stat icon={<Building2 size={16} />} label="Empresas" value={totals.contractors} />
-          <Stat
-            icon={<FileSpreadsheet size={16} />}
-            label="Documentación completa"
-            value={`${totals.complete}/${totals.contractors}`}
-            tone={totals.contractors > 0 && totals.complete < totals.contractors ? 'warn' : undefined}
-          />
-          <Stat icon={<Users size={16} />} label="Personas" value={totals.people} />
-          <Stat icon={<Car size={16} />} label="Vehículos" value={totals.vehicles} />
-        </div>
-      )}
-
-      <div className="relative mb-4">
-        <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A8A8B3]" aria-hidden />
-        <input
-          className={`${inputClass} pl-10`}
-          placeholder="Buscar por empresa, CUIT, nombre, DNI o patente"
-          value={q}
-          onChange={e => setQ(e.target.value)}
-        />
+      <div className="mb-5 flex gap-6 border-b border-black/[0.08]" role="tablist">
+        {(
+          [
+            ['companies', 'Empresas'],
+            ['attendance', 'Asistencia'],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            onClick={() => setTab(key)}
+            className={cn(
+              '-mb-px border-b-2 px-1 pb-2.5 text-[14px] font-semibold',
+              tab === key ? 'border-[#0A0A0F] text-[#0A0A0F]' : 'border-transparent text-[#8A8A96] hover:text-[#0A0A0F]',
+            )}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
-      <ErrorNote>{error}</ErrorNote>
-
-      {rows === null ? (
-        <div className="flex min-h-[30vh] items-center justify-center">
-          <Spinner size="lg" className="text-gray-900" />
-        </div>
-      ) : rows.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-black/10 px-6 py-14 text-center">
-          <p className="text-[15px] font-semibold text-[#0A0A0F]">{q ? 'Sin resultados' : 'Todavía no cargaste empresas'}</p>
-          {!q && (
-            <p className="mx-auto mt-1 max-w-md text-[13px] text-[#8A8A96]">
-              Creá la empresa con sus datos y después cargá su personal, sus vehículos y la documentación.
-            </p>
-          )}
-        </div>
+      {tab === 'attendance' ? (
+        <AttendanceView eventId={event.id} />
       ) : (
-        <ul className="divide-y divide-black/[0.06] overflow-hidden rounded-2xl border border-black/[0.07] bg-white">
-          {rows.map(c => (
-            <li key={c.id}>
-              <Link
-                href={`${ACCREDITATION_HOME}/${event.id}/personal/${c.id}`}
-                className="flex items-center gap-4 px-4 py-3.5 transition-colors hover:bg-gray-50 sm:px-5"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="truncate text-[14px] font-semibold text-[#0A0A0F]">{c.business_name}</span>
-                    <DocsProgress summary={c.docs_summary} />
-                  </div>
-                  <p className="mt-0.5 truncate text-[12px] text-[#8A8A96]">
-                    {[c.cuit && `CUIT ${c.cuit}`, c.task, KIND_LABEL[c.kind], c.risk_work && 'Riesgo', c.gastronomic && 'Gastronomía']
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </p>
-                </div>
-                <div className="hidden shrink-0 items-center gap-4 text-[13px] text-[#55555F] sm:flex">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Users size={14} aria-hidden /> {c.counts.people}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Car size={14} aria-hidden /> {c.counts.vehicles}
-                  </span>
-                </div>
-                <ChevronRight size={16} className="shrink-0 text-[#A8A8B3]" aria-hidden />
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <>
+          {totals && (
+            <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Stat icon={<Building2 size={16} />} label="Empresas" value={totals.contractors} />
+              <Stat
+                icon={<FileSpreadsheet size={16} />}
+                label="Documentación completa"
+                value={`${totals.complete}/${totals.contractors}`}
+                tone={totals.contractors > 0 && totals.complete < totals.contractors ? 'warn' : undefined}
+              />
+              <Stat icon={<Users size={16} />} label="Personas" value={totals.people} />
+              <Stat icon={<Car size={16} />} label="Vehículos" value={totals.vehicles} />
+            </div>
+          )}
+
+          <div className="relative mb-4">
+            <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A8A8B3]" aria-hidden />
+            <input
+              className={`${inputClass} pl-10`}
+              placeholder="Buscar por empresa, CUIT, nombre, DNI o patente"
+              value={q}
+              onChange={e => setQ(e.target.value)}
+            />
+          </div>
+
+          <ErrorNote>{error}</ErrorNote>
+
+          {rows === null ? (
+            <div className="flex min-h-[30vh] items-center justify-center">
+              <Spinner size="lg" className="text-gray-900" />
+            </div>
+          ) : rows.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-black/10 px-6 py-14 text-center">
+              <p className="text-[15px] font-semibold text-[#0A0A0F]">{q ? 'Sin resultados' : 'Todavía no cargaste empresas'}</p>
+              {!q && (
+                <p className="mx-auto mt-1 max-w-md text-[13px] text-[#8A8A96]">
+                  Creá la empresa con sus datos y después cargá su personal, sus vehículos y la documentación.
+                </p>
+              )}
+            </div>
+          ) : (
+            <ul className="divide-y divide-black/[0.06] overflow-hidden rounded-2xl border border-black/[0.07] bg-white">
+              {rows.map(c => (
+                <li key={c.id}>
+                  <Link
+                    href={`${ACCREDITATION_HOME}/${event.id}/personal/${c.id}`}
+                    className="flex items-center gap-4 px-4 py-3.5 transition-colors hover:bg-gray-50 sm:px-5"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="truncate text-[14px] font-semibold text-[#0A0A0F]">{c.business_name}</span>
+                        <DocsProgress summary={c.docs_summary} />
+                      </div>
+                      <p className="mt-0.5 truncate text-[12px] text-[#8A8A96]">
+                        {[c.cuit && `CUIT ${c.cuit}`, c.task, KIND_LABEL[c.kind], c.risk_work && 'Riesgo', c.gastronomic && 'Gastronomía']
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    </div>
+                    <div className="hidden shrink-0 items-center gap-4 text-[13px] text-[#55555F] sm:flex">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Users size={14} aria-hidden /> {c.counts.people}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <Car size={14} aria-hidden /> {c.counts.vehicles}
+                      </span>
+                    </div>
+                    <ChevronRight size={16} className="shrink-0 text-[#A8A8B3]" aria-hidden />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
 
       <Modal isOpen={creating} onClose={() => setCreating(false)} title="Nueva empresa" className="max-w-2xl">

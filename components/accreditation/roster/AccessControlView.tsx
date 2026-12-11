@@ -316,7 +316,7 @@ function ResultCard({
           <div>
             <dt className="mb-1 text-[#8A8A96]">Entrada válida</dt>
             <dd>
-              <DayChips days={r.type === 'person' ? r.person.days : r.vehicle.days} size="lg" today={today} />
+              <DayChips value={r.type === 'person' ? r.person.day_phases : r.vehicle.day_phases} size="lg" today={today} />
             </dd>
           </div>
           {(c.manager_name || c.manager_phone) && (

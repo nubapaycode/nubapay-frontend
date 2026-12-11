@@ -2,6 +2,7 @@ import { accreditationRosterPaths } from '@/lib/api'
 import { authHeadersJson, getAuthToken } from '@/lib/authSession'
 import { browserFetch } from '@/lib/browserFetch'
 import type { Result } from '@/lib/accreditation'
+import type { AttendanceRow } from '@/lib/accreditationAttendance'
 
 /**
  * Nómina de acreditación (backend: routes/accreditation_roster.py): empresas con su documentación,
@@ -15,6 +16,12 @@ export function formatDay(iso: string): string {
     .replace(/\./g, '')
     .replace(',', '')
 }
+
+export type Phase = 'setup' | 'event' | 'teardown'
+export const PHASES: Phase[] = ['setup', 'event', 'teardown']
+export const PHASE_LABEL: Record<Phase, string> = { setup: 'Armado', event: 'Evento', teardown: 'Desarme' }
+/** Fechas (AAAA-MM-DD) en que vale la entrada, con sus etapas. Vacío = todos los días. */
+export type DayPhases = Record<string, Phase[]>
 
 export type ContractorKind = 'employee' | 'autonomous'
 export const KIND_LABEL: Record<ContractorKind, string> = {
@@ -74,8 +81,7 @@ export type Person = {
   role: string | null
   insurance_type: 'ART' | 'AP' | null
   insurer: string | null
-  /** Fechas (AAAA-MM-DD) en que vale su entrada; vacío = todos los días. */
-  days: string[]
+  day_phases: DayPhases
   documents: PersonDoc[]
   blocked: boolean
   notes: string | null
@@ -91,7 +97,7 @@ export type Vehicle = {
   color: string | null
   insurer: string | null
   insurance_doc: DocInfo
-  days: string[]
+  day_phases: DayPhases
   blocked: boolean
   notes: string | null
   files?: Attachment[]
@@ -109,8 +115,8 @@ export type Contractor = {
   manager_phone: string | null
   manager_email: string | null
   notes: string | null
-  /** Fechas (AAAA-MM-DD) en que vale la entrada; se copian a cada persona/vehículo nuevo. */
-  days: string[]
+  /** Se copian a cada persona/vehículo nuevo. */
+  day_phases: DayPhases
   /** Archivos globales: valen para todo el personal. */
   documents: ContractorDoc[]
   docs_summary: DocsSummary
@@ -135,7 +141,7 @@ export type ContractorInput = Partial<
     | 'manager_phone'
     | 'manager_email'
     | 'notes'
-    | 'days'
+    | 'day_phases'
   >
 >
 export type PersonInput = Partial<Omit<Person, 'id' | 'contractor_id' | 'files' | 'documents'>>
@@ -262,6 +268,8 @@ export function rosterApi(eventId: string) {
     removeFile: (fid: string) => request<{ ok: true }>(p.file(fid), json('DELETE'), 'No se pudo quitar el archivo'),
     fileUrl: (fid: string) =>
       request<{ url: string; file_name: string | null }>(p.file(fid), json('GET'), 'No se pudo abrir el archivo'),
+    attendance: () =>
+      request<{ rows: AttendanceRow[]; today: string }>(p.attendance(), json('GET'), 'No se pudo cargar la asistencia'),
     check: (q: string) => request<CheckResponse>(p.check(q), json('GET'), 'No se pudo buscar'),
     log: (input: { subject_type: 'person' | 'vehicle'; subject_id: string; decision: 'allowed' | 'denied'; note?: string }) =>
       request<{ ok: true; last_access: LastAccess }>(p.checkLog(), json('POST', input), 'No se pudo registrar'),

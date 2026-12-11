@@ -17,6 +17,7 @@ import {
   rosterApi,
   type Contractor,
   type ContractorDoc,
+  type DayPhases,
   type DocInfo,
   type DocPatch,
   type Attachment,
@@ -34,11 +35,11 @@ import {
   ContractorFields,
   DOC_ACCEPT,
   DayChips,
-  DayPicker,
   DocStatePill,
   DocsProgress,
   FilePickButton,
   FormActions,
+  SchedulePicker,
   contractorToForm,
   type ContractorFormValue,
 } from './shared'
@@ -145,7 +146,7 @@ export function ContractorDetailView({ contractorId }: { contractorId: string })
 
       <p className="flex flex-wrap items-center gap-2 text-[13px] text-[#55555F]">
         <span className="font-medium text-[#0A0A0F]">Entrada válida:</span>
-        <DayChips days={c.days} />
+        <DayChips value={c.day_phases} />
       </p>
 
       {(c.manager_name || c.manager_phone || c.manager_email) && (
@@ -334,16 +335,16 @@ export function DocRow({
 
 // ─── Personal ────────────────────────────────────────────────────────────────────────
 
-type PersonForm = { full_name: string; dni: string; role: string; insurance_type: '' | 'ART' | 'AP'; insurer: string; days: string[]; blocked: boolean; notes: string }
+type PersonForm = { full_name: string; dni: string; role: string; insurance_type: '' | 'ART' | 'AP'; insurer: string; day_phases: DayPhases; blocked: boolean; notes: string }
 
-function personForm(p: Person | undefined, defaultDays: string[]): PersonForm {
+function personForm(p: Person | undefined, defaultDays: DayPhases): PersonForm {
   return {
     full_name: p?.full_name ?? '',
     dni: p?.dni ?? '',
     role: p?.role ?? '',
     insurance_type: p?.insurance_type ?? '',
     insurer: p?.insurer ?? '',
-    days: p?.days ?? defaultDays,
+    day_phases: p?.day_phases ?? defaultDays,
     blocked: p?.blocked ?? false,
     notes: p?.notes ?? '',
   }
@@ -354,7 +355,7 @@ function PeoplePanel({ contractor, onChanged }: { contractor: Contractor; onChan
   const api = useMemo(() => rosterApi(event.id), [event.id])
   const [editing, setEditing] = useState<Person | 'new' | null>(null)
   const [filesOf, setFilesOf] = useState<string | null>(null)
-  const [form, setForm] = useState<PersonForm>(personForm(undefined, []))
+  const [form, setForm] = useState<PersonForm>(personForm(undefined, {}))
   /** Archivos elegidos al agregar a alguien; se suben apenas se crea. */
   const [staged, setStaged] = useState<Record<string, File>>({})
   const [docsError, setDocsError] = useState('')
@@ -362,7 +363,7 @@ function PeoplePanel({ contractor, onChanged }: { contractor: Contractor; onChan
   const [error, setError] = useState('')
 
   const open = (p: Person | 'new') => {
-    setForm(personForm(p === 'new' ? undefined : p, contractor.days))
+    setForm(personForm(p === 'new' ? undefined : p, contractor.day_phases))
     setStaged({})
     setError('')
     setEditing(p)
@@ -446,7 +447,7 @@ function PeoplePanel({ contractor, onChanged }: { contractor: Contractor; onChan
                   <td className="px-3 py-2">{p.role}</td>
                   <td className="px-3 py-2">{[p.insurance_type, p.insurer].filter(Boolean).join(' · ') || <span className="text-amber-600">Sin datos</span>}</td>
                   <td className="px-3 py-2">
-                    <DayChips days={p.days} />
+                    <DayChips value={p.day_phases} />
                   </td>
                   <td className="px-3 py-2">
                     <PersonDocsButton
@@ -510,7 +511,7 @@ function PeoplePanel({ contractor, onChanged }: { contractor: Contractor; onChan
           <div>
             <FieldLabel>Días en que vale su entrada</FieldLabel>
             <p className="mb-2 text-[12px] text-[#8A8A96]">Vienen de la empresa; cambialos solo si esta persona o vehículo entra otros días.</p>
-            <DayPicker value={form.days} onChange={days => setForm({ ...form, days })} suggestions={contractor.days} />
+            <SchedulePicker value={form.day_phases} onChange={day_phases => setForm({ ...form, day_phases })} suggestions={contractor.day_phases} />
           </div>
           <label className="flex items-center gap-2.5 text-[13px] text-[#2A2A33]">
             <Switch checked={form.blocked} onChange={v => setForm({ ...form, blocked: v })} label="Bloquear ingreso" />
@@ -730,15 +731,15 @@ function FilesModal<T extends { id: string; files?: Attachment[] }>({
 
 // ─── Vehículos ───────────────────────────────────────────────────────────────────────
 
-type VehicleForm = { brand_model: string; plate: string; color: string; insurer: string; days: string[]; blocked: boolean; notes: string }
+type VehicleForm = { brand_model: string; plate: string; color: string; insurer: string; day_phases: DayPhases; blocked: boolean; notes: string }
 
-function vehicleForm(v: Vehicle | undefined, defaultDays: string[]): VehicleForm {
+function vehicleForm(v: Vehicle | undefined, defaultDays: DayPhases): VehicleForm {
   return {
     brand_model: v?.brand_model ?? '',
     plate: v?.plate ?? '',
     color: v?.color ?? '',
     insurer: v?.insurer ?? '',
-    days: v?.days ?? defaultDays,
+    day_phases: v?.day_phases ?? defaultDays,
     blocked: v?.blocked ?? false,
     notes: v?.notes ?? '',
   }
@@ -749,13 +750,13 @@ function VehiclesPanel({ contractor, onChanged }: { contractor: Contractor; onCh
   const api = useMemo(() => rosterApi(event.id), [event.id])
   const [editing, setEditing] = useState<Vehicle | 'new' | null>(null)
   const [filesOf, setFilesOf] = useState<string | null>(null)
-  const [form, setForm] = useState<VehicleForm>(vehicleForm(undefined, []))
+  const [form, setForm] = useState<VehicleForm>(vehicleForm(undefined, {}))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [panelError, setPanelError] = useState('')
 
   const open = (v: Vehicle | 'new') => {
-    setForm(vehicleForm(v === 'new' ? undefined : v, contractor.days))
+    setForm(vehicleForm(v === 'new' ? undefined : v, contractor.day_phases))
     setError('')
     setEditing(v)
   }
@@ -800,7 +801,7 @@ function VehiclesPanel({ contractor, onChanged }: { contractor: Contractor; onCh
               <div className="flex flex-wrap items-center gap-3 px-3.5 pt-3">
                 <span className="rounded-md border-2 border-[#0A0A0F] px-2 py-0.5 font-mono text-[13px] font-bold tracking-wider">{v.plate}</span>
                 <span className="text-[13px] text-[#2A2A33]">{[v.brand_model, v.color].filter(Boolean).join(' · ')}</span>
-                <DayChips days={v.days} />
+                <DayChips value={v.day_phases} />
                 {v.blocked && (
                   <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-600">
                     <Ban size={11} aria-hidden /> Bloqueado
@@ -874,7 +875,7 @@ function VehiclesPanel({ contractor, onChanged }: { contractor: Contractor; onCh
           <div>
             <FieldLabel>Días en que vale su entrada</FieldLabel>
             <p className="mb-2 text-[12px] text-[#8A8A96]">Vienen de la empresa; cambialos solo si esta persona o vehículo entra otros días.</p>
-            <DayPicker value={form.days} onChange={days => setForm({ ...form, days })} suggestions={contractor.days} />
+            <SchedulePicker value={form.day_phases} onChange={day_phases => setForm({ ...form, day_phases })} suggestions={contractor.day_phases} />
           </div>
           <label className="flex items-center gap-2.5 text-[13px] text-[#2A2A33]">
             <Switch checked={form.blocked} onChange={b => setForm({ ...form, blocked: b })} label="Bloquear ingreso" />

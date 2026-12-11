@@ -197,6 +197,7 @@ export const accreditationRosterPaths = (eventId: string) => {
     vehicleInsuranceFile: (vid: string) => apiUrl(`${base}/vehicles/${e(vid)}/insurance/file`),
     files: () => apiUrl(`${base}/files`),
     file: (fid: string) => apiUrl(`${base}/files/${e(fid)}`),
+    attendance: () => apiUrl(`${base}/attendance`),
     check: (q: string) => apiUrl(`${base}/check?q=${e(q)}`),
     checkLog: () => apiUrl(`${base}/check/log`),
     checkRecent: () => apiUrl(`${base}/check/recent`),
