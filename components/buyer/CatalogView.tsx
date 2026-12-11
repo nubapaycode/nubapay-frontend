@@ -251,9 +251,9 @@ export function CatalogView({ event, catalogSlug }: CatalogViewProps) {
       >
         <div className="mx-auto max-w-5xl px-4 md:px-6">
 
-          {/* Fila 1: búsqueda */}
-          <div className="pt-3 pb-2">
-            <div className="relative">
+          {/* Fila 1: búsqueda + carrito a la derecha */}
+          <div className="flex items-center gap-2 pt-3 pb-2">
+            <div className="relative min-w-0 flex-1">
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" style={{ color: BUYER_COLORS.iconMuted }}>
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
                   <circle cx="6" cy="6" r="4.5" stroke="currentColor" strokeWidth="1.4" />
@@ -287,10 +287,25 @@ export function CatalogView({ event, catalogSlug }: CatalogViewProps) {
                 </button>
               )}
             </div>
+            {/* Banner carrito */}
+            {count > 0 && (
+              <a
+                href={buyerFlowPath(event.id, { catalogSlug, path: 'cart' })}
+                className="flex flex-shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-opacity active:opacity-80"
+                style={{ background: BUYER_COLORS.accent, color: BUYER_COLORS.accentText }}
+              >
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
+                  <path d="M1.5 1.5H3l1.5 6h5l1.5-4H5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                  <circle cx="5" cy="10" r="0.7" fill="currentColor" />
+                  <circle cx="8.5" cy="10" r="0.7" fill="currentColor" />
+                </svg>
+                {count} {count === 1 ? 'item' : 'items'}
+              </a>
+            )}
           </div>
 
           {/* Fila 2: categoría + sort */}
-          <div className="flex items-center gap-3 pb-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-3">
             {/* Botón categorías */}
             <CategoryFilter
               active={activeCategory}
@@ -316,21 +331,6 @@ export function CatalogView({ event, catalogSlug }: CatalogViewProps) {
               Precio
             </button>
 
-            {/* Banner carrito */}
-            {count > 0 && (
-              <a
-                href={buyerFlowPath(event.id, { catalogSlug, path: 'cart' })}
-                className="ml-auto flex flex-shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-opacity active:opacity-80"
-                style={{ background: BUYER_COLORS.accent, color: BUYER_COLORS.accentText }}
-              >
-                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
-                  <path d="M1.5 1.5H3l1.5 6h5l1.5-4H5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                  <circle cx="5" cy="10" r="0.7" fill="currentColor" />
-                  <circle cx="8.5" cy="10" r="0.7" fill="currentColor" />
-                </svg>
-                {count} {count === 1 ? 'item' : 'items'}
-              </a>
-            )}
           </div>
 
           {/* Fila limpiar — solo cuando hay filtros activos */}

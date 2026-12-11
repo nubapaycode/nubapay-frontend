@@ -2,6 +2,8 @@
 
 import { buyBlockedMessage } from '@/lib/buyerAvailability'
 import { useEffect, useMemo, useRef, useState } from 'react'
+
+import { useElementHeight } from '@/lib/hooks/useElementHeight'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 
@@ -209,6 +211,8 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export function TicketCheckoutView({ event, catalogSlug, availablePaymentMethods, kind = 'ticket' }: TicketCheckoutViewProps) {
   const router = useRouter()
+  const bottomBarRef = useRef<HTMLDivElement>(null)
+  const bottomBarHeight = useElementHeight(bottomBarRef)
   const copy = PURCHASE_COPY[kind]
   const scope = selectionScope(catalogSlug, kind)
   const { ready, lines: storedLines, expiresAt } = useTicketSelection(scope)
@@ -635,7 +639,11 @@ export function TicketCheckoutView({ event, catalogSlug, availablePaymentMethods
         </div>
       )}
 
-      <div className="mx-auto flex max-w-3xl flex-col gap-4 px-4 pb-44 pt-5 md:gap-5 md:px-6 md:pt-8">
+      <div
+        className="mx-auto flex max-w-3xl flex-col gap-4 px-4 pb-48 pt-5 md:gap-5 md:px-6 md:pt-8"
+        // La barra de abajo es fija y cambia de alto (errores, safe area): el contenido deja ese espacio + aire.
+        style={bottomBarHeight > 0 ? { paddingBottom: bottomBarHeight + 24 } : undefined}
+      >
         <Section title="Tu compra">
           {/* Desktop: tabla con el evento a la izquierda de lo elegido */}
           <table className="hidden w-full text-left text-sm md:table" style={{ color: BUYER_COLORS.text }}>
@@ -811,6 +819,7 @@ export function TicketCheckoutView({ event, catalogSlug, availablePaymentMethods
       </div>
 
       <div
+        ref={bottomBarRef}
         className="fixed inset-x-0 bottom-0 z-30 border-t bg-white px-4 pt-3 md:px-6"
         style={{ borderColor: BUYER_COLORS.border, paddingBottom: 'max(12px, env(safe-area-inset-bottom, 12px))' }}
       >

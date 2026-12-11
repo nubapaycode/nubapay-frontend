@@ -2,6 +2,8 @@
 
 import { buyBlockedLabel } from '@/lib/buyerAvailability'
 import { useEffect, useMemo, useRef, useState } from 'react'
+
+import { useElementHeight } from '@/lib/hooks/useElementHeight'
 import { useRouter } from 'next/navigation'
 
 import { catalogPaths } from '@/lib/api/paths'
@@ -47,6 +49,8 @@ export function CheckoutView({
   whatsappEnabled = false,
 }: CheckoutViewProps) {
   const router = useRouter()
+  const bottomBarRef = useRef<HTMLDivElement>(null)
+  const bottomBarHeight = useElementHeight(bottomBarRef)
   const { items, total, clearCart } = useCart()
   // Al pagar se vacía el carrito antes de que termine la navegación. Conservamos
   // los ítems de este render para no mostrar "carrito vacío" en el medio.
@@ -368,7 +372,11 @@ export function CheckoutView({
       </div>
 
       {/* Contenido */}
-      <div className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-4 px-4 py-5 pb-36">
+      <div
+        className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-4 px-4 py-5 pb-48"
+        // La barra de abajo es fija y cambia de alto: el contenido deja ese espacio (+ aire) para no quedar tapado.
+        style={bottomBarHeight > 0 ? { paddingBottom: bottomBarHeight + 24 } : undefined}
+      >
 
         {!paymentsEnabled && (
           <div
@@ -425,7 +433,13 @@ export function CheckoutView({
               )}
               <div className="flex items-center justify-between">
                 <span className="text-[14px]" style={{ color: BUYER_COLORS.muted }}>Cargo por servicio</span>
-                <span className="text-[14px] font-semibold" style={{ color: '#22C55E' }}>Gratis</span>
+                {serviceFee > 0 ? (
+                  <span className="text-[14px] font-semibold" style={{ color: BUYER_COLORS.text }}>
+                    {formatPrice(serviceFee)}
+                  </span>
+                ) : (
+                  <span className="text-[14px] font-semibold" style={{ color: '#22C55E' }}>Gratis</span>
+                )}
               </div>
             </div>
           </>
@@ -584,6 +598,7 @@ export function CheckoutView({
 
       {/* Bottom bar */}
       <div
+        ref={bottomBarRef}
         className="fixed bottom-0 left-0 right-0 z-20 border-t px-5 py-4"
         style={{
           background: BUYER_COLORS.bg,
