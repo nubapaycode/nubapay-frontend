@@ -20,9 +20,7 @@ import { cn } from '@/lib/utils'
 
 export const DOC_STATE_STYLE: Record<DocState, string> = {
   missing: 'bg-gray-100 text-gray-600',
-  received: 'bg-amber-50 text-amber-700',
-  approved: 'bg-green-50 text-green-700',
-  rejected: 'bg-red-50 text-red-700',
+  loaded: 'bg-green-50 text-green-700',
   expired: 'bg-red-50 text-red-700',
 }
 
@@ -36,10 +34,10 @@ export function DocStatePill({ state }: { state: DocState }) {
 
 export function DocsProgress({ summary }: { summary: DocsSummary }) {
   if (summary.total === 0) return null
-  const tone = summary.complete ? 'bg-green-50 text-green-700' : summary.problems > 0 ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700'
+  const tone = summary.complete ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'
   return (
     <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold', tone)}>
-      {summary.complete ? 'Documentación completa' : `Documentación ${summary.approved}/${summary.total}`}
+      {summary.complete ? 'Documentación completa' : `Documentación ${summary.loaded}/${summary.total}`}
     </span>
   )
 }

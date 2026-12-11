@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowLeft, Ban, Check, ExternalLink, Paperclip, Pencil, Plus, Trash2, Upload, X } from 'lucide-react'
+import { ArrowLeft, Ban, ExternalLink, Paperclip, Pencil, Plus, Trash2, Upload, X } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -195,8 +195,8 @@ function DocumentsPanel({ contractor, onChange }: { contractor: Contractor; onCh
 
   return (
     <Panel
-      title="Documentación"
-      description="Lo que pide el protocolo según el tipo de personal. Subí el archivo y marcalo como aprobado una vez revisado (cláusulas de no repetición, montos, vigencia)."
+      title="Documentación de la empresa"
+      description="Los documentos de la empresa. Los de cada trabajador (CAT, AFIP, libreta sanitaria, etc.) se suben en Personal."
     >
       <ErrorNote>{error}</ErrorNote>
       {groups.map(([group, docs]) => (
@@ -208,6 +208,7 @@ function DocumentsPanel({ contractor, onChange }: { contractor: Contractor; onCh
                 key={d.key}
                 label={d.label}
                 doc={d}
+                hint={d.scope === 'either' ? eitherHint(contractor, d.key) : undefined}
                 onPatch={async patch => {
                   const r = await api.patchDoc(contractor.id, d.key, patch)
                   if (r.ok) onChange(r.data)
@@ -231,21 +232,37 @@ function DocumentsPanel({ contractor, onChange }: { contractor: Contractor; onCh
   )
 }
 
-/** Una fila de documento: estado, archivo, vencimiento y aprobar / rechazar. */
+/** Aclaración de un documento que puede ir en la empresa o en cada trabajador. */
+function eitherHint(contractor: Contractor, key: string): string {
+  const people = contractor.people ?? []
+  const own = people.filter(p => p.documents.some(d => d.key === key && d.source === 'person' && d.state === 'loaded')).length
+  const base = 'Subilo acá si es uno para todos, o en cada persona si son individuales.'
+  return own > 0 ? `${base} ${own} de ${people.length} ya ${own === 1 ? 'tiene' : 'tienen'} el suyo.` : base
+}
+
+/**
+ * Una fila de documento: estado, archivo, vencimiento, subir / reemplazar y quitar. Con `fromCompany` el
+ * archivo que vale es el de la empresa: se puede abrir o subir uno propio, pero no tocar el de la empresa.
+ */
 export function DocRow({
   label,
   doc,
+  hint,
+  fromCompany = false,
   onPatch,
   onUpload,
   onOpen,
 }: {
   label: string
   doc: DocInfo
+  hint?: string
+  fromCompany?: boolean
   onPatch: (p: DocPatch) => Promise<void>
   onUpload: (f: File) => Promise<void>
   onOpen: () => Promise<void>
 }) {
   const [busy, setBusy] = useState(false)
+  const own = doc.has_file && !fromCompany
   const run = async (fn: () => Promise<void>) => {
     setBusy(true)
     await fn()
@@ -257,7 +274,9 @@ export function DocRow({
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[13px] font-medium text-[#0A0A0F]">{label}</span>
           <DocStatePill state={doc.state} />
+          {fromCompany && <span className="text-[11px] text-[#8A8A96]">con el de la empresa</span>}
         </div>
+        {hint && <p className="mt-0.5 text-[12px] text-[#8A8A96]">{hint}</p>}
         {doc.has_file && (
           <button
             type="button"
@@ -269,41 +288,34 @@ export function DocRow({
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-1.5 text-[12px] text-[#8A8A96]">
-          Vence
-          <input
-            type="date"
-            className="rounded-lg border border-black/10 px-2 py-1 text-[12px] text-[#0A0A0F]"
-            value={doc.expires_on ?? ''}
-            onChange={e => void run(() => onPatch({ expires_on: e.target.value || null }))}
-            disabled={busy}
-          />
-        </label>
+        {own && (
+          <label className="flex items-center gap-1.5 text-[12px] text-[#8A8A96]">
+            Vence
+            <input
+              type="date"
+              className="rounded-lg border border-black/10 px-2 py-1 text-[12px] text-[#0A0A0F]"
+              value={doc.expires_on ?? ''}
+              onChange={e => void run(() => onPatch({ expires_on: e.target.value || null }))}
+              disabled={busy}
+            />
+          </label>
+        )}
         <FilePickButton accept={DOC_ACCEPT} onFile={f => void run(() => onUpload(f))} loading={busy} variant="ghost">
-          <Upload size={13} aria-hidden /> {doc.has_file ? 'Reemplazar' : 'Subir'}
+          <Upload size={13} aria-hidden /> {fromCompany ? 'Subir propio' : doc.has_file ? 'Reemplazar' : 'Subir'}
         </FilePickButton>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void run(() => onPatch({ status: doc.status === 'approved' ? 'received' : 'approved' }))}
-          className={cn(
-            'inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[12px] font-semibold',
-            doc.status === 'approved' ? 'bg-green-600 text-white' : 'border border-green-200 text-green-700 hover:bg-green-50',
-          )}
-        >
-          <Check size={13} aria-hidden /> Aprobar
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void run(() => onPatch({ status: doc.status === 'rejected' ? 'received' : 'rejected' }))}
-          className={cn(
-            'inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[12px] font-semibold',
-            doc.status === 'rejected' ? 'bg-red-600 text-white' : 'border border-red-200 text-red-600 hover:bg-red-50',
-          )}
-        >
-          <X size={13} aria-hidden /> Rechazar
-        </button>
+        {own && (
+          <button
+            type="button"
+            disabled={busy}
+            aria-label={`Quitar ${label}`}
+            onClick={() => {
+              if (window.confirm(`¿Quitar el archivo de “${label}”?`)) void run(() => onPatch({ remove_file: true }))
+            }}
+            className="rounded-lg p-1.5 text-red-500 hover:bg-red-50"
+          >
+            <Trash2 size={14} />
+          </button>
+        )}
       </div>
     </li>
   )
@@ -332,11 +344,15 @@ function PeoplePanel({ contractor, onChanged }: { contractor: Contractor; onChan
   const [editing, setEditing] = useState<Person | 'new' | null>(null)
   const [filesOf, setFilesOf] = useState<string | null>(null)
   const [form, setForm] = useState<PersonForm>(personForm(undefined, []))
+  /** Archivos elegidos al agregar a alguien; se suben apenas se crea. */
+  const [staged, setStaged] = useState<Record<string, File>>({})
+  const [docsError, setDocsError] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
   const open = (p: Person | 'new') => {
     setForm(personForm(p === 'new' ? undefined : p, contractor.days))
+    setStaged({})
     setError('')
     setEditing(p)
   }
@@ -346,13 +362,28 @@ function PeoplePanel({ contractor, onChanged }: { contractor: Contractor; onChan
     setError('')
     const input: PersonInput = { ...form, insurance_type: form.insurance_type || null }
     const r = editing === 'new' ? await api.addPerson(contractor.id, input) : await api.updatePerson((editing as Person).id, input)
-    setSaving(false)
     if (!r.ok) {
+      setSaving(false)
       setError(r.error)
       return
     }
-    setEditing(null)
+    const failed: string[] = []
+    if (editing === 'new') {
+      for (const d of contractor.person_requirements) {
+        const file = staged[d.key]
+        if (!file) continue
+        const up = await api.uploadPersonDoc(r.data.person.id, d.key, file)
+        if (!up.ok) failed.push(`${d.label}: ${up.error}`)
+      }
+    }
     await onChanged()
+    setSaving(false)
+    setEditing(null)
+    if (failed.length > 0) {
+      // La persona ya quedó creada: se abren sus documentos para reintentar lo que no subió.
+      setDocsError(`Se agregó a ${r.data.person.full_name}, pero no se pudo subir: ${failed.join(' · ')}`)
+      setFilesOf(r.data.person.id)
+    }
   }
 
   const remove = async (p: Person) => {
@@ -383,7 +414,7 @@ function PeoplePanel({ contractor, onChanged }: { contractor: Contractor; onChan
                 <th className="px-3 py-2 font-medium">Puesto</th>
                 <th className="px-3 py-2 font-medium">Seguro</th>
                 <th className="px-3 py-2 font-medium">Días</th>
-                <th className="px-3 py-2 font-medium">Archivos</th>
+                <th className="px-3 py-2 font-medium">Documentos</th>
                 <th className="px-3 py-2" />
               </tr>
             </thead>
@@ -405,7 +436,13 @@ function PeoplePanel({ contractor, onChanged }: { contractor: Contractor; onChan
                     <DayChips days={p.days} />
                   </td>
                   <td className="px-3 py-2">
-                    <FilesButton count={p.files?.length ?? 0} onClick={() => setFilesOf(p.id)} label={p.full_name} />
+                    <PersonDocsButton
+                      person={p}
+                      onClick={() => {
+                        setDocsError('')
+                        setFilesOf(p.id)
+                      }}
+                    />
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 text-right">
                     <button type="button" aria-label={`Editar ${p.full_name}`} onClick={() => open(p)} className="rounded-lg p-1.5 text-[#55555F] hover:bg-gray-100">
@@ -422,8 +459,8 @@ function PeoplePanel({ contractor, onChanged }: { contractor: Contractor; onChan
         </div>
       )}
 
-      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'Agregar persona' : 'Editar persona'} className="max-w-lg">
-        <div className="space-y-4">
+      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'Agregar persona' : 'Editar persona'} className="max-w-xl">
+        <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <FieldLabel htmlFor="p-name">Apellido y nombre</FieldLabel>
@@ -470,6 +507,7 @@ function PeoplePanel({ contractor, onChanged }: { contractor: Contractor; onChan
             <FieldLabel htmlFor="p-notes" optional>Notas para el control</FieldLabel>
             <input id="p-notes" className={inputClass} value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} />
           </div>
+          {editing === 'new' && <StagedDocs contractor={contractor} value={staged} onChange={setStaged} disabled={saving} />}
         </div>
         <FormActions onCancel={() => setEditing(null)} onSave={() => void save()} saving={saving} error={error} />
       </Modal>
@@ -478,11 +516,138 @@ function PeoplePanel({ contractor, onChanged }: { contractor: Contractor; onChan
         api={api}
         subjectType="person"
         subject={people.find(p => p.id === filesOf) ?? null}
-        title={p => `Archivos de ${p.full_name}`}
+        title={p => `Documentos de ${p.full_name}`}
         onClose={() => setFilesOf(null)}
         onChanged={onChanged}
-      />
+      >
+        {p => <PersonDocs key={p.id} api={api} contractorId={contractor.id} person={p} initialError={docsError} onChanged={onChanged} />}
+      </FilesModal>
     </Panel>
+  )
+}
+
+/** Al agregar a alguien: elegir los archivos que se van a subir con la persona. Todos opcionales. */
+function StagedDocs({
+  contractor,
+  value,
+  onChange,
+  disabled,
+}: {
+  contractor: Contractor
+  value: Record<string, File>
+  onChange: (v: Record<string, File>) => void
+  disabled: boolean
+}) {
+  return (
+    <div className="border-t border-black/[0.06] pt-4">
+      <FieldLabel optional>Documentos</FieldLabel>
+      <p className="mb-2 text-[12px] text-[#8A8A96]">Podés subirlos ahora o después, desde la lista de personal.</p>
+      <ul className="divide-y divide-black/[0.06] rounded-xl border border-black/[0.07]">
+        {contractor.person_requirements.map(d => {
+          const file = value[d.key]
+          const covered = d.scope === 'either' && contractor.documents.some(x => x.key === d.key && x.state === 'loaded')
+          return (
+            <li key={d.key} className="flex flex-col gap-2 px-3.5 py-2.5 sm:flex-row sm:items-center">
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-medium text-[#0A0A0F]">{d.label}</p>
+                {file ? (
+                  <p className="truncate text-[12px] text-[#55555F]">{file.name}</p>
+                ) : covered ? (
+                  <p className="text-[12px] text-green-700">Ya está cubierto con el de la empresa</p>
+                ) : d.scope === 'either' ? (
+                  <p className="text-[12px] text-[#8A8A96]">Acá si es individual, o en la empresa si es uno para todos</p>
+                ) : null}
+              </div>
+              <div className="flex items-center gap-1">
+                <FilePickButton accept={DOC_ACCEPT} onFile={f => onChange({ ...value, [d.key]: f })} loading={disabled} variant="ghost">
+                  <Upload size={13} aria-hidden /> {file ? 'Cambiar' : covered ? 'Subir propio' : 'Elegir archivo'}
+                </FilePickButton>
+                {file && (
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    aria-label={`Quitar ${d.label}`}
+                    onClick={() => {
+                      const next = { ...value }
+                      delete next[d.key]
+                      onChange(next)
+                    }}
+                    className="rounded-lg p-1.5 text-[#55555F] hover:bg-gray-100"
+                  >
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
+/** Los documentos de una persona ya cargada. */
+function PersonDocs({
+  api,
+  contractorId,
+  person,
+  initialError,
+  onChanged,
+}: {
+  api: RosterApi
+  contractorId: string
+  person: Person
+  initialError: string
+  onChanged: () => Promise<void>
+}) {
+  const [error, setError] = useState(initialError)
+  const done = async (r: { ok: true } | { ok: false; error: string }) => {
+    setError(r.ok ? '' : r.error)
+    if (r.ok) await onChanged()
+  }
+  return (
+    <div className="mb-5 space-y-3">
+      <ErrorNote>{error}</ErrorNote>
+      <ul className="divide-y divide-black/[0.06] rounded-xl border border-black/[0.07]">
+        {person.documents.map(d => (
+          <DocRow
+            key={d.key}
+            label={d.label}
+            doc={d}
+            fromCompany={d.source === 'contractor'}
+            hint={d.scope === 'either' && !d.source ? 'Acá si es individual, o en la empresa si es uno para todos.' : undefined}
+            onPatch={async patch => done(await api.patchPersonDoc(person.id, d.key, patch))}
+            onUpload={async file => done(await api.uploadPersonDoc(person.id, d.key, file))}
+            onOpen={async () => {
+              const err = await openSignedFile(() =>
+                d.source === 'contractor' ? api.docUrl(contractorId, d.key) : api.personDocUrl(person.id, d.key),
+              )
+              setError(err ?? '')
+            }}
+          />
+        ))}
+      </ul>
+      <p className="pt-2 text-[12px] font-semibold uppercase tracking-wide text-[#8A8A96]">Otros archivos</p>
+    </div>
+  )
+}
+
+/** Cuántos documentos tiene al día una persona; abre la carga. */
+function PersonDocsButton({ person, onClick }: { person: Person; onClick: () => void }) {
+  const loaded = person.documents.filter(d => d.state === 'loaded').length
+  const total = person.documents.length
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`Documentos de ${person.full_name}: ${loaded} de ${total}`}
+      className={cn(
+        'inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[12px] font-semibold',
+        loaded === total ? 'bg-green-50 text-green-700 hover:bg-green-100' : 'bg-amber-50 text-amber-700 hover:bg-amber-100',
+      )}
+    >
+      <Paperclip size={12} aria-hidden /> {loaded}/{total}
+    </button>
   )
 }
 
@@ -510,6 +675,7 @@ function FilesModal<T extends { id: string; files?: Attachment[] }>({
   title,
   onClose,
   onChanged,
+  children,
 }: {
   api: RosterApi
   subjectType: 'person' | 'vehicle'
@@ -517,11 +683,16 @@ function FilesModal<T extends { id: string; files?: Attachment[] }>({
   title: (s: T) => string
   onClose: () => void
   onChanged: () => Promise<void>
+  /** Lo que va arriba de los adjuntos (los documentos de la persona). */
+  children?: (s: T) => React.ReactNode
 }) {
   return (
-    <Modal isOpen={subject !== null} onClose={onClose} title={subject ? title(subject) : ''} className="max-w-lg">
+    <Modal isOpen={subject !== null} onClose={onClose} title={subject ? title(subject) : ''} className={children ? 'max-w-2xl' : 'max-w-lg'}>
       {subject && (
-        <AttachmentsEditor api={api} subjectType={subjectType} subjectId={subject.id} files={subject.files ?? []} onChanged={onChanged} />
+        <div className="max-h-[70vh] overflow-y-auto pr-1">
+          {children?.(subject)}
+          <AttachmentsEditor api={api} subjectType={subjectType} subjectId={subject.id} files={subject.files ?? []} onChanged={onChanged} />
+        </div>
       )}
       <div className="mt-5 flex justify-end">
         <Btn variant="secondary" onClick={onClose}>

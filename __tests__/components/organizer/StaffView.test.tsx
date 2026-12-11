@@ -2,9 +2,12 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { StaffView } from '@/components/organizer/StaffView'
+import { browserFetch } from '@/lib/browserFetch'
 import { ORGANIZER_ZERO_TOOLS } from '@/lib/organizerStaffTools'
 import { fetchEventStaffList, inviteEventStaff } from '@/lib/organizerStaff'
 
+// La pantalla consulta el tipo de evento para saber qué permisos ofrecer.
+jest.mock('@/lib/browserFetch', () => ({ browserFetch: jest.fn() }))
 jest.mock('@/lib/organizerStaff', () => ({
   deleteEventStaff: jest.fn(),
   fetchEventStaffList: jest.fn(),
@@ -36,6 +39,10 @@ const staff = [
 beforeEach(() => {
   jest.clearAllMocks()
   ;(fetchEventStaffList as jest.Mock).mockResolvedValue({ ok: true, staff })
+  ;(browserFetch as jest.Mock).mockResolvedValue({
+    ok: true,
+    json: async () => ({ event: { modules: ['catalogo'], is_accreditation: false } }),
+  })
 })
 
 async function renderLoaded() {

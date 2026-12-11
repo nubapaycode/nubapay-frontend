@@ -22,14 +22,11 @@ export const KIND_LABEL: Record<ContractorKind, string> = {
   autonomous: 'Autónomo / monotributista',
 }
 
-export type DocStatus = 'missing' | 'received' | 'approved' | 'rejected'
-/** Estado efectivo: el cargado, o `expired` si pasó la fecha de vencimiento. */
-export type DocState = DocStatus | 'expired'
+/** Cargado, falta, o pasó su fecha de vencimiento. */
+export type DocState = 'missing' | 'loaded' | 'expired'
 export const DOC_STATE_LABEL: Record<DocState, string> = {
   missing: 'Falta',
-  received: 'Sin revisar',
-  approved: 'Aprobado',
-  rejected: 'Rechazado',
+  loaded: 'Cargado',
   expired: 'Vencido',
 }
 export const DOC_GROUP_LABEL: Record<string, string> = {
@@ -40,16 +37,21 @@ export const DOC_GROUP_LABEL: Record<string, string> = {
 }
 
 export type DocInfo = {
-  status: DocStatus
   state: DocState
   file_name: string | null
   has_file: boolean
   note: string | null
   expires_on: string | null
-  reviewed_at: string | null
 }
 
-export type ContractorDoc = DocInfo & { key: string; label: string; group: string }
+/** Dónde se sube: en la empresa, en cada persona, o en cualquiera de los dos. */
+export type DocScope = 'contractor' | 'person' | 'either'
+export type ContractorDoc = DocInfo & { key: string; label: string; group: string; scope: DocScope }
+/** `source`: de quién es el archivo que vale (null si falta). */
+export type PersonDoc = ContractorDoc & { source: 'person' | 'contractor' | null }
+
+/** Qué documentos se le piden a una persona nueva de la empresa (sin nada propio cargado). */
+export type PersonDocRequirement = Pick<ContractorDoc, 'key' | 'label' | 'scope'>
 
 /** Archivo adjunto opcional (para revisar; no cambia si está habilitado). */
 export type Attachment = {
@@ -67,7 +69,7 @@ export type Attachment = {
 export const ATTACHMENT_ACCEPT =
   'application/pdf,image/jpeg,image/png,image/webp,image/heic,.xlsx,.xls,.csv,.doc,.docx'
 
-export type DocsSummary = { total: number; approved: number; pending: number; problems: number; complete: boolean }
+export type DocsSummary = { total: number; loaded: number; complete: boolean }
 
 export type Person = {
   id: string
@@ -79,6 +81,7 @@ export type Person = {
   insurer: string | null
   /** Fechas (AAAA-MM-DD) en que vale su entrada; vacío = todos los días. */
   days: string[]
+  documents: PersonDoc[]
   blocked: boolean
   notes: string | null
   /** Solo en el detalle de la empresa y en el control. */
@@ -113,7 +116,10 @@ export type Contractor = {
   notes: string | null
   /** Fechas (AAAA-MM-DD) en que vale la entrada; se copian a cada persona/vehículo nuevo. */
   days: string[]
+  /** Los que se suben en la empresa (incluye los `either`). */
   documents: ContractorDoc[]
+  /** Lo que se le pide a cada persona. */
+  person_requirements: PersonDocRequirement[]
   docs_summary: DocsSummary
   counts: { people: number; vehicles: number }
   created_at: string | null
@@ -139,11 +145,11 @@ export type ContractorInput = Partial<
     | 'days'
   >
 >
-export type PersonInput = Partial<Omit<Person, 'id' | 'contractor_id' | 'files'>>
+export type PersonInput = Partial<Omit<Person, 'id' | 'contractor_id' | 'files' | 'documents'>>
 export type VehicleInput = Partial<Omit<Vehicle, 'id' | 'contractor_id' | 'insurance_doc' | 'files'>> & {
   insurance_doc?: DocPatch
 }
-export type DocPatch = { status?: DocStatus; note?: string | null; expires_on?: string | null }
+export type DocPatch = { note?: string | null; expires_on?: string | null; remove_file?: boolean }
 
 export type RosterTotals = { contractors: number; complete: number; people: number; vehicles: number }
 
@@ -155,7 +161,7 @@ export type LastAccess = { decision: 'allowed' | 'denied'; at: string | null; en
 
 type ContractorBrief = Pick<
   Contractor,
-  'id' | 'business_name' | 'cuit' | 'task' | 'kind' | 'risk_work' | 'gastronomic' | 'manager_name' | 'manager_phone' | 'documents' | 'docs_summary'
+  'id' | 'business_name' | 'cuit' | 'task' | 'kind' | 'risk_work' | 'gastronomic' | 'manager_name' | 'manager_phone' | 'documents'
 >
 
 export type CheckResult = {
@@ -239,6 +245,12 @@ export function rosterApi(eventId: string) {
     updatePerson: (pid: string, input: PersonInput) =>
       request<{ person: Person }>(p.person(pid), json('PATCH', input), 'No se pudieron guardar los cambios'),
     removePerson: (pid: string) => request<{ ok: true }>(p.person(pid), json('DELETE'), 'No se pudo eliminar'),
+    patchPersonDoc: (pid: string, key: string, patch: DocPatch) =>
+      request<{ person: Person }>(p.personDocument(pid, key), json('PATCH', patch), 'No se pudo actualizar el documento'),
+    uploadPersonDoc: (pid: string, key: string, file: File) =>
+      request<{ person: Person }>(p.personDocumentFile(pid, key), upload(file), 'No se pudo subir el archivo'),
+    personDocUrl: (pid: string, key: string) =>
+      request<{ url: string; file_name: string | null }>(p.personDocumentFile(pid, key), json('GET'), 'No se pudo abrir el archivo'),
     addVehicle: (cid: string, input: VehicleInput) =>
       request<{ vehicle: Vehicle }>(p.vehicles(cid), json('POST', input), 'No se pudo agregar el vehículo'),
     updateVehicle: (vid: string, input: VehicleInput) =>

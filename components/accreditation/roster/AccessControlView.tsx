@@ -229,6 +229,15 @@ function ResultCard({
   }
   const v = VERDICT[r.verdict]
   const c = r.contractor
+  const personId = r.type === 'person' ? r.person.id : ''
+  // Los de la persona (propios o cubiertos por la empresa) y los que son solo de la empresa.
+  const docs =
+    r.type === 'person'
+      ? [
+          ...r.person.documents.map(d => ({ ...d, fromCompany: d.source === 'contractor' })),
+          ...c.documents.filter(d => d.scope === 'contractor').map(d => ({ ...d, fromCompany: true })),
+        ]
+      : []
 
   const log = async (decision: 'allowed' | 'denied') => {
     setBusy(decision)
@@ -356,7 +365,7 @@ function ResultCard({
           </ul>
         )}
 
-        {r.type === 'person' && c.documents.length > 0 && (
+        {r.type === 'person' && docs.length > 0 && (
           <div>
             <button
               type="button"
@@ -364,17 +373,17 @@ function ResultCard({
               className="flex items-center gap-1 text-[13px] font-medium text-[#55555F] hover:text-[#0A0A0F]"
             >
               <ChevronDown size={14} className={cn('transition-transform', showDocs && 'rotate-180')} aria-hidden />
-              Documentación de la empresa ({c.docs_summary.approved}/{c.docs_summary.total} aprobados)
+              Documentación ({docs.filter(d => d.state === 'loaded').length}/{docs.length})
             </button>
             {showDocs && (
               <ul className="mt-2 space-y-1.5">
-                {c.documents.map(d => (
+                {docs.map(d => (
                   <li key={d.key} className="flex items-center justify-between gap-3 text-[13px]">
                     <span className="text-[#2A2A33]">
                       {d.has_file ? (
                         <button
                           type="button"
-                          onClick={() => void openFile(() => api.docUrl(c.id, d.key))}
+                          onClick={() => void openFile(() => (d.fromCompany ? api.docUrl(c.id, d.key) : api.personDocUrl(personId, d.key)))}
                           className="inline-flex items-center gap-1 text-left underline-offset-2 hover:underline"
                           title="Abrir para revisar"
                         >
@@ -383,6 +392,7 @@ function ResultCard({
                       ) : (
                         d.label
                       )}
+                      {d.fromCompany && <span className="text-[#8A8A96]"> · de la empresa</span>}
                       {d.expires_on && <span className="text-[#8A8A96]"> · vence {d.expires_on.split('-').reverse().join('/')}</span>}
                     </span>
                     <DocStatePill state={d.state} />
