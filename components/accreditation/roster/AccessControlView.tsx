@@ -1,0 +1,423 @@
+'use client'
+
+import { AlertTriangle, Ban, Car, CheckCircle2, ChevronDown, Clock, ExternalLink, Search, ShieldAlert, User, XCircle } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+
+import { Btn, ErrorNote } from '@/components/accreditation/ui'
+import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeading'
+import { Spinner } from '@/components/ui/Spinner'
+import {
+  KIND_LABEL,
+  formatDni,
+  openSignedFile,
+  rosterApi,
+  type AccessLogRow,
+  type CheckResponse,
+  type CheckResult,
+  type Verdict,
+} from '@/lib/accreditationRoster'
+import { cn } from '@/lib/utils'
+
+import { AttachmentList } from './Attachments'
+import { DayChips, DocStatePill } from './shared'
+
+const VERDICT: Record<Verdict, { label: string; box: string; icon: React.ReactNode }> = {
+  allowed: {
+    label: 'Habilitado',
+    box: 'border-green-200 bg-green-50 text-green-800',
+    icon: <CheckCircle2 size={28} aria-hidden />,
+  },
+  warning: {
+    label: 'Habilitado con observaciones',
+    box: 'border-amber-200 bg-amber-50 text-amber-800',
+    icon: <AlertTriangle size={28} aria-hidden />,
+  },
+  denied: {
+    label: 'No habilitado',
+    box: 'border-red-200 bg-red-50 text-red-800',
+    icon: <XCircle size={28} aria-hidden />,
+  },
+}
+
+function timeAgo(iso: string | null): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return ''
+  return new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(d)
+}
+
+/**
+ * Control de acceso en la puerta: se busca por DNI o patente (también por nombre) y se ve si la persona o el
+ * vehículo está habilitado hoy, con sus datos, su empresa y la documentación. Se puede registrar el ingreso.
+ * La usan el dueño (panel de acreditaciones) y el equipo con permiso de escáner (workspace del evento).
+ */
+export function AccessControlView({ eventId }: { eventId: string }) {
+  const api = useMemo(() => rosterApi(eventId), [eventId])
+  const [q, setQ] = useState('')
+  const [data, setData] = useState<CheckResponse | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [recent, setRecent] = useState<AccessLogRow[]>([])
+  const inputRef = useRef<HTMLInputElement>(null)
+  const seq = useRef(0)
+
+  const loadRecent = useCallback(async () => {
+    const r = await api.recent()
+    if (r.ok) setRecent(r.data.logs)
+  }, [api])
+
+  const search = useCallback(
+    async (query: string) => {
+      const id = ++seq.current
+      setLoading(true)
+      const r = await api.check(query.trim())
+      if (id !== seq.current) return
+      setLoading(false)
+      if (r.ok) {
+        setData(r.data)
+        setError('')
+      } else setError(r.error)
+    },
+    [api],
+  )
+
+  useEffect(() => {
+    // Sin búsqueda: trae solo qué etapa es hoy, y los últimos registros.
+    let cancelled = false
+    void api.check('').then(r => {
+      if (!cancelled && r.ok) setData(r.data)
+    })
+    void api.recent().then(r => {
+      if (!cancelled && r.ok) setRecent(r.data.logs)
+    })
+    inputRef.current?.focus()
+    return () => {
+      cancelled = true
+    }
+  }, [api])
+
+  useEffect(() => {
+    if (q.trim().length < 3) return
+    const t = setTimeout(() => void search(q), 300)
+    return () => clearTimeout(t)
+  }, [q, search])
+
+  const reset = () => {
+    setQ('')
+    inputRef.current?.focus()
+  }
+
+  const results = q.trim().length >= 3 ? (data?.results ?? []) : []
+  const exact = results.filter(r => r.exact)
+  const shown = exact.length > 0 ? exact : results
+
+  return (
+    <div className="mx-auto max-w-3xl">
+      <OrganizerToolHeading
+        title="Control de acceso"
+        description={
+          data?.phases_today.length
+            ? `Hoy: ${data.phases_today.map(p => p.label).join(' y ')}. Ingresá el DNI de la persona o la patente del vehículo.`
+            : 'Ingresá el DNI de la persona o la patente del vehículo.'
+        }
+      />
+
+      <form
+        onSubmit={e => {
+          e.preventDefault()
+          if (q.trim().length >= 3) void search(q)
+        }}
+        className="relative mb-5"
+      >
+        <Search size={20} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#A8A8B3]" aria-hidden />
+        <input
+          ref={inputRef}
+          value={q}
+          onChange={e => setQ(e.target.value)}
+          placeholder="DNI o patente"
+          aria-label="DNI o patente"
+          autoComplete="off"
+          autoCapitalize="characters"
+          className="w-full rounded-2xl border border-black/10 bg-white py-4 pl-12 pr-24 text-[20px] font-semibold tracking-wide text-[#0A0A0F] outline-none placeholder:font-normal placeholder:text-[#A8A8B3] focus:border-[#0A0A0F] focus:ring-4 focus:ring-black/5"
+        />
+        {q && (
+          <button
+            type="button"
+            onClick={reset}
+            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-xl px-3 py-1.5 text-[13px] font-medium text-[#55555F] hover:bg-gray-100"
+          >
+            Limpiar
+          </button>
+        )}
+      </form>
+
+      <ErrorNote>{error}</ErrorNote>
+
+      {q.trim().length >= 3 &&
+        (loading && !data?.results.length ? (
+          <div className="flex justify-center py-10">
+            <Spinner size="lg" className="text-gray-900" />
+          </div>
+        ) : shown.length === 0 && !loading ? (
+          <div className="flex items-center gap-4 rounded-2xl border border-red-200 bg-red-50 p-5 text-red-800">
+            <ShieldAlert size={28} aria-hidden />
+            <div>
+              <p className="text-[17px] font-semibold">No está en la nómina</p>
+              <p className="text-[13px]">No hay ninguna persona ni vehículo cargado con “{q.trim()}”. No tiene acreditación para ingresar.</p>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {shown.map(r => (
+              <ResultCard
+                key={r.type === 'person' ? r.person.id : r.vehicle.id}
+                result={r}
+                onLogged={async () => {
+                  await search(q)
+                  await loadRecent()
+                }}
+                api={api}
+              />
+            ))}
+          </div>
+        ))}
+
+      {recent.length > 0 && (
+        <div className="mt-10">
+          <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-[#8A8A96]">Últimos registros</p>
+          <ul className="divide-y divide-black/[0.06] rounded-2xl border border-black/[0.07] bg-white">
+            {recent.map(l => (
+              <li key={l.id} className="flex items-center gap-3 px-4 py-2.5 text-[13px]">
+                {l.decision === 'allowed' ? (
+                  <CheckCircle2 size={16} className="shrink-0 text-green-600" aria-label="Ingresó" />
+                ) : (
+                  <Ban size={16} className="shrink-0 text-red-600" aria-label="Rechazado" />
+                )}
+                <span className="min-w-0 flex-1 truncate">
+                  <span className="font-medium text-[#0A0A0F]">{l.label}</span>
+                  <span className="text-[#8A8A96]"> · {[l.detail, l.contractor].filter(Boolean).join(' · ')}</span>
+                </span>
+                <span className="shrink-0 text-[12px] text-[#8A8A96]">{timeAgo(l.at)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ResultCard({
+  result: r,
+  onLogged,
+  api,
+}: {
+  result: CheckResult
+  onLogged: () => Promise<void>
+  api: ReturnType<typeof rosterApi>
+}) {
+  const [busy, setBusy] = useState<'allowed' | 'denied' | null>(null)
+  const [error, setError] = useState('')
+  const [showDocs, setShowDocs] = useState(false)
+  const openFile = async (get: Parameters<typeof openSignedFile>[0]) => {
+    const err = await openSignedFile(get)
+    if (err) setError(err)
+  }
+  const v = VERDICT[r.verdict]
+  const c = r.contractor
+
+  const log = async (decision: 'allowed' | 'denied') => {
+    setBusy(decision)
+    setError('')
+    const res = await api.log({
+      subject_type: r.type,
+      subject_id: r.type === 'person' ? r.person.id : r.vehicle.id,
+      decision,
+    })
+    setBusy(null)
+    if (res.ok) await onLogged()
+    else setError(res.error)
+  }
+
+  return (
+    <article className="overflow-hidden rounded-2xl border border-black/[0.08] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+      <div className={cn('flex items-center gap-3 border-b px-5 py-4', v.box)}>
+        {v.icon}
+        <div>
+          <p className="text-[18px] font-bold leading-tight">{v.label}</p>
+          {r.last_access && (
+            <p className="mt-0.5 flex items-center gap-1 text-[12px] opacity-80">
+              <Clock size={12} aria-hidden />
+              {r.last_access.decision === 'allowed' ? 'Último ingreso' : 'Rechazado'} {timeAgo(r.last_access.at)}
+              {r.last_access.entries > 1 && ` · ${r.last_access.entries} ingresos`}
+            </p>
+          )}
+        </div>
+      </div>
+
+      <div className="space-y-4 p-5">
+        {r.type === 'person' ? (
+          <div className="flex items-start gap-3">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gray-100 text-[#55555F]">
+              <User size={20} aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[20px] font-semibold leading-tight text-[#0A0A0F]">{r.person.full_name}</p>
+              <p className="mt-0.5 text-[15px] tabular-nums text-[#55555F]">DNI {formatDni(r.person.dni)}</p>
+              {r.person.role && <p className="text-[13px] text-[#8A8A96]">{r.person.role}</p>}
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-start gap-3">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gray-100 text-[#55555F]">
+              <Car size={20} aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <p className="inline-block rounded-md border-2 border-[#0A0A0F] px-2.5 py-0.5 font-mono text-[20px] font-bold tracking-widest">{r.vehicle.plate}</p>
+              <p className="mt-1 text-[14px] text-[#55555F]">{[r.vehicle.brand_model, r.vehicle.color].filter(Boolean).join(' · ')}</p>
+            </div>
+          </div>
+        )}
+
+        <dl className="grid gap-x-6 gap-y-3 text-[13px] sm:grid-cols-2">
+          <div>
+            <dt className="text-[#8A8A96]">Empresa</dt>
+            <dd className="font-medium text-[#0A0A0F]">
+              {c.business_name}
+              {c.cuit && <span className="font-normal text-[#8A8A96]"> · CUIT {c.cuit}</span>}
+            </dd>
+            <dd className="text-[12px] text-[#8A8A96]">{[c.task, KIND_LABEL[c.kind]].filter(Boolean).join(' · ')}</dd>
+          </div>
+          <div>
+            <dt className="text-[#8A8A96]">Seguro</dt>
+            <dd className="font-medium text-[#0A0A0F]">
+              {r.type === 'person'
+                ? [r.person.insurance_type, r.person.insurer].filter(Boolean).join(' · ') || '—'
+                : r.vehicle.insurer || '—'}
+            </dd>
+            {r.type === 'vehicle' && r.vehicle.insurance_doc.has_file && (
+              <dd>
+                <button
+                  type="button"
+                  onClick={() => void openFile(() => api.vehicleInsuranceUrl(r.vehicle.id))}
+                  className="inline-flex items-center gap-1 text-[12px] text-[#55555F] underline-offset-2 hover:underline"
+                >
+                  Ver póliza <ExternalLink size={11} aria-hidden />
+                </button>
+              </dd>
+            )}
+          </div>
+          <div>
+            <dt className="mb-1 text-[#8A8A96]">Días autorizados</dt>
+            <dd>
+              <DayChips days={r.type === 'person' ? r.person.days : r.vehicle.days} size="lg" />
+            </dd>
+          </div>
+          {(c.manager_name || c.manager_phone) && (
+            <div>
+              <dt className="text-[#8A8A96]">Responsable de la empresa</dt>
+              <dd className="font-medium text-[#0A0A0F]">
+                {c.manager_name}
+                {c.manager_phone && (
+                  <a href={`tel:${c.manager_phone}`} className="ml-1 font-normal text-[#55555F] underline">
+                    {c.manager_phone}
+                  </a>
+                )}
+              </dd>
+            </div>
+          )}
+        </dl>
+
+        {(r.type === 'person' ? r.person.notes : r.vehicle.notes) && (
+          <p className="rounded-xl bg-gray-50 px-3.5 py-2.5 text-[13px] text-[#2A2A33]">
+            <span className="font-medium">Nota: </span>
+            {r.type === 'person' ? r.person.notes : r.vehicle.notes}
+          </p>
+        )}
+
+        {r.issues.length > 0 && (
+          <ul className="space-y-1.5">
+            {r.issues.map(i => (
+              <li
+                key={i.text}
+                className={cn(
+                  'flex items-start gap-2 rounded-xl px-3 py-2 text-[13px]',
+                  i.level === 'block' ? 'bg-red-50 text-red-800' : 'bg-amber-50 text-amber-800',
+                )}
+              >
+                {i.level === 'block' ? <XCircle size={15} className="mt-0.5 shrink-0" aria-hidden /> : <AlertTriangle size={15} className="mt-0.5 shrink-0" aria-hidden />}
+                {i.text}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {r.type === 'person' && c.documents.length > 0 && (
+          <div>
+            <button
+              type="button"
+              onClick={() => setShowDocs(s => !s)}
+              className="flex items-center gap-1 text-[13px] font-medium text-[#55555F] hover:text-[#0A0A0F]"
+            >
+              <ChevronDown size={14} className={cn('transition-transform', showDocs && 'rotate-180')} aria-hidden />
+              Documentación de la empresa ({c.docs_summary.approved}/{c.docs_summary.total} aprobados)
+            </button>
+            {showDocs && (
+              <ul className="mt-2 space-y-1.5">
+                {c.documents.map(d => (
+                  <li key={d.key} className="flex items-center justify-between gap-3 text-[13px]">
+                    <span className="text-[#2A2A33]">
+                      {d.has_file ? (
+                        <button
+                          type="button"
+                          onClick={() => void openFile(() => api.docUrl(c.id, d.key))}
+                          className="inline-flex items-center gap-1 text-left underline-offset-2 hover:underline"
+                          title="Abrir para revisar"
+                        >
+                          {d.label} <ExternalLink size={11} className="shrink-0 text-[#A8A8B3]" aria-hidden />
+                        </button>
+                      ) : (
+                        d.label
+                      )}
+                      {d.expires_on && <span className="text-[#8A8A96]"> · vence {d.expires_on.split('-').reverse().join('/')}</span>}
+                    </span>
+                    <DocStatePill state={d.state} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
+        {(r.files.length > 0 || r.contractor_files.length > 0) && (
+          <div className="space-y-2">
+            <p className="text-[13px] font-medium text-[#55555F]">Archivos para revisar</p>
+            <AttachmentList files={r.files} api={api} compact />
+            {r.contractor_files.length > 0 && (
+              <div>
+                <p className="mb-1 text-[12px] text-[#8A8A96]">De la empresa</p>
+                <AttachmentList files={r.contractor_files} api={api} compact />
+              </div>
+            )}
+          </div>
+        )}
+
+        <ErrorNote>{error}</ErrorNote>
+        <div className="flex flex-col gap-2 pt-1 sm:flex-row">
+          <Btn
+            className="flex-1 py-3 text-[15px]"
+            onClick={() => void log('allowed')}
+            loading={busy === 'allowed'}
+            disabled={busy !== null}
+            variant={r.verdict === 'denied' ? 'secondary' : 'primary'}
+          >
+            <CheckCircle2 size={16} aria-hidden /> {r.verdict === 'denied' ? 'Dejar pasar igual' : 'Registrar ingreso'}
+          </Btn>
+          <Btn className="flex-1 py-3 text-[15px]" variant="danger" onClick={() => void log('denied')} loading={busy === 'denied'} disabled={busy !== null}>
+            <Ban size={16} aria-hidden /> No permitir ingreso
+          </Btn>
+        </div>
+      </div>
+    </article>
+  )
+}

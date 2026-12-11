@@ -45,6 +45,8 @@ export type AccreditationConfig = {
   maps_url: string | null
   socials: Socials
   success_message: string | null
+  /** Días de cada etapa para el control de acceso (AAAA-MM-DD). */
+  access_phases?: Partial<Record<'setup' | 'event' | 'teardown', string[]>>
 }
 
 export type AccreditationCounts = { registered: number; checked_in: number }

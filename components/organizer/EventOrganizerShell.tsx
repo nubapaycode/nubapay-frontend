@@ -39,6 +39,8 @@ export function EventOrganizerShell({
     tools?: OrganizerStaffTools
     /** Módulos que ofrece el evento (los habilitados a su dueño). */
     modules?: string[]
+    /** Evento de acreditación: suma el control de acceso por DNI / patente. */
+    isAccreditation: boolean
   } | null>(null)
   const [notFound, setNotFound] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -68,6 +70,7 @@ export function EventOrganizerShell({
           hasMobbexCredentials: body.event.has_mobbex_credentials ?? false,
           tools: body.event.tools,
           modules: body.event.modules,
+          isAccreditation: body.event.is_accreditation ?? false,
         })
       }
     } catch {
@@ -266,6 +269,7 @@ export function EventOrganizerShell({
         workspaceMembership={eventMeta.membership}
         tools={tools}
         modules={eventMeta.modules}
+        isAccreditation={eventMeta.isAccreditation}
         onLogout={() => {
           clearAuthSession()
           router.replace('/')

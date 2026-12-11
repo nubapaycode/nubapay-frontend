@@ -178,6 +178,30 @@ export const accreditationPaths = {
     apiUrl(`/accreditation/events/${encodeURIComponent(id)}/attendees/${encodeURIComponent(registrationId)}/resend`),
 }
 
+/** Nómina de acreditación (empresas, personal, vehículos) y control de acceso por DNI / patente. */
+export const accreditationRosterPaths = (eventId: string) => {
+  const base = `/accreditation/events/${encodeURIComponent(eventId)}`
+  const e = encodeURIComponent
+  return {
+    contractors: (q?: string) => apiUrl(`${base}/contractors${q ? `?q=${e(q)}` : ''}`),
+    contractor: (cid: string) => apiUrl(`${base}/contractors/${e(cid)}`),
+    bulk: (cid: string) => apiUrl(`${base}/contractors/${e(cid)}/bulk`),
+    document: (cid: string, key: string) => apiUrl(`${base}/contractors/${e(cid)}/documents/${e(key)}`),
+    documentFile: (cid: string, key: string) => apiUrl(`${base}/contractors/${e(cid)}/documents/${e(key)}/file`),
+    people: (cid: string) => apiUrl(`${base}/contractors/${e(cid)}/people`),
+    person: (pid: string) => apiUrl(`${base}/people/${e(pid)}`),
+    vehicles: (cid: string) => apiUrl(`${base}/contractors/${e(cid)}/vehicles`),
+    vehicle: (vid: string) => apiUrl(`${base}/vehicles/${e(vid)}`),
+    vehicleInsuranceFile: (vid: string) => apiUrl(`${base}/vehicles/${e(vid)}/insurance/file`),
+    importPreview: () => apiUrl(`${base}/roster/import/preview`),
+    files: () => apiUrl(`${base}/files`),
+    file: (fid: string) => apiUrl(`${base}/files/${e(fid)}`),
+    check: (q: string) => apiUrl(`${base}/check?q=${e(q)}`),
+    checkLog: () => apiUrl(`${base}/check/log`),
+    checkRecent: () => apiUrl(`${base}/check/recent`),
+  }
+}
+
 /** Página pública de una acreditación (sin auth). */
 export const accreditationPublicPaths = {
   event: (slug: string) => apiUrl(`/public/accreditation/${encodeURIComponent(slug)}`),

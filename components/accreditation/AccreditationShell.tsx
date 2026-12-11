@@ -1,6 +1,6 @@
 'use client'
 
-import { CalendarDays, ClipboardList, Info, QrCode, Users, UsersRound } from 'lucide-react'
+import { CalendarDays, ClipboardList, HardHat, Info, QrCode, ShieldCheck, Users, UsersRound } from 'lucide-react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useMemo } from 'react'
 
@@ -20,8 +20,10 @@ function eventNav(eventId: string): NavItem[] {
   return [
     { href: `${base}/asistentes`, label: 'Asistentes', icon: icon(UsersRound), group: 'principal', showDesktop: true, mobileTabOrder: 0, shortcut: 'p' },
     { href: `${base}/escaner`, label: 'Escáner', icon: icon(QrCode, 20), group: 'principal', showDesktop: true, mobileFab: true, shortcut: 's' },
-    { href: `${base}/formulario`, label: 'Formulario', icon: icon(ClipboardList), group: 'ajustes', showDesktop: true, mobileTabOrder: 1 },
-    { href: `${base}/evento`, label: 'Evento', icon: icon(Info), group: 'ajustes', showDesktop: true, mobileTabOrder: 2, shortcut: 'a' },
+    { href: `${base}/personal`, label: 'Personal y vehículos', icon: icon(HardHat), group: 'principal', showDesktop: true, mobileTabOrder: 1 },
+    { href: `${base}/control`, label: 'Control de acceso', icon: icon(ShieldCheck), group: 'principal', showDesktop: true, mobileTabOrder: 2 },
+    { href: `${base}/formulario`, label: 'Formulario', icon: icon(ClipboardList), group: 'ajustes', showDesktop: true },
+    { href: `${base}/evento`, label: 'Evento', icon: icon(Info), group: 'ajustes', showDesktop: true, shortcut: 'a' },
     { href: `${base}/equipo`, label: 'Equipo', icon: icon(Users), group: 'ajustes', showDesktop: true, shortcut: 'e' },
   ]
 }

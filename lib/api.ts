@@ -31,6 +31,7 @@ export type LoginResponse = {
 export {
   accreditationPaths,
   accreditationPublicPaths,
+  accreditationRosterPaths,
   authPaths,
   catalogPaths,
   eventRequestPaths,
