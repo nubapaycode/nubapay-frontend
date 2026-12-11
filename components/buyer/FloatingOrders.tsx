@@ -27,7 +27,7 @@ export function FloatingOrders({ eventId, catalogSlug }: FloatingOrdersProps) {
       <button
         onClick={() => setOpen(true)}
         style={{ fontFamily: BUYER_FONT }}
-        className="fixed bottom-[88px] right-4 z-40 md:bottom-[72px] flex items-center gap-2 rounded-full bg-white border border-gray-200 shadow-lg px-4 py-2.5 text-[13px] font-semibold text-gray-900 hover:bg-gray-50 transition-colors"
+        className="fixed bottom-[88px] right-4 z-40 md:bottom-[80px] flex items-center gap-2 rounded-full bg-white border border-gray-200 shadow-lg px-4 py-2.5 text-[13px] font-semibold text-gray-900 hover:bg-gray-50 transition-colors"
       >
         <span className="flex items-center justify-center w-5 h-5 rounded-full bg-gray-900 text-white text-[10px] font-semibold">
           {orders.length}

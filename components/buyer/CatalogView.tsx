@@ -370,8 +370,8 @@ export function CatalogView({ event, catalogSlug }: CatalogViewProps) {
         </div>
       )}
 
-      {/* Productos */}
-      <div className="mx-auto max-w-5xl px-4 pb-10 pt-5 md:px-6">
+      {/* Productos. El padding de abajo deja lugar a la barra del carrito y al botón "Mis pedidos" (fijos). */}
+      <div className="mx-auto max-w-5xl px-4 pb-36 pt-5 md:px-6 md:pb-28">
         {/* Volver a la presentación de categorías: link discreto, fuera de la barra de filtros */}
         {hasGate && (
           <button

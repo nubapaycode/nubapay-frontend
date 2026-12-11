@@ -61,15 +61,26 @@ export function FloatingCart({ count, total, eventId, catalogSlug }: FloatingCar
         </button>
       </div>
 
-      {/* Desktop: floating pill */}
-      <button
-        type="button"
-        onClick={goCart}
-        className="fixed bottom-6 right-6 z-40 hidden items-center gap-2 rounded-full px-5 py-3 text-sm font-semibold shadow-lg transition-opacity hover:opacity-95 md:flex"
-        style={btnStyle}
+      {/* Desktop: barra fija abajo, alineada con el ancho del catálogo (una pastilla flotante tapaba la
+          última columna de productos al scrollear). */}
+      <div
+        className="fixed bottom-0 left-0 right-0 z-40 hidden border-t shadow-[0_-4px_24px_rgba(0,0,0,0.06)] md:block"
+        style={{ background: BUYER_COLORS.surface, borderColor: BUYER_COLORS.border }}
       >
-        <span>{label}</span>
-      </button>
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-6 py-3">
+          <p className="text-[15px] font-semibold tracking-tight" style={{ color: BUYER_COLORS.text, fontFamily: BUYER_FONT }}>
+            {label}
+          </p>
+          <button
+            type="button"
+            onClick={goCart}
+            className="rounded-full px-8 py-2.5 text-sm font-semibold transition-opacity hover:opacity-95"
+            style={btnStyle}
+          >
+            Ver carrito
+          </button>
+        </div>
+      </div>
     </>
   )
 }

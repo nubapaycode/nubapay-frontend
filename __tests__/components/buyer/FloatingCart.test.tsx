@@ -38,7 +38,8 @@ describe('FloatingCart', () => {
 
   it('navega al carrito del evento al hacer click en "Ver carrito"', async () => {
     render(<FloatingCart count={2} total={7000} eventId="mi-evento" />)
-    await userEvent.click(screen.getByRole('button', { name: /Ver carrito/ }))
+    // Hay un "Ver carrito" en la barra mobile y otro en la de desktop.
+    await userEvent.click(screen.getAllByRole('button', { name: /Ver carrito/ })[0])
     expect(mockPush).toHaveBeenCalledWith('/mi-evento/cart')
   })
 })
