@@ -193,9 +193,9 @@ export function EventOrganizerShell({
       escaner: 'scanner',
       pedidos: 'orders',
       escaneos: 'orders',
-      arrepentimientos: 'orders',
-      cortesias: 'orders',
-      clientes: 'orders',
+      arrepentimientos: 'payments',
+      cortesias: 'courtesies',
+      clientes: 'payments',
       'puntos-de-retiro': 'pickup_points',
       pagos: 'payments',
     }

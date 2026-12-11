@@ -1,6 +1,6 @@
 'use client'
 
-import { ClipboardList, HardHat, Plus, ShieldCheck, UsersRound } from 'lucide-react'
+import { ClipboardList, Gift, HardHat, Plus, ShieldCheck, UsersRound } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { FilterMenu } from '@/components/organizer/orders/FilterMenu'
@@ -113,12 +113,16 @@ type ToolOpt = {
 
 const ALL_TOOL_OPTS: ToolOpt[] = [
   { key: 'dashboard',     label: 'Dashboard / métricas', short: 'Dashboard',  Icon: IcDashboard     },
+  // Tienda, datos del evento, portada y cuentas de cobro (backend: can_manage_event).
+  { key: 'storefront',    label: 'Administración (tienda y datos del evento)', short: 'Administración', Icon: IcStorefront },
   { key: 'products',      label: 'Catálogo y promos',     short: 'Catálogo',   Icon: IcProducts      },
   { key: 'scanner',       label: 'Escáner QR',            short: 'Escáner',    Icon: IcScanner       },
   { key: 'orders',        label: 'Pedidos',               short: 'Pedidos',    Icon: IcOrders        },
   { key: 'pickup_points', label: 'Puntos de retiro',      short: 'Retiro',     Icon: IcPickupPoints  },
+  // Ya no se ofrece: Arrepentimientos va con Pagos. Se deja para mostrar a quien ya lo tenía.
   { key: 'regrets',       label: 'Arrepentimientos',      short: 'Arrepent.',  Icon: IcOrders        },
-  { key: 'payments',      label: 'Pagos',                 short: 'Pagos',      Icon: IcPayments      },
+  { key: 'payments',      label: 'Pagos (cobros, clientes y arrepentimientos)', short: 'Pagos', Icon: IcPayments },
+  { key: 'courtesies',    label: 'Cortesías',             short: 'Cortesías',  Icon: Gift            },
   // Solo en eventos de acreditación.
   { key: 'attendees',           label: 'Listado de asistentes', short: 'Asistentes', Icon: UsersRound },
   { key: 'access_control',      label: 'Control de acceso',     short: 'Control',    Icon: ShieldCheck },
@@ -129,7 +133,7 @@ const ALL_TOOL_OPTS: ToolOpt[] = [
 /** Herramientas que se pueden asignar (sin las apagadas en `lib/features.ts`). */
 const TOOL_OPTS = ALL_TOOL_OPTS.filter(t => PICKUP_POINTS_ENABLED || t.key !== 'pickup_points')
 // Mientras no se sabe el tipo de evento, no se ofrecen las de acreditación (sin `kind`, todo lo de siempre).
-const BASE_TOOL_KEYS = new Set(TOOL_OPTS.map(t => t.key).filter(k => !ACCREDITATION_STAFF_TOOLS.includes(k)))
+const BASE_TOOL_KEYS = new Set(TOOL_OPTS.map(t => t.key).filter(k => k !== 'regrets' && !ACCREDITATION_STAFF_TOOLS.includes(k)))
 
 /** Permisos que se ofrecen para el tipo de evento (sin saberlo todavía: los de siempre). */
 function toolsFor(kind: StaffEventKind | null): Set<StaffToolKey> {
@@ -154,7 +158,7 @@ const ROLE_TEMPLATES: RoleTemplate[] = [
   { role: 'Barra', hint: 'Despacha y escanea pedidos', tools: { orders: true, scanner: true }, needs: 'pickup_points' },
   { role: 'Producción', hint: 'Sigue ventas y pedidos', tools: { dashboard: true, orders: true, scanner: true } },
   { role: 'Control de acceso', hint: 'Verifica DNI y patentes en la puerta', tools: { access_control: true, scanner: true }, needs: 'access_control' },
-  { role: 'Administración', hint: 'Acceso a todo', tools: { dashboard: true, products: true, scanner: true, orders: true, pickup_points: true, regrets: true, payments: true, attendees: true, access_control: true, accreditation_admin: true, roster: true } },
+  { role: 'Administración', hint: 'Acceso a todo', tools: { dashboard: true, storefront: true, products: true, scanner: true, orders: true, pickup_points: true, payments: true, courtesies: true, attendees: true, access_control: true, accreditation_admin: true, roster: true } },
 ]
 
 function defaultTools(relevant: Set<StaffToolKey> | null = null): OrganizerStaffTools {

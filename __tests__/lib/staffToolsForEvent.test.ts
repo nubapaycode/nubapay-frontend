@@ -19,6 +19,12 @@ describe('relevantStaffTools', () => {
     expect(relevantStaffTools({ modules: ['catalogo', 'tickets'] })!.has('pickup_points')).toBe(true)
     expect(relevantStaffTools({ modules: ['parking'] })!.has('orders')).toBe(true)
   })
+  it('tienda es administración, arrepentimientos va con pagos y cortesías es aparte', () => {
+    const t = relevantStaffTools({ modules: ['catalogo'] })!
+    expect(t.has('storefront')).toBe(true)
+    expect(t.has('regrets')).toBe(false)
+    expect(t.has('courtesies')).toBe(true)
+  })
 })
 
 describe('productsToolLabel', () => {

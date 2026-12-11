@@ -17,7 +17,8 @@ export function relevantStaffTools(kind: StaffEventKind | null): Set<StaffToolKe
   if (!kind) return null
   // Acreditación: asistentes, escáner, control de acceso, administración y personal y vehículos.
   if (kind.isAccreditation) return new Set<StaffToolKey>(ACCREDITATION_STAFF_TOOLS)
-  const tools = new Set<StaffToolKey>(['dashboard', 'products', 'scanner', 'orders', 'regrets', 'payments'])
+  // Tienda (`storefront`) es Administración; Arrepentimientos va dentro de Pagos (no se ofrece aparte).
+  const tools = new Set<StaffToolKey>(['dashboard', 'storefront', 'products', 'scanner', 'orders', 'payments', 'courtesies'])
   if (hasModule(kind.modules, 'catalogo')) tools.add('pickup_points')
   return tools
 }

@@ -181,7 +181,7 @@ function navItems(basePath: string): NavItem[] {
       group: 'clientes',
       icon: icon(UserRound),
       showDesktop: true,
-      tool: 'orders',
+      tool: 'payments',
     },
     {
       // Entradas / parking sin cargo a nombre de alguien (con el permiso de pedidos).
@@ -190,7 +190,7 @@ function navItems(basePath: string): NavItem[] {
       group: 'clientes',
       icon: icon(Gift),
       showDesktop: true,
-      tool: 'orders',
+      tool: 'courtesies',
     },
     {
       // Junto al escáner: es lo que se opera en la entrada del estacionamiento.
@@ -219,7 +219,7 @@ function navItems(basePath: string): NavItem[] {
       group: 'clientes',
       icon: icon(Undo2),
       showDesktop: true,
-      tool: 'orders',
+      tool: 'payments',
     },
     {
       href: `${basePath}/avisos`,
