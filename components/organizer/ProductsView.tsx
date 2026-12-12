@@ -938,7 +938,7 @@ export function ProductsView({ eventId }: { eventId: string }) {
   }
 
   const salesLimitValue = salesLimit ? Number(salesLimit) : null
-  const editingSold = products.find(x => x.id === editingCatalogId)?.sold ?? null
+  const editingUsage = products.find(x => x.id === editingCatalogId)?.limit_usage ?? null
 
   const handleSaveProduct = async () => {
     if (!name.trim()) { setNameError(true); return }
@@ -1714,7 +1714,7 @@ export function ProductsView({ eventId }: { eventId: string }) {
                   <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: priceError ? '#EF4444' : '#9A9AA8', marginBottom: '6px', transition: 'color 0.15s' }}>Precio (ARS)</label>
                   <input type="number" value={price} onChange={e => { setPrice(e.target.value); setPriceError(false) }} placeholder="8000" style={{ width: '100%', borderRadius: '12px', border: priceError ? '1.5px solid #EF4444' : '1px solid rgba(0,0,0,0.1)', padding: '11px 14px', fontSize: '13px', color: '#0A0A0F', background: priceError ? '#FFF5F5' : '#FAFAFA', outline: 'none', boxSizing: 'border-box', transition: 'border-color 0.15s, background 0.15s' }} disabled={saving || imageUploading} />
                 </div>
-                <SalesLimitField value={salesLimit} onChange={setSalesLimit} sold={editingSold} disabled={saving || imageUploading} />
+                <SalesLimitField value={salesLimit} onChange={setSalesLimit} usage={editingUsage} disabled={saving || imageUploading} />
                 <div>
                   <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#9A9AA8', marginBottom: '6px' }}>Categoría</label>
                   <NubaSelect
@@ -1863,7 +1863,7 @@ export function ProductsView({ eventId }: { eventId: string }) {
                 }}
               />
               <input type="text" value={comboDesc} onChange={e => setComboDesc(e.target.value)} placeholder="Descripción (opcional)" className={inputClass} disabled={saving || imageUploading} />
-              <SalesLimitField isCombo value={salesLimit} onChange={setSalesLimit} sold={editingSold} disabled={saving || imageUploading} />
+              <SalesLimitField isCombo value={salesLimit} onChange={setSalesLimit} usage={editingUsage} disabled={saving || imageUploading} />
             </section>
 
             <section>

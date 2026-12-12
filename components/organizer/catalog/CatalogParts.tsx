@@ -239,7 +239,7 @@ export function CatalogItemRow({
           )}
           {item.sales_limit != null && (
             <p className="mt-0.5 text-[12px] tabular-nums text-gray-500">
-              {formatCount(item.sold ?? 0)} de {formatCount(item.sales_limit)} vendidas
+              {limitUsageText(item.limit_usage ?? null, item.sales_limit)}
             </p>
           )}
           {/* Celular: precio y acciones debajo del nombre, así el nombre usa todo el ancho. */}
@@ -261,18 +261,32 @@ export function CatalogItemRow({
   )
 }
 
+type LimitUsage = NonNullable<WorkspaceProduct['limit_usage']>
+
+/** "43 de 100 vendidas", o el desglose si el tope también lo ocupan combos o pedidos sin cobrar. */
+export function limitUsageText(usage: LimitUsage | null, limit: number): string {
+  const { sold, pending, in_combos: inCombos } = usage ?? { sold: 0, pending: 0, in_combos: 0 }
+  if (!pending && !inCombos) return `${formatCount(sold)} de ${formatCount(limit)} vendidas`
+  const parts = [
+    `${formatCount(sold)} vendidas`,
+    inCombos ? `${formatCount(inCombos)} en combos` : '',
+    pending ? `${formatCount(pending)} sin cobrar` : '',
+  ].filter(Boolean)
+  return `${parts.join(' + ')} · ${formatCount(sold + pending + inCombos)} de ${formatCount(limit)}`
+}
+
 /** Campo "Tope de venta" de productos y combos (vacío = sin tope). */
 export function SalesLimitField({
   value,
   onChange,
-  sold,
+  usage,
   isCombo,
   disabled,
 }: {
   value: string
   onChange: (value: string) => void
-  /** Vendidas hasta ahora, si ya tenía tope. */
-  sold: number | null
+  /** Lo usado hasta ahora, si ya tenía tope. */
+  usage: LimitUsage | null
   isCombo?: boolean
   disabled?: boolean
 }) {
@@ -292,7 +306,8 @@ export function SalesLimitField({
         className="w-full rounded-xl border border-black/10 bg-[#FAFAFA] px-3.5 py-[11px] text-[13px] text-[#0A0A0F] outline-none"
       />
       <p className="mt-1.5 text-[11px] text-gray-500">
-        {sold != null && value ? `Van ${formatCount(sold)} vendidas. ` : ''}Al llegar a esta cantidad se pausa la venta.{isCombo ? '' : ' Incluye lo vendido dentro de combos.'}
+        {usage && Number(value) > 0 ? `${limitUsageText(usage, Number(value))}. ` : ''}Al llegar a esta cantidad se pausa la venta. Cuenta también
+        {isCombo ? '' : ' lo vendido dentro de combos,'} el efectivo sin retirar y los pagos en curso.
       </p>
     </div>
   )

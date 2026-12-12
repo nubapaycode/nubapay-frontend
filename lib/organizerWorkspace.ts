@@ -24,8 +24,11 @@ export type WorkspaceProduct = {
   image_url: string | null
   /** Tope de venta; `null` = sin tope. */
   sales_limit?: number | null
-  /** Vendidas (con las reservas en curso). Solo si tiene tope. */
-  sold?: number | null
+  /**
+   * Qué ocupa el tope (solo si tiene): `sold` = vendidas sueltas y cobradas, el número del dashboard;
+   * `pending` = efectivo sin retirar o pago en curso; `in_combos` = vendidas dentro de combos.
+   */
+  limit_usage?: { sold: number; pending: number; in_combos: number } | null
   /** Producto que llegó a su tope y pausó la venta: este mismo o, en un combo, uno de los suyos. */
   paused_by?: string | null
   combo_lines: { product_id: string; quantity: number; name: string }[]
