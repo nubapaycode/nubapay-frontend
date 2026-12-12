@@ -1,6 +1,6 @@
 'use client'
 
-import { Check, ChevronDown, ChevronUp, Copy, Link2, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronUp, Copy, Link2, Loader2, Mail, MessageCircle, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { Money } from '@/components/organizer/dashboard/AnimatedNumber'
@@ -81,6 +81,7 @@ export function OrderDetailSheet({
   onNext,
   onCancelOrder,
   onMarkPaid,
+  onResendQr,
 }: {
   order: Order
   onClose: () => void
@@ -89,6 +90,8 @@ export function OrderDetailSheet({
   onCancelOrder: (order: Order) => Promise<{ ok: true } | { ok: false; error: string }>
   /** Solo se pasa al organizador (dueño) del evento: aprueba el pago a mano y envía el mail con el QR. */
   onMarkPaid?: (order: Order, reason: string) => Promise<{ ok: true } | { ok: false; error: string }>
+  /** Reenvía el QR al comprador por mail o WhatsApp (`sentTo` = a dónde salió). */
+  onResendQr?: (order: Order, channel: 'email' | 'whatsapp') => Promise<{ ok: true; sentTo: string } | { ok: false; error: string }>
 }) {
   const [cancelStage, setCancelStage] = useState<'none' | 'first' | 'second'>('none')
   const [cancelling, setCancelling] = useState(false)
@@ -98,6 +101,8 @@ export function OrderDetailSheet({
   const [payReason, setPayReason] = useState('')
   const [paying, setPaying] = useState(false)
   const [payError, setPayError] = useState('')
+  const [resending, setResending] = useState<'email' | 'whatsapp' | null>(null)
+  const [resendResult, setResendResult] = useState<{ ok: boolean; text: string } | null>(null)
   // Al pasar a otro pedido con ↑/↓ se descarta una cancelación a medio confirmar.
   const [stageOrderId, setStageOrderId] = useState(order.id)
   if (stageOrderId !== order.id) {
@@ -107,6 +112,8 @@ export function OrderDetailSheet({
     setPayOpen(false)
     setPayReason('')
     setPayError('')
+    setResending(null)
+    setResendResult(null)
   }
 
   // Esc cierra; ↑/↓ o K/J pasan al pedido anterior/siguiente de la lista (como en Mercury / Linear).
@@ -133,6 +140,24 @@ export function OrderDetailSheet({
   const payColor = PAYMENT_CONFIG.find(p => p.key === order.paymentMethod)?.color
   const canCancel = order.status !== 'cancelled' && order.status !== 'delivered'
   const canMarkPaid = Boolean(onMarkPaid) && order.paymentStatus !== 'approved' && canCancel
+
+  const canResend = Boolean(onResendQr) && order.paymentStatus === 'approved' && order.status !== 'cancelled'
+
+  const resendQr = async (channel: 'email' | 'whatsapp') => {
+    if (!onResendQr) return
+    const forOrder = order.id
+    setResending(channel)
+    setResendResult(null)
+    const res = await onResendQr(order, channel)
+    // Si mientras tanto se pasó a otro pedido, el resultado ya no corresponde a este.
+    if (forOrder !== order.id) return
+    setResending(null)
+    setResendResult(
+      res.ok
+        ? { ok: true, text: channel === 'email' ? `Mail enviado a ${res.sentTo || 'el comprador'}` : 'WhatsApp enviado al comprador' }
+        : { ok: false, text: res.error },
+    )
+  }
 
   const confirmMarkPaid = async () => {
     if (!onMarkPaid) return
@@ -352,6 +377,49 @@ export function OrderDetailSheet({
               )}
             </div>
           </section>
+
+          {/* Reenviar el QR al comprador */}
+          {canResend && (
+            <section className="border-t border-gray-100 px-5 py-4">
+              <h3 className="mb-2 text-[12px] font-semibold text-gray-900">Reenviar QR al comprador</h3>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => void resendQr('email')}
+                  disabled={resending !== null || !order.customerEmail}
+                  title={order.customerEmail ? `Mandar el mail con el QR a ${order.customerEmail}` : 'El pedido no tiene email'}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-[13px] font-semibold text-gray-700 transition-colors enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {resending === 'email' ? <Loader2 size={14} className="animate-spin" /> : <Mail size={14} strokeWidth={1.75} />}
+                  Email
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void resendQr('whatsapp')}
+                  disabled={resending !== null || !order.whatsappOptIn}
+                  title={order.whatsappOptIn ? 'Mandar el QR por WhatsApp' : 'El comprador no pidió recibir el QR por WhatsApp'}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-[13px] font-semibold text-gray-700 transition-colors enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {resending === 'whatsapp' ? <Loader2 size={14} className="animate-spin" /> : <MessageCircle size={14} strokeWidth={1.75} />}
+                  WhatsApp
+                </button>
+              </div>
+              {resendResult && (
+                <p role="status" className={cn('mt-2 text-[12px]', resendResult.ok ? 'text-emerald-700' : 'text-red-600')}>
+                  {resendResult.text}
+                </p>
+              )}
+              {(!order.customerEmail || !order.whatsappOptIn) && (
+                <p className="mt-2 text-[11px] text-gray-400">
+                  {!order.customerEmail && !order.whatsappOptIn
+                    ? 'El pedido no tiene email y el comprador no pidió el QR por WhatsApp.'
+                    : !order.customerEmail
+                      ? 'El pedido no tiene email del comprador.'
+                      : 'El comprador no pidió recibir el QR por WhatsApp.'}
+                </p>
+              )}
+            </section>
+          )}
 
           {/* Marcar como pagada (solo el organizador del evento) */}
           {canMarkPaid && (

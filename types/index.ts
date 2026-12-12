@@ -93,6 +93,8 @@ export interface Order {
   /** Evento del pedido; solo viene en la vista de todo un estacionamiento. */
   eventName?: string | null
   vehiclePlate?: string | null
+  /** El comprador aceptó recibir su QR por WhatsApp (y hay número): habilita reenviarlo por ahí. */
+  whatsappOptIn?: boolean
   items: CartItem[]
   total: number
   status: OrderStatus

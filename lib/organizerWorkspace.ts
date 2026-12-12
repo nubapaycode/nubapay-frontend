@@ -435,6 +435,25 @@ export async function markOrderPaid(
   }
 }
 
+/** Reenvía al comprador el QR de un pedido pagado, por mail o por WhatsApp. `sentTo` es el destino al que salió. */
+export async function resendOrderQr(
+  eventId: string,
+  orderId: string,
+  channel: 'email' | 'whatsapp',
+): Promise<{ ok: true; sentTo: string } | { ok: false; error: string }> {
+  try {
+    const res = await browserFetch(workspacePath(eventId, `orders/${orderId}/resend-qr-${channel}`), {
+      method: 'POST',
+      headers: authHeadersJson(),
+    })
+    const body = (await res.json().catch(() => ({}))) as { error?: string; sent_to?: string }
+    if (!res.ok) return { ok: false, error: body.error ?? 'No se pudo reenviar el QR' }
+    return { ok: true, sentTo: body.sent_to ?? '' }
+  } catch {
+    return { ok: false, error: 'No se pudo conectar con el servidor' }
+  }
+}
+
 export type RegretStatus = 'pending' | 'resolved'
 
 export type WorkspaceRegret = {

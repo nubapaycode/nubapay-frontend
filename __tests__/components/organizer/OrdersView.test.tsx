@@ -7,6 +7,7 @@ import {
   fetchWorkspaceOrder,
   fetchWorkspaceOrders,
   patchOrderStatus,
+  resendOrderQr,
 } from '@/lib/organizerWorkspace'
 
 jest.mock('@/lib/organizerWorkspace', () => ({
@@ -15,6 +16,7 @@ jest.mock('@/lib/organizerWorkspace', () => ({
   fetchWorkspaceOrder: jest.fn(),
   fetchAllCategories: jest.fn(),
   patchOrderStatus: jest.fn(),
+  resendOrderQr: jest.fn(),
 }))
 
 jest.mock('@/components/organizer/ProductScanSummaryView', () => ({
@@ -146,6 +148,47 @@ describe('OrdersView', () => {
 
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('reenvía el QR por mail desde el panel y deja WhatsApp apagado si el comprador no lo pidió', async () => {
+    jest.mocked(resendOrderQr).mockResolvedValue({ ok: true, sentTo: 'test@example.com' })
+    await renderLoaded()
+    await userEvent.click(screen.getByRole('button', { name: 'Ver detalle del pedido #1' }))
+    const sheet = screen.getByRole('dialog', { name: 'Pedido #1' })
+    expect(within(sheet).getByRole('button', { name: /WhatsApp/ })).toBeDisabled()
+    await userEvent.click(within(sheet).getByRole('button', { name: /Email/ }))
+    expect(resendOrderQr).toHaveBeenCalledWith('demo-event', mockOrderPending.id, 'email')
+    expect(await within(sheet).findByText('Mail enviado a test@example.com')).toBeInTheDocument()
+  })
+
+  it('reenvía el QR por WhatsApp si el comprador lo aceptó y muestra el error del servidor', async () => {
+    jest.mocked(fetchWorkspaceOrders).mockResolvedValue({
+      ok: true,
+      orders: [{ ...mockOrderPending, whatsappOptIn: true }],
+      pagination: { page: 1, page_size: 20, total: 1 },
+      statusCounts: { unredeemed: 1, partially_delivered: 0, delivered: 0, cancelled: 0 },
+      summary: { revenue: 200, units: 2, redeemed_units: 1 },
+    })
+    jest.mocked(resendOrderQr).mockResolvedValue({ ok: false, error: 'Ya se reenvió hace un momento' })
+    await renderLoaded()
+    await userEvent.click(screen.getByRole('button', { name: 'Ver detalle del pedido #1' }))
+    const sheet = screen.getByRole('dialog', { name: 'Pedido #1' })
+    await userEvent.click(within(sheet).getByRole('button', { name: /WhatsApp/ }))
+    expect(resendOrderQr).toHaveBeenCalledWith('demo-event', mockOrderPending.id, 'whatsapp')
+    expect(await within(sheet).findByText('Ya se reenvió hace un momento')).toBeInTheDocument()
+  })
+
+  it('no ofrece reenviar el QR de un pedido sin pagar', async () => {
+    jest.mocked(fetchWorkspaceOrders).mockResolvedValue({
+      ok: true,
+      orders: [{ ...mockOrderPending, paymentStatus: 'pending' }],
+      pagination: { page: 1, page_size: 20, total: 1 },
+      statusCounts: { unredeemed: 1, partially_delivered: 0, delivered: 0, cancelled: 0 },
+      summary: { revenue: 0, units: 2, redeemed_units: 0 },
+    })
+    await renderLoaded()
+    await userEvent.click(screen.getByRole('button', { name: 'Ver detalle del pedido #1' }))
+    expect(screen.queryByText('Reenviar QR al comprador')).not.toBeInTheDocument()
   })
 
   it('abre un pedido enlazado que no está en la página', async () => {

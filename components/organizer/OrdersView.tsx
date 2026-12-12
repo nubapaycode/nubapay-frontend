@@ -30,6 +30,7 @@ import {
   fetchWorkspaceOrders,
   markOrderPaid,
   patchOrderStatus,
+  resendOrderQr,
 } from '@/lib/organizerWorkspace'
 import type {
   DashboardPaymentKey,
@@ -379,6 +380,11 @@ export function OrdersView({
       return { ok: true as const }
     },
     [eventId, load],
+  )
+
+  const handleResendQr = useCallback(
+    (order: Order, channel: 'email' | 'whatsapp') => resendOrderQr(eventId, order.id, channel),
+    [eventId],
   )
 
   const totalAll = statusCounts
@@ -816,6 +822,7 @@ export function OrdersView({
           onNext={selectedIndex >= 0 && selectedIndex < orders.length - 1 ? () => setSelectedId(orders[selectedIndex + 1].id) : undefined}
           onCancelOrder={handleCancelOrder}
           onMarkPaid={isOwner ? handleMarkPaid : undefined}
+          onResendQr={handleResendQr}
         />
       )}
     </div>
