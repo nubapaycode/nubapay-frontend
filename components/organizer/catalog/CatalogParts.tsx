@@ -214,9 +214,9 @@ export function CatalogItemRow({
             {item.is_active && item.paused_by && (
               <span
                 className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700"
-                title={item.paused_by === item.name ? 'Llegó al tope: no se vende más. Subí el tope para volver a vender.' : `${item.paused_by} llegó a su tope de venta`}
+                title={item.paused_by === item.name ? 'Llegó al tope. En la tienda se ve como Agotado; con el interruptor lo ocultás.' : `${item.paused_by} llegó a su tope. En la tienda este combo se ve como Agotado.`}
               >
-                {item.paused_by === item.name ? 'Tope alcanzado' : `Pausado: se agotó ${item.paused_by}`}
+                {item.paused_by === item.name ? 'Agotado' : `Agotado: falta ${item.paused_by}`}
               </span>
             )}
             {promoActive && (
@@ -306,7 +306,7 @@ export function SalesLimitField({
         className="w-full rounded-xl border border-black/10 bg-[#FAFAFA] px-3.5 py-[11px] text-[13px] text-[#0A0A0F] outline-none"
       />
       <p className="mt-1.5 text-[11px] text-gray-500">
-        {usage && Number(value) > 0 ? `${limitUsageText(usage, Number(value))}. ` : ''}Al llegar a esta cantidad se pausa la venta. Cuenta también
+        {usage && Number(value) > 0 ? `${limitUsageText(usage, Number(value))}. ` : ''}Al llegar a esta cantidad se muestra como Agotado en la tienda. Cuenta también
         {isCombo ? '' : ' lo vendido dentro de combos,'} el efectivo sin retirar y los pagos en curso.
       </p>
     </div>
