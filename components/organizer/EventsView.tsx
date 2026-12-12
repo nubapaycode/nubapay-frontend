@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowLeft, Eye, EyeOff } from 'lucide-react'
+import { ArrowLeft, CircleCheck, Eye, EyeOff, History, RotateCcw } from 'lucide-react'
 import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 
@@ -34,6 +34,9 @@ const inputStyle: React.CSSProperties = {
 const STATUS_LABEL: Record<string, string> = {
   draft: 'Borrador',
   active: 'Activo',
+  paused: 'Pausado',
+  finished: 'Finalizado',
+  cancelled: 'Cancelado',
   closed: 'Cerrado',
   archived: 'Archivado',
 }
@@ -41,6 +44,7 @@ const STATUS_LABEL: Record<string, string> = {
 const STATUS_COLOR: Record<string, { bg: string; color: string }> = {
   draft:    { bg: 'rgba(0,0,0,0.05)',          color: '#9A9AA8' },
   active:   { bg: 'rgba(34,197,94,0.1)',       color: '#16A34A' },
+  finished: { bg: 'rgba(0,0,0,0.05)',          color: '#6B6B7A' },
   closed:   { bg: 'rgba(239,68,68,0.08)',      color: '#DC2626' },
   archived: { bg: 'rgba(0,0,0,0.05)',          color: '#9A9AA8' },
 }
@@ -63,27 +67,36 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
   const [eventToDelete, setEventToDelete] = useState<OrganizerEventRow | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState('')
-  /** Lista de eventos ocultos (botón "Eventos ocultos") en vez de la normal. */
-  const [showHidden, setShowHidden] = useState(false)
+  /** Lista visible: la principal, los finalizados (para todo el equipo) o los que ocultó este usuario. */
+  const [view, setView] = useState<'main' | 'past' | 'hidden'>('main')
+  const showHidden = view === 'hidden'
+  const showPast = view === 'past'
   const [hiddenCount, setHiddenCount] = useState(0)
+  const [pastCount, setPastCount] = useState(0)
+  /** Evento a finalizar (desde la lista principal) o a reabrir (desde los anteriores). */
+  const [eventToFinish, setEventToFinish] = useState<OrganizerEventRow | null>(null)
+  const [finishing, setFinishing] = useState(false)
+  const [finishError, setFinishError] = useState('')
   const [togglingId, setTogglingId] = useState<string | null>(null)
 
   const loadEvents = useCallback(async () => {
     setListError('')
     try {
-      const res = await browserFetch(eventsPaths.list({ page: listPage, page_size: LIST_PAGE_SIZE, hidden: showHidden }), {
+      const res = await browserFetch(eventsPaths.list({ page: listPage, page_size: LIST_PAGE_SIZE, hidden: showHidden, past: showHidden ? undefined : showPast }), {
         headers: authHeadersJson(),
       })
       const body = (await res.json()) as {
         events?: OrganizerEventRow[]
         pagination?: { page: number; page_size: number; total: number }
         hidden_count?: number
+        past_count?: number
         error?: string
       }
       if (!res.ok) { setListError(body.error ?? 'No se pudieron cargar los eventos'); return }
       const rows = body.events ?? []
       setEvents(rows)
       setHiddenCount(body.hidden_count ?? 0)
+      setPastCount(body.past_count ?? 0)
       const p = body.pagination
       setListPagination(p && typeof p.total === 'number' ? p : { page: listPage, page_size: LIST_PAGE_SIZE, total: rows.length })
     } catch {
@@ -91,7 +104,7 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
     } finally {
       setLoading(false)
     }
-  }, [listPage, refreshNonce, showHidden])
+  }, [listPage, refreshNonce, showHidden, showPast])
 
   useEffect(() => { setLoading(true); loadEvents() }, [loadEvents])
 
@@ -137,8 +150,8 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
     }
   }
 
-  const switchList = (hidden: boolean) => {
-    setShowHidden(hidden)
+  const switchList = (next: 'main' | 'past' | 'hidden') => {
+    setView(next)
     setListPage(1)
   }
 
@@ -165,6 +178,40 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
     } finally {
       setTogglingId(null)
     }
+  }
+
+  const reopening = eventToFinish?.status === 'finished'
+
+  /** Finaliza el evento (pasa a "Eventos anteriores" para todo el equipo) o lo reabre. Solo el organizador. */
+  const handleFinish = async () => {
+    if (!eventToFinish) return
+    setFinishing(true)
+    setFinishError('')
+    try {
+      const res = await browserFetch(eventsPaths.detail(eventToFinish.id), {
+        method: 'PATCH',
+        headers: authHeadersJson(),
+        body: JSON.stringify({ status: reopening ? 'active' : 'finished' }),
+      })
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string }
+        setFinishError(body.error ?? 'No se pudo guardar el cambio')
+        return
+      }
+      setEventToFinish(null)
+      if (events.length === 1 && listPage > 1) setListPage(p => p - 1)
+      else setRefreshNonce(n => n + 1)
+    } catch {
+      setFinishError('Error de red. Verificá tu conexión.')
+    } finally {
+      setFinishing(false)
+    }
+  }
+
+  const closeFinishModal = () => {
+    if (finishing) return
+    setEventToFinish(null)
+    setFinishError('')
   }
 
   const closeDeleteModal = () => {
@@ -218,22 +265,24 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
 
       {/* Header */}
       <OrganizerToolHeading
-        title={showHidden ? 'Eventos ocultos' : 'Mis eventos'}
+        title={showHidden ? 'Eventos ocultos' : showPast ? 'Eventos anteriores' : 'Mis eventos'}
         description={
           showHidden
             ? 'Los ocultaste de tu lista. Siguen funcionando igual; podés volver a mostrarlos cuando quieras.'
+            : showPast
+            ? 'Los que el organizador marcó como finalizados. Podés entrar a ver sus pedidos y métricas.'
             : 'Cada evento tiene su propio panel: métricas, catálogo, pedidos y escáner.'
         }
         actions={
-          showHidden ? (
+          view !== 'main' ? (
             <button
               type="button"
-              onClick={() => switchList(false)}
+              onClick={() => switchList('main')}
               className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white px-4 py-2 text-[13px] font-semibold text-[#0A0A0F] transition-colors hover:bg-gray-50"
             >
               <ArrowLeft size={14} aria-hidden /> Mis eventos
             </button>
-          ) : canCreateEvents && !loading && (listPagination.total > 0 || hiddenCount > 0) ? (
+          ) : canCreateEvents && !loading && (listPagination.total > 0 || hiddenCount > 0 || pastCount > 0) ? (
           <button
             type="button"
             data-tour="new-event-btn"
@@ -263,15 +312,17 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
             <div key={i} className="nb-skeleton" style={{ height: '76px', borderRadius: '16px' }} />
           ))}
         </div>
-      ) : listPagination.total === 0 && (showHidden || hiddenCount > 0) ? (
+      ) : listPagination.total === 0 && (view !== 'main' || hiddenCount > 0 || pastCount > 0) ? (
         <div style={{ background: '#FFFFFF', border: '1px solid rgba(0,0,0,0.07)', borderRadius: '20px', padding: '40px 32px', textAlign: 'center' }}>
           <p style={{ fontSize: '15px', fontWeight: 600, color: '#0A0A0F', margin: '0 0 6px' }}>
-            {showHidden ? 'No tenés eventos ocultos' : 'Todos tus eventos están ocultos'}
+            {showHidden ? 'No tenés eventos ocultos' : showPast ? 'No hay eventos anteriores' : 'No tenés eventos en curso'}
           </p>
           <p style={{ fontSize: '13px', color: '#9A9AA8', margin: 0 }}>
             {showHidden
               ? 'Ocultá un evento desde Mis eventos para sacarlo de la lista.'
-              : 'Los encontrás en Eventos ocultos.'}
+              : showPast
+              ? 'Cuando el organizador finaliza un evento, aparece acá.'
+              : `Los encontrás en ${[pastCount > 0 && 'Eventos anteriores', hiddenCount > 0 && 'Eventos ocultos'].filter(Boolean).join(' y ')}.`}
           </p>
         </div>
       ) : listPagination.total === 0 ? (
@@ -402,13 +453,25 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
                           <path d="M2 5.5h7M6 2.5l3 3-3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
                         </svg>
                       </span>
+                      {event.membership !== 'staff' && (
+                        <button
+                          type="button"
+                          onClick={e => { e.preventDefault(); e.stopPropagation(); setEventToFinish(event) }}
+                          className="nb-event-hide"
+                          style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '8px', color: '#B4B4BE', display: 'flex', alignItems: 'center', borderRadius: '8px', transition: 'background 0.15s, color 0.15s' }}
+                          title={status === 'finished' ? 'Reabrir evento' : 'Marcar como finalizado (para todo el equipo)'}
+                          aria-label={status === 'finished' ? `Reabrir ${event.name}` : `Marcar ${event.name} como finalizado`}
+                        >
+                          {status === 'finished' ? <RotateCcw size={15} strokeWidth={1.75} aria-hidden /> : <CircleCheck size={15} strokeWidth={1.75} aria-hidden />}
+                        </button>
+                      )}
                       <button
                         type="button"
                         disabled={togglingId === event.id}
                         onClick={e => { e.preventDefault(); e.stopPropagation(); void toggleHidden(event) }}
                         className="nb-event-hide"
                         style={{ background: 'transparent', border: 'none', cursor: togglingId === event.id ? 'wait' : 'pointer', padding: '8px', color: '#B4B4BE', display: 'flex', alignItems: 'center', borderRadius: '8px', transition: 'background 0.15s, color 0.15s', opacity: togglingId === event.id ? 0.5 : 1 }}
-                        title={showHidden ? 'Mostrar en Mis eventos' : 'Ocultar de la lista'}
+                        title={showHidden ? 'Mostrar en Mis eventos' : 'Ocultar solo de mi lista'}
                         aria-label={showHidden ? `Mostrar ${event.name} en Mis eventos` : `Ocultar ${event.name} de la lista`}
                       >
                         {showHidden ? <Eye size={15} strokeWidth={1.75} aria-hidden /> : <EyeOff size={15} strokeWidth={1.75} aria-hidden />}
@@ -438,16 +501,28 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
         </>
       )}
 
-      {!loading && !showHidden && hiddenCount > 0 && (
-        <div style={{ display: 'flex', justifyContent: 'center', marginTop: '20px' }}>
+      {!loading && view === 'main' && (pastCount > 0 || hiddenCount > 0) && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '4px', marginTop: '20px' }}>
+          {pastCount > 0 && (
           <button
             type="button"
-            onClick={() => switchList(true)}
+            onClick={() => switchList('past')}
+            className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold text-[#6B6B7A] transition-colors hover:bg-black/[0.04] hover:text-[#0A0A0F]"
+          >
+            <History size={14} strokeWidth={1.75} aria-hidden />
+            Eventos anteriores ({pastCount})
+          </button>
+          )}
+          {hiddenCount > 0 && (
+          <button
+            type="button"
+            onClick={() => switchList('hidden')}
             className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold text-[#6B6B7A] transition-colors hover:bg-black/[0.04] hover:text-[#0A0A0F]"
           >
             <EyeOff size={14} strokeWidth={1.75} aria-hidden />
             Eventos ocultos ({hiddenCount})
           </button>
+          )}
         </div>
       )}
 
@@ -536,6 +611,41 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
               style={{ flex: 1, padding: '11px', borderRadius: '100px', border: 'none', background: '#DC2626', fontSize: '14px', fontWeight: 600, color: '#FFFFFF', cursor: deleting ? 'not-allowed' : 'pointer', opacity: deleting ? 0.6 : 1 }}
             >
               {deleting ? 'Eliminando…' : 'Eliminar'}
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal isOpen={eventToFinish !== null} onClose={closeFinishModal} containerClassName="z-[60]">
+        <div style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}>
+          <h3 className="m-0 mb-1.5 text-[16px] font-semibold tracking-tight text-[#0A0A0F]">
+            {reopening ? '¿Reabrir evento?' : '¿Marcar como finalizado?'}
+          </h3>
+          <p className="m-0 text-[13px] leading-normal text-[#6B6B7A]">
+            <strong className="text-[#0A0A0F]">{eventToFinish?.name}</strong>{' '}
+            {reopening
+              ? 'vuelve a la lista principal de todo el equipo y la tienda puede vender de nuevo.'
+              : 'pasa a Eventos anteriores para vos y todo tu equipo, y se cierra la compra en la tienda. Los pedidos, los QR y las métricas siguen disponibles. Lo podés reabrir cuando quieras.'}
+          </p>
+          {finishError && (
+            <p role="alert" className="m-0 mt-3 rounded-[10px] bg-red-50 px-3.5 py-2.5 text-[13px] text-red-600">{finishError}</p>
+          )}
+          <div className="mt-5 flex gap-2">
+            <button
+              type="button"
+              onClick={closeFinishModal}
+              disabled={finishing}
+              className="flex-1 rounded-full border border-black/10 bg-white py-[11px] text-[14px] font-semibold text-[#0A0A0F] disabled:opacity-50"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleFinish()}
+              disabled={finishing}
+              className="flex-1 rounded-full bg-[#0A0A0F] py-[11px] text-[14px] font-semibold text-white disabled:opacity-60"
+            >
+              {finishing ? 'Guardando…' : reopening ? 'Reabrir' : 'Finalizar'}
             </button>
           </div>
         </div>

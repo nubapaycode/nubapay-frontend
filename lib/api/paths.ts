@@ -216,14 +216,18 @@ export const eventRequestPaths = {
 }
 
 export const eventsPaths = {
-  /** `hidden: true` lista solo los eventos que el usuario ocultó de "Mis eventos". */
-  list: (opts?: { page?: number; page_size?: number; hidden?: boolean }) => {
+  /**
+   * `hidden: true` lista solo los eventos que el usuario ocultó de "Mis eventos".
+   * `past`: true = solo los finalizados, false = sin ellos, ausente = todos.
+   */
+  list: (opts?: { page?: number; page_size?: number; hidden?: boolean; past?: boolean }) => {
     const base = apiUrl('/events')
-    if (opts?.page === undefined && opts?.page_size === undefined && !opts?.hidden) return base
+    if (opts?.page === undefined && opts?.page_size === undefined && !opts?.hidden && opts?.past === undefined) return base
     const q = new URLSearchParams()
     if (opts.page !== undefined) q.set('page', String(opts.page))
     if (opts.page_size !== undefined) q.set('page_size', String(opts.page_size))
     if (opts.hidden) q.set('hidden', '1')
+    if (opts.past !== undefined) q.set('past', opts.past ? '1' : '0')
     const s = q.toString()
     return s ? `${base}?${s}` : base
   },

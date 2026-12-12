@@ -107,4 +107,38 @@ describe('EventsView', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Crear evento' }))
     await waitFor(() => expect(screen.getByText('Nuevo Evento')).toBeInTheDocument())
   })
+
+  it('finaliza un evento y lo muestra en Eventos anteriores; el equipo no puede finalizar', async () => {
+    const staffRow = { ...row, id: '33333333-3333-3333-3333-333333333333', name: 'Evento Ajeno', membership: 'staff' }
+    let all: (typeof row)[] = [{ ...row }, staffRow]
+    mockBrowserFetch.mockImplementation(async (input, init) => {
+      const u = String(input)
+      if (init?.method === 'PATCH') {
+        const { status } = JSON.parse(String(init.body)) as { status: string }
+        all = all.map(e => (u.includes(e.id) ? { ...e, status } : e))
+        return { ok: true, json: async () => ({}) } as Response
+      }
+      const past = u.includes('past=1')
+      const list = all.filter(e => (e.status === 'finished') === past)
+      return {
+        ok: true,
+        json: async () => ({
+          events: list,
+          pagination: { page: 1, page_size: 8, total: list.length },
+          past_count: all.filter(e => e.status === 'finished').length,
+        }),
+      } as Response
+    })
+    render(<EventsView />)
+    await screen.findByText('Festival de Verano 2026')
+    expect(screen.queryByRole('button', { name: /Evento Ajeno como finalizado/ })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Marcar Festival de Verano 2026 como finalizado' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Finalizar' }))
+    await waitFor(() => expect(screen.queryByText('Festival de Verano 2026')).not.toBeInTheDocument())
+
+    await userEvent.click(screen.getByRole('button', { name: 'Eventos anteriores (1)' }))
+    expect(await screen.findByText('Festival de Verano 2026')).toBeInTheDocument()
+    expect(screen.queryByText('Evento Ajeno')).not.toBeInTheDocument()
+  })
 })
