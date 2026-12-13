@@ -827,7 +827,7 @@ export function ScannerView({ eventId }: { eventId: string }) {
             <button
               type="button"
               onClick={next}
-              className="w-full rounded-full bg-gray-900 py-3 text-sm font-medium text-white transition-opacity hover:opacity-90"
+              className="inline-flex items-center justify-center w-full rounded-xl h-11 text-[13px] font-medium bg-[var(--organizer-accent,#C6FF00)] text-[var(--organizer-accent-ink,#0A0F00)] transition-opacity hover:brightness-95"
             >
               Intentar de nuevo
             </button>

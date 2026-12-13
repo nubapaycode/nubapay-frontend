@@ -1,17 +1,37 @@
 'use client'
 
-import { ArrowLeft, Ban, ExternalLink, Paperclip, Pencil, Plus, Trash2, Upload, X } from 'lucide-react'
-import Link from 'next/link'
+import {
+  Ban,
+  Car,
+  ChevronRight,
+  FileText,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  Users,
+  Upload,
+  X,
+  ExternalLink,
+  Paperclip,
+  Info,
+} from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 
 import { useAccreditationEvent } from '@/components/accreditation/AccreditationEventContext'
-import { Btn, ErrorNote, FieldLabel, Panel, Switch, inputClass } from '@/components/accreditation/ui'
-import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeading'
-import { Modal } from '@/components/ui/Modal'
-import { Spinner } from '@/components/ui/Spinner'
+import { Btn, ErrorNote, FieldLabel, Switch, inputClass, useConfirm } from '@/components/accreditation/ui'
+import { DateTimeField } from '@/components/organizer/DateTimeField'
+import { ORGANIZER_MOTION_CSS } from '@/components/organizer/motionStyles'
+import { SkeletonRegion } from '@/components/organizer/skeletons'
+import { usePageTitleClass } from '@/components/organizer/PageTitleContext'
+import { SelectField } from '@/components/ui/SelectField'
+import { Skeleton } from '@/components/ui/Skeleton'
 import {
   DOC_GROUP_LABEL,
+  KIND_LABEL,
   formatDni,
   openSignedFile,
   rosterApi,
@@ -20,7 +40,6 @@ import {
   type DayPhases,
   type DocInfo,
   type DocPatch,
-  type Attachment,
   type Person,
   type PersonInput,
   type RosterApi,
@@ -30,28 +49,44 @@ import {
 import { ACCREDITATION_HOME } from '@/lib/modules'
 import { cn } from '@/lib/utils'
 
-import { AttachmentList, AttachmentsEditor } from './Attachments'
+import { AttachmentsEditor } from './Attachments'
 import {
   ContractorFields,
   DOC_ACCEPT,
   DayChips,
   DocStatePill,
-  DocsProgress,
   FilePickButton,
-  FormActions,
+  RosterFormDrawer,
   SchedulePicker,
   contractorToForm,
   type ContractorFormValue,
 } from './shared'
 
+type Tab = 'people' | 'vehicles' | 'docs' | 'info'
+
+const card = 'rounded-2xl border border-line bg-white shadow-card'
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || '·'
+}
+
+function docsOf(docs: { state: string }[]) {
+  const loaded = docs.filter(d => d.state === 'loaded').length
+  return { loaded, total: docs.length, complete: docs.length > 0 && loaded === docs.length }
+}
+
 export function ContractorDetailView({ contractorId }: { contractorId: string }) {
+  const [confirm, confirmDialog] = useConfirm()
   const { event } = useAccreditationEvent()
   const api = useMemo(() => rosterApi(event.id), [event.id])
   const router = useRouter()
+  const pageTitleClass = usePageTitleClass()
   const back = `${ACCREDITATION_HOME}/${event.id}/personal`
 
   const [c, setC] = useState<Contractor | null>(null)
   const [error, setError] = useState('')
+  const [tab, setTab] = useState<Tab>('people')
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState<ContractorFormValue | null>(null)
   const [saving, setSaving] = useState(false)
@@ -78,14 +113,18 @@ export function ContractorDetailView({ contractorId }: { contractorId: string })
     }
   }, [api, contractorId])
 
-  if (!c) {
-    return error ? (
-      <ErrorNote>{error}</ErrorNote>
-    ) : (
-      <div className="flex min-h-[40vh] items-center justify-center">
-        <Spinner size="lg" className="text-gray-900" />
-      </div>
-    )
+  if (!c) return error ? <ErrorNote>{error}</ErrorNote> : <DetailSkeleton />
+
+  const people = c.people ?? []
+  const vehicles = c.vehicles ?? []
+  const blocked = people.filter(p => p.blocked).length + vehicles.filter(v => v.blocked).length
+  const peopleWithDocs = people.filter(p => docsOf(p.documents).complete).length
+  const docs = c.docs_summary
+
+  const openEdit = () => {
+    setForm(contractorToForm(c))
+    setFormError('')
+    setEditing(true)
   }
 
   const saveContractor = async () => {
@@ -103,7 +142,12 @@ export function ContractorDetailView({ contractorId }: { contractorId: string })
   }
 
   const remove = async () => {
-    if (!window.confirm(`¿Eliminar ${c.business_name} con todo su personal y vehículos? No se puede deshacer.`)) return
+    const ok = await confirm({
+      title: `¿Eliminar ${c.business_name}?`,
+      body: 'Se borran la empresa, todo su personal, sus vehículos y la documentación. No se puede deshacer.',
+      confirmLabel: 'Eliminar empresa',
+    })
+    if (!ok) return
     setDeleting(true)
     const r = await api.remove(c.id)
     setDeleting(false)
@@ -111,79 +155,488 @@ export function ContractorDetailView({ contractorId }: { contractorId: string })
     else setError(r.error)
   }
 
+  const meta = [c.cuit && `CUIT ${c.cuit}`, c.task, KIND_LABEL[c.kind]].filter(Boolean) as string[]
+  const tabs: { key: Tab; label: string; count?: string }[] = [
+    { key: 'people', label: 'Personal', count: String(people.length) },
+    { key: 'vehicles', label: 'Vehículos', count: String(vehicles.length) },
+    { key: 'docs', label: 'Documentación', count: docs.total ? `${docs.loaded}/${docs.total}` : undefined },
+    { key: 'info', label: 'Datos' },
+  ]
+
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
-      <Link href={back} className="-mt-6 inline-flex items-center gap-1.5 text-[13px] text-[#55555F] hover:text-[#0A0A0F]">
-        <ArrowLeft size={14} aria-hidden /> Personal y vehículos
-      </Link>
-      <OrganizerToolHeading
-        title={c.business_name}
-        description={
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-[#8A8A96]">
-            {[c.cuit && `CUIT ${c.cuit}`, c.task].filter(Boolean).join(' · ')}
-            <DocsProgress summary={c.docs_summary} />
+    <div className="mx-auto max-w-5xl pb-16">
+      <style>{ORGANIZER_MOTION_CSS}</style>
+
+      <header className="nb-rise flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 items-start gap-3.5">
+          <span
+            className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gray-900 text-[15px] font-medium text-white"
+            aria-hidden
+          >
+            {initials(c.business_name)}
+          </span>
+          <div className="min-w-0">
+            <h1 className={cn('truncate text-[22px] font-medium tracking-tight text-gray-900', pageTitleClass)}>{c.business_name}</h1>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-gray-500">
+              {meta.map((m, i) => (
+                <span key={m} className="inline-flex items-center gap-2">
+                  {i > 0 && <span className="size-[3px] rounded-full bg-gray-300" aria-hidden />}
+                  {m}
+                </span>
+              ))}
+              {c.risk_work && <Tag tone="amber">Trabajo de riesgo</Tag>}
+              {c.gastronomic && <Tag>Gastronomía</Tag>}
+            </div>
           </div>
-        }
-        actions={
-          <>
-            <Btn
-              variant="secondary"
-              onClick={() => {
-                setForm(contractorToForm(c))
-                setFormError('')
-                setEditing(true)
-              }}
-            >
-              <Pencil size={14} aria-hidden /> Editar datos
-            </Btn>
-            <Btn variant="danger" onClick={() => void remove()} loading={deleting}>
-              <Trash2 size={14} aria-hidden /> Eliminar
-            </Btn>
-          </>
-        }
-      />
-      <ErrorNote>{error}</ErrorNote>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <Btn variant="secondary" onClick={openEdit}>
+            <Pencil size={14} strokeWidth={1.75} aria-hidden /> Editar datos
+          </Btn>
+          <MoreMenu label={`Más acciones de ${c.business_name}`}>
+            {close => (
+              <button
+                type="button"
+                role="menuitem"
+                disabled={deleting}
+                onClick={() => {
+                  close()
+                  void remove()
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-red-600 hover:bg-red-50"
+              >
+                <Trash2 size={14} strokeWidth={1.75} aria-hidden /> Eliminar empresa
+              </button>
+            )}
+          </MoreMenu>
+        </div>
+      </header>
+      <div className="mt-4">
+        <ErrorNote>{error}</ErrorNote>
+      </div>
 
-      <p className="flex flex-wrap items-center gap-2 text-[13px] text-[#55555F]">
-        <span className="font-medium text-[#0A0A0F]">Entrada válida:</span>
-        <DayChips value={c.day_phases} />
-      </p>
-
-      {(c.manager_name || c.manager_phone || c.manager_email) && (
-        <p className="text-[13px] text-[#55555F]">
-          <span className="font-medium text-[#0A0A0F]">Responsable en el predio:</span>{' '}
-          {[c.manager_name, c.manager_phone, c.manager_email].filter(Boolean).join(' · ')}
-        </p>
-      )}
-
-      <DocumentsPanel contractor={c} onChange={setC} />
-      <Panel
-        title="Otros archivos"
-        description="Adjuntos opcionales de la empresa para revisar: constancias, pólizas grupales, etc."
-      >
-        <AttachmentsEditor
-          api={api}
-          subjectType="contractor"
-          subjectId={c.id}
-          files={c.files ?? []}
-          onChanged={load}
-          placeholder="Descripción (opcional): constancia, póliza…"
+      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat
+          icon={Users}
+          label="Personal"
+          value={String(people.length)}
+          detail={people.length === 0 ? 'Todavía no cargaron a nadie' : `${peopleWithDocs} con documentos al día`}
+          onClick={() => setTab('people')}
+          index={0}
         />
-      </Panel>
-      <PeoplePanel contractor={c} onChanged={load} />
-      <VehiclesPanel contractor={c} onChanged={load} />
+        <Stat
+          icon={Car}
+          label="Vehículos"
+          value={String(vehicles.length)}
+          detail={
+            vehicles.length === 0
+              ? 'Sin vehículos autorizados'
+              : `${vehicles.filter(v => v.insurance_doc.state === 'loaded').length} con seguro cargado`
+          }
+          onClick={() => setTab('vehicles')}
+          index={1}
+        />
+        <Stat
+          icon={FileText}
+          label="Documentación"
+          value={docs.total ? `${docs.loaded}/${docs.total}` : '—'}
+          detail={docs.complete ? 'Completa' : docs.total ? `Faltan ${docs.total - docs.loaded}` : 'Sin documentos pedidos'}
+          tone={docs.total === 0 ? undefined : docs.complete ? 'green' : 'amber'}
+          progress={docs.total ? docs.loaded / docs.total : undefined}
+          onClick={() => setTab('docs')}
+          index={2}
+        />
+        <div className={cn(card, 'nb-rise p-4')} style={{ animationDelay: '180ms' }}>
+          <p className="text-[12px] text-gray-500">Entrada válida</p>
+          <div className="mt-2">
+            <DayChips value={c.day_phases} />
+          </div>
+          {blocked > 0 && (
+            <p className="mt-2 inline-flex items-center gap-1 text-[12px] text-red-600">
+              <Ban size={12} aria-hidden /> {blocked} con ingreso bloqueado
+            </p>
+          )}
+        </div>
+      </div>
 
-      <Modal isOpen={editing} onClose={() => setEditing(false)} title="Datos de la empresa" className="max-w-2xl">
-        <div className="max-h-[70vh] overflow-y-auto pr-1">{form && <ContractorFields value={form} onChange={setForm} />}</div>
-        <FormActions onCancel={() => setEditing(false)} onSave={() => void saveContractor()} saving={saving} error={formError} />
-      </Modal>
+      <div role="tablist" aria-label="Secciones de la empresa" className="mt-8 flex gap-1 overflow-x-auto border-b border-gray-200">
+        {tabs.map(t => {
+          const active = tab === t.key
+          return (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setTab(t.key)}
+              className={cn(
+                '-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 pb-2.5 pt-1 text-[13px] transition-colors',
+                active ? 'border-gray-900 font-medium text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-900',
+              )}
+            >
+              {t.label}
+              {t.count !== undefined && (
+                <span
+                  className={cn(
+                    'rounded-md px-1.5 text-[11px] font-medium tabular-nums',
+                    active ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-500',
+                  )}
+                >
+                  {t.count}
+                </span>
+              )}
+            </button>
+          )
+        })}
+      </div>
+
+      <div className="mt-5" role="tabpanel">
+        {tab === 'people' && <PeoplePanel contractor={c} onChanged={load} />}
+        {tab === 'vehicles' && <VehiclesPanel contractor={c} onChanged={load} />}
+        {tab === 'docs' && <DocumentsPanel contractor={c} onChange={setC} onChanged={load} />}
+        {tab === 'info' && <InfoPanel contractor={c} onEdit={openEdit} />}
+      </div>
+
+      <RosterFormDrawer
+        open={editing}
+        onClose={() => setEditing(false)}
+        title="Datos de la empresa"
+        onSave={() => void saveContractor()}
+        saving={saving}
+        error={formError}
+        saveLabel="Guardar cambios"
+        wide
+      >
+        {form && <ContractorFields value={form} onChange={setForm} />}
+      </RosterFormDrawer>
+      {confirmDialog}
+    </div>
+  )
+}
+
+// ─── Piezas ──────────────────────────────────────────────────────────────────────────
+
+function Tag({ children, tone = 'gray' }: { children: ReactNode; tone?: 'gray' | 'amber' }) {
+  return (
+    <span
+      className={cn(
+        'rounded-md px-1.5 py-0.5 text-[11px] font-medium',
+        tone === 'amber' ? 'bg-amber-50 text-amber-700' : 'bg-gray-100 text-gray-600',
+      )}
+    >
+      {children}
+    </span>
+  )
+}
+
+function Stat({
+  icon: Icon,
+  label,
+  value,
+  detail,
+  tone,
+  progress,
+  onClick,
+  index,
+}: {
+  icon: typeof Users
+  label: string
+  value: string
+  detail: string
+  tone?: 'green' | 'amber'
+  progress?: number
+  onClick: () => void
+  index: number
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(card, 'nb-rise group p-4 text-left transition-colors hover:border-gray-300')}
+      style={{ animationDelay: `${index * 60}ms` }}
+    >
+      <span className="flex items-center justify-between text-[12px] text-gray-500">
+        {label}
+        <Icon size={15} strokeWidth={1.75} className="text-gray-400 transition-colors group-hover:text-gray-900" aria-hidden />
+      </span>
+      <span className="mt-1.5 block text-[22px] font-medium tabular-nums tracking-tight text-gray-900">{value}</span>
+      {progress !== undefined && (
+        <span className="mt-2 block h-1 overflow-hidden rounded-full bg-gray-100">
+          <span
+            className={cn('block h-full rounded-full transition-[width] duration-700 ease-out', tone === 'green' ? 'bg-green-600' : 'bg-amber-500')}
+            style={{ width: `${Math.round(progress * 100)}%` }}
+          />
+        </span>
+      )}
+      <span
+        className={cn(
+          'mt-1.5 block text-[12px]',
+          tone === 'green' ? 'text-green-700' : 'text-gray-500',
+        )}
+      >
+        {detail}
+      </span>
+    </button>
+  )
+}
+
+/** Menú ··· que se dibuja por encima de todo (no lo recorta la tabla). */
+function MoreMenu({ label, children, size = 'md' }: { label: string; children: (close: () => void) => ReactNode; size?: 'md' | 'sm' }) {
+  const ref = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState<{ top: number; right: number } | null>(null)
+  const close = () => setPos(null)
+  useEffect(() => {
+    if (!pos) return
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Node
+      if (!ref.current?.contains(t) && !menuRef.current?.contains(t)) setPos(null)
+    }
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setPos(null)
+    const onScroll = () => setPos(null)
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    window.addEventListener('scroll', onScroll, true)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+      window.removeEventListener('scroll', onScroll, true)
+    }
+  }, [pos])
+  return (
+    <>
+      <button
+        ref={ref}
+        type="button"
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={pos !== null}
+        onClick={e => {
+          e.stopPropagation()
+          if (pos) return setPos(null)
+          const r = ref.current!.getBoundingClientRect()
+          setPos({ top: r.bottom + 6, right: window.innerWidth - r.right })
+        }}
+        className={cn(
+          'flex items-center justify-center rounded-xl text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900',
+          size === 'sm' ? 'size-8' : 'size-9 border border-gray-200 bg-white',
+        )}
+      >
+        <MoreHorizontal size={16} strokeWidth={1.75} aria-hidden />
+      </button>
+      {pos &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="menu"
+            onClick={e => e.stopPropagation()}
+            style={{ top: pos.top, right: pos.right }}
+            className="fixed z-[1000] min-w-[190px] rounded-xl border border-gray-200 bg-white p-1 shadow-[0_12px_32px_-8px_rgba(16,24,40,0.2)]"
+          >
+            {children(close)}
+          </div>,
+          document.body,
+        )}
+    </>
+  )
+}
+
+function Toolbar({
+  search,
+  onSearch,
+  placeholder,
+  children,
+  action,
+}: {
+  search: string
+  onSearch: (v: string) => void
+  placeholder: string
+  children?: ReactNode
+  action: ReactNode
+}) {
+  return (
+    <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+      <label className="relative flex-1 sm:max-w-xs">
+        <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden />
+        <input
+          type="search"
+          value={search}
+          onChange={e => onSearch(e.target.value)}
+          placeholder={placeholder}
+          aria-label={placeholder}
+          className="h-9 w-full rounded-xl border border-gray-200 bg-white pl-9 pr-3 text-[13px] text-gray-900 outline-none placeholder:text-gray-400 focus:border-gray-900 focus:ring-4 focus:ring-gray-900/5"
+        />
+      </label>
+      <div className="flex flex-1 flex-wrap items-center gap-1.5">{children}</div>
+      {action}
+    </div>
+  )
+}
+
+function Pill({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        'inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-[12.5px] font-medium transition-colors',
+        active ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50 hover:text-gray-900',
+      )}
+    >
+      {children}
+    </button>
+  )
+}
+
+function EmptyState({ icon: Icon, title, body, action }: { icon: typeof Users; title: string; body: string; action?: ReactNode }) {
+  return (
+    <div className={cn(card, 'flex flex-col items-center px-6 py-14 text-center')}>
+      <span className="flex size-11 items-center justify-center rounded-2xl bg-gray-100 text-gray-500">
+        <Icon size={20} strokeWidth={1.75} aria-hidden />
+      </span>
+      <p className="mt-3 text-[14px] font-medium text-gray-900">{title}</p>
+      <p className="mt-1 max-w-sm text-[13px] text-gray-500">{body}</p>
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  )
+}
+
+function DocsMeter({ loaded, total }: { loaded: number; total: number }) {
+  if (total === 0) return <span className="text-[12px] text-gray-400">—</span>
+  const done = loaded === total
+  return (
+    <span className="inline-flex items-center gap-2">
+      <span className="h-1 w-12 overflow-hidden rounded-full bg-gray-100">
+        <span
+          className={cn('block h-full rounded-full', done ? 'bg-green-600' : 'bg-amber-500')}
+          style={{ width: `${(loaded / total) * 100}%` }}
+        />
+      </span>
+      <span className={cn('text-[12px] tabular-nums', done ? 'text-green-700' : 'text-gray-500')}>
+        {loaded}/{total}
+      </span>
+    </span>
+  )
+}
+
+function DrawerSection({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <section className="border-t border-gray-100 pt-5 first:border-t-0 first:pt-0">
+      <p className="text-[13px] font-medium text-gray-900">{title}</p>
+      {hint && <p className="mt-0.5 text-[12px] text-gray-500">{hint}</p>}
+      <div className="mt-3 space-y-4">{children}</div>
+    </section>
+  )
+}
+
+function DetailSkeleton() {
+  return (
+    <SkeletonRegion label="Cargando la empresa" className="mx-auto max-w-5xl">
+      <div className="flex items-start gap-3.5">
+        <Skeleton className="size-12 rounded-2xl" />
+        <div className="space-y-2 pt-1">
+          <Skeleton className="h-5 w-56" />
+          <Skeleton className="h-3.5 w-80" />
+        </div>
+      </div>
+      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[0, 1, 2, 3].map(i => (
+          <div key={i} className={cn(card, 'space-y-2.5 p-4')}>
+            <Skeleton className="h-3 w-20" />
+            <Skeleton className="h-6 w-12" />
+            <Skeleton className="h-3 w-32" />
+          </div>
+        ))}
+      </div>
+      <div className="mt-8 flex gap-5 border-b border-gray-200 pb-2.5">
+        {[64, 72, 104, 44].map(w => (
+          <Skeleton key={w} className="h-4" style={{ width: w }} />
+        ))}
+      </div>
+      <div className={cn(card, 'mt-5 divide-y divide-gray-100')}>
+        {[0, 1, 2, 3, 4].map(i => (
+          <div key={i} className="flex items-center gap-3 px-4 py-3.5">
+            <Skeleton className="size-8 rounded-full" />
+            <div className="flex-1 space-y-1.5">
+              <Skeleton className="h-3.5 w-40" />
+              <Skeleton className="h-3 w-24" />
+            </div>
+            <Skeleton className="h-3.5 w-20" />
+            <Skeleton className="h-3.5 w-16" />
+          </div>
+        ))}
+      </div>
+    </SkeletonRegion>
+  )
+}
+
+// ─── Datos ───────────────────────────────────────────────────────────────────────────
+
+function InfoPanel({ contractor: c, onEdit }: { contractor: Contractor; onEdit: () => void }) {
+  const rows: { label: string; value: ReactNode }[] = [
+    { label: 'Razón social', value: c.business_name },
+    { label: 'CUIT', value: c.cuit },
+    { label: 'Tarea en el evento', value: c.task },
+    { label: 'Tipo de contratación', value: KIND_LABEL[c.kind] },
+    { label: 'Trabajo de riesgo', value: c.risk_work ? 'Sí' : 'No' },
+    { label: 'Gastronomía', value: c.gastronomic ? 'Sí' : 'No' },
+    { label: 'Días de entrada', value: <DayChips value={c.day_phases} /> },
+  ]
+  const manager = [
+    { label: 'Nombre', value: c.manager_name },
+    { label: 'Teléfono', value: c.manager_phone },
+    { label: 'Email', value: c.manager_email },
+  ]
+  const list = (items: { label: string; value: ReactNode }[]) => (
+    <dl className="divide-y divide-gray-100">
+      {items.map(r => (
+        <div key={r.label} className="grid gap-1 px-5 py-3 sm:grid-cols-[200px_1fr] sm:gap-4">
+          <dt className="text-[13px] text-gray-500">{r.label}</dt>
+          <dd className="min-w-0 break-words text-[13px] text-gray-900">{r.value || <span className="text-gray-400">—</span>}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+  return (
+    <div className="space-y-4">
+      <section className={card}>
+        <header className="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-3.5">
+          <h2 className="text-[14px] font-medium text-gray-900">Empresa</h2>
+          <Btn variant="secondary" onClick={onEdit}>
+            <Pencil size={14} strokeWidth={1.75} aria-hidden /> Editar
+          </Btn>
+        </header>
+        {list(rows)}
+      </section>
+      <section className={card}>
+        <header className="border-b border-gray-100 px-5 py-3.5">
+          <h2 className="text-[14px] font-medium text-gray-900">Responsable en el predio</h2>
+          <p className="mt-0.5 text-[12px] text-gray-500">A quién llamar si hay un problema con su personal durante el evento.</p>
+        </header>
+        {list(manager)}
+      </section>
+      {c.notes && (
+        <section className={cn(card, 'px-5 py-4')}>
+          <h2 className="text-[14px] font-medium text-gray-900">Notas</h2>
+          <p className="mt-1.5 whitespace-pre-line text-[13px] text-gray-600">{c.notes}</p>
+        </section>
+      )}
     </div>
   )
 }
 
 // ─── Documentación ───────────────────────────────────────────────────────────────────
 
-function DocumentsPanel({ contractor, onChange }: { contractor: Contractor; onChange: (c: Contractor) => void }) {
+function DocumentsPanel({
+  contractor,
+  onChange,
+  onChanged,
+}: {
+  contractor: Contractor
+  onChange: (c: Contractor) => void
+  onChanged: () => Promise<void>
+}) {
   const { event } = useAccreditationEvent()
   const api = useMemo(() => rosterApi(event.id), [event.id])
   const [error, setError] = useState('')
@@ -195,43 +648,71 @@ function DocumentsPanel({ contractor, onChange }: { contractor: Contractor; onCh
   }, [contractor.documents])
 
   return (
-    <Panel
-      title="Archivos globales"
-      description="Valen para todo el personal de la empresa. Si un documento es distinto para cada persona, subilo como archivo individual al agregarla o editarla."
-    >
+    <div className="space-y-4">
+      <p className="flex items-start gap-2 rounded-xl bg-gray-50 px-3.5 py-2.5 text-[12.5px] text-gray-600">
+        <Info size={14} className="mt-0.5 shrink-0 text-gray-400" aria-hidden />
+        Los archivos globales valen para todo el personal de la empresa. Si un documento es distinto para cada persona, subilo en su ficha
+        desde Personal.
+      </p>
       <ErrorNote>{error}</ErrorNote>
-      {groups.map(([group, docs]) => (
-        <div key={group}>
-          <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-[#8A8A96]">{DOC_GROUP_LABEL[group] ?? group}</p>
-          <ul className="divide-y divide-black/[0.06] rounded-xl border border-black/[0.07]">
-            {docs.map(d => (
-              <DocRow
-                key={d.key}
-                label={d.label}
-                doc={d}
-                uploadLabel="Subir global"
-                hint={individualHint(contractor, d.key)}
-                coveredIndividually={d.state !== 'loaded' && (contractor.people?.length ?? 0) > 0 && individualCount(contractor, d.key) === contractor.people?.length}
-                onPatch={async patch => {
-                  const r = await api.patchDoc(contractor.id, d.key, patch)
-                  if (r.ok) onChange(r.data)
-                  else setError(r.error)
-                }}
-                onUpload={async file => {
-                  const r = await api.uploadDoc(contractor.id, d.key, file)
-                  if (r.ok) onChange(r.data)
-                  else setError(r.error)
-                }}
-                onOpen={async () => {
-                  const err = await openSignedFile(() => api.docUrl(contractor.id, d.key))
-                  if (err) setError(err)
-                }}
-              />
-            ))}
-          </ul>
+      {groups.map(([group, docs], gi) => {
+        const s = docsOf(docs)
+        return (
+          <section key={group} className={cn(card, 'nb-rise overflow-hidden')} style={{ animationDelay: `${gi * 60}ms` }}>
+            <header className="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-3.5">
+              <h2 className="text-[14px] font-medium text-gray-900">{DOC_GROUP_LABEL[group] ?? group}</h2>
+              <DocsMeter loaded={s.loaded} total={s.total} />
+            </header>
+            <ul className="divide-y divide-gray-100">
+              {docs.map(d => (
+                <DocRow
+                  key={d.key}
+                  label={d.label}
+                  doc={d}
+                  uploadLabel="Subir"
+                  hint={individualHint(contractor, d.key)}
+                  coveredIndividually={
+                    d.state !== 'loaded' &&
+                    (contractor.people?.length ?? 0) > 0 &&
+                    individualCount(contractor, d.key) === contractor.people?.length
+                  }
+                  onPatch={async patch => {
+                    const r = await api.patchDoc(contractor.id, d.key, patch)
+                    if (r.ok) onChange(r.data)
+                    else setError(r.error)
+                  }}
+                  onUpload={async file => {
+                    const r = await api.uploadDoc(contractor.id, d.key, file)
+                    if (r.ok) onChange(r.data)
+                    else setError(r.error)
+                  }}
+                  onOpen={async () => {
+                    const err = await openSignedFile(() => api.docUrl(contractor.id, d.key))
+                    if (err) setError(err)
+                  }}
+                />
+              ))}
+            </ul>
+          </section>
+        )
+      })}
+      <section className={cn(card, 'px-5 py-4')}>
+        <h2 className="text-[14px] font-medium text-gray-900">Otros archivos</h2>
+        <p className="mt-0.5 text-[12px] text-gray-500">
+          Constancias, pólizas grupales u otros archivos para revisar. No cambian si la empresa está habilitada.
+        </p>
+        <div className="mt-3">
+          <AttachmentsEditor
+            api={api}
+            subjectType="contractor"
+            subjectId={contractor.id}
+            files={contractor.files ?? []}
+            onChanged={onChanged}
+            placeholder="Descripción (opcional): constancia, póliza…"
+          />
         </div>
-      ))}
-    </Panel>
+      </section>
+    </div>
   )
 }
 
@@ -274,6 +755,7 @@ export function DocRow({
   onOpen: () => Promise<void>
 }) {
   const [busy, setBusy] = useState(false)
+  const [confirm, confirmDialog] = useConfirm()
   const own = doc.has_file && !fromCompany
   const run = async (fn: () => Promise<void>) => {
     setBusy(true)
@@ -284,16 +766,16 @@ export function DocRow({
     <li className="flex flex-col gap-3 px-3.5 py-3 sm:flex-row sm:items-center">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[13px] font-medium text-[#0A0A0F]">{label}</span>
+          <span className="text-[13px] font-medium text-gray-900">{label}</span>
           <DocStatePill state={coveredIndividually ? 'loaded' : doc.state} />
-          {fromCompany && <span className="text-[11px] text-[#8A8A96]">con el archivo global</span>}
+          {fromCompany && <span className="text-[11px] text-gray-500">con el archivo global</span>}
         </div>
-        {hint && <p className="mt-0.5 text-[12px] text-[#8A8A96]">{hint}</p>}
+        {hint && <p className="mt-0.5 text-[12px] text-gray-500">{hint}</p>}
         {doc.has_file && (
           <button
             type="button"
             onClick={() => void run(onOpen)}
-            className="mt-1 inline-flex max-w-full items-center gap-1 truncate text-[12px] text-[#55555F] underline-offset-2 hover:underline"
+            className="mt-1 inline-flex max-w-full items-center gap-1 truncate text-[12px] text-gray-500 underline-offset-2 hover:underline"
           >
             <Paperclip size={12} aria-hidden /> {doc.file_name ?? 'Archivo'} <ExternalLink size={11} aria-hidden />
           </button>
@@ -301,15 +783,19 @@ export function DocRow({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {own && (
-          <label className="flex items-center gap-1.5 text-[12px] text-[#8A8A96]">
+          <label className="flex items-center gap-1.5 text-[12px] text-gray-500">
             Vence
-            <input
-              type="date"
-              className="rounded-lg border border-black/10 px-2 py-1 text-[12px] text-[#0A0A0F]"
-              value={doc.expires_on ?? ''}
-              onChange={e => void run(() => onPatch({ expires_on: e.target.value || null }))}
-              disabled={busy}
-            />
+            <span className="w-[140px]">
+              <DateTimeField
+                mode="date"
+                size="sm"
+                value={doc.expires_on ?? ''}
+                onChange={v => void run(() => onPatch({ expires_on: v || null }))}
+                disabled={busy}
+                placeholder="Sin fecha"
+                ariaLabel={`Vencimiento de ${label}`}
+              />
+            </span>
           </label>
         )}
         <FilePickButton accept={DOC_ACCEPT} onFile={f => void run(() => onUpload(f))} loading={busy} variant="ghost">
@@ -320,8 +806,15 @@ export function DocRow({
             type="button"
             disabled={busy}
             aria-label={`Quitar ${label}`}
-            onClick={() => {
-              if (window.confirm(`¿Quitar el archivo de “${label}”?`)) void run(() => onPatch({ remove_file: true }))
+            onClick={async () => {
+              if (
+                await confirm({
+                  title: `¿Quitar el archivo de “${label}”?`,
+                  body: 'El documento queda como pendiente.',
+                  confirmLabel: 'Quitar',
+                })
+              )
+                void run(() => onPatch({ remove_file: true }))
             }}
             className="rounded-lg p-1.5 text-red-500 hover:bg-red-50"
           >
@@ -329,13 +822,23 @@ export function DocRow({
           </button>
         )}
       </div>
+      {confirmDialog}
     </li>
   )
 }
 
 // ─── Personal ────────────────────────────────────────────────────────────────────────
 
-type PersonForm = { full_name: string; dni: string; role: string; insurance_type: '' | 'ART' | 'AP'; insurer: string; day_phases: DayPhases; blocked: boolean; notes: string }
+type PersonForm = {
+  full_name: string
+  dni: string
+  role: string
+  insurance_type: '' | 'ART' | 'AP'
+  insurer: string
+  day_phases: DayPhases
+  blocked: boolean
+  notes: string
+}
 
 function personForm(p: Person | undefined, defaultDays: DayPhases): PersonForm {
   return {
@@ -350,22 +853,27 @@ function personForm(p: Person | undefined, defaultDays: DayPhases): PersonForm {
   }
 }
 
+type PeopleFilter = 'all' | 'pending' | 'blocked'
+
 function PeoplePanel({ contractor, onChanged }: { contractor: Contractor; onChanged: () => Promise<void> }) {
+  const [confirm, confirmDialog] = useConfirm()
   const { event } = useAccreditationEvent()
   const api = useMemo(() => rosterApi(event.id), [event.id])
   const [editing, setEditing] = useState<Person | 'new' | null>(null)
-  const [filesOf, setFilesOf] = useState<string | null>(null)
   const [form, setForm] = useState<PersonForm>(personForm(undefined, {}))
   /** Archivos elegidos al agregar a alguien; se suben apenas se crea. */
   const [staged, setStaged] = useState<Record<string, File>>({})
   const [docsError, setDocsError] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [search, setSearch] = useState('')
+  const [filter, setFilter] = useState<PeopleFilter>('all')
 
   const open = (p: Person | 'new') => {
     setForm(personForm(p === 'new' ? undefined : p, contractor.day_phases))
     setStaged({})
     setError('')
+    setDocsError('')
     setEditing(p)
   }
 
@@ -390,166 +898,275 @@ function PeoplePanel({ contractor, onChanged }: { contractor: Contractor; onChan
     }
     await onChanged()
     setSaving(false)
-    setEditing(null)
     if (failed.length > 0) {
-      // La persona ya quedó creada: se abren sus documentos para reintentar lo que no subió.
+      // La persona ya quedó creada: queda abierta su ficha para reintentar lo que no subió.
+      setForm(personForm(r.data.person, contractor.day_phases))
       setDocsError(`Se agregó a ${r.data.person.full_name}, pero no se pudo subir: ${failed.join(' · ')}`)
-      setFilesOf(r.data.person.id)
+      setEditing(r.data.person)
+      return
     }
+    setEditing(null)
   }
 
   const remove = async (p: Person) => {
-    if (!window.confirm(`¿Quitar a ${p.full_name} de la nómina?`)) return
+    if (
+      !(await confirm({
+        title: `¿Quitar a ${p.full_name}?`,
+        body: 'Sale de la nómina y su DNI deja de encontrarse en el control.',
+        confirmLabel: 'Quitar',
+      }))
+    )
+      return
     const r = await api.removePerson(p.id)
-    if (r.ok) await onChanged()
+    if (r.ok) {
+      setEditing(null)
+      await onChanged()
+    }
   }
 
   const people = contractor.people ?? []
+  const q = search.trim().toLowerCase()
+  const visible = people.filter(p => {
+    if (filter === 'pending' && docsOf(p.documents).complete) return false
+    if (filter === 'blocked' && !p.blocked) return false
+    if (!q) return true
+    return p.full_name.toLowerCase().includes(q) || p.dni.includes(q.replace(/\D/g, '') || q) || (p.role ?? '').toLowerCase().includes(q)
+  })
+  const pendingCount = people.filter(p => !docsOf(p.documents).complete).length
+  const blockedCount = people.filter(p => p.blocked).length
   // La persona con sus documentos al día (cambian al subir un archivo con el formulario abierto).
   const editedPerson = editing && editing !== 'new' ? people.find(p => p.id === editing.id) : undefined
+  const addBtn = (
+    <Btn onClick={() => open('new')}>
+      <Plus size={14} aria-hidden /> Agregar persona
+    </Btn>
+  )
+
   return (
-    <Panel
-      title={`Personal (${people.length})`}
-      actions={
-        <Btn variant="secondary" onClick={() => open('new')}>
-          <Plus size={14} aria-hidden /> Agregar persona
-        </Btn>
-      }
-    >
+    <>
       {people.length === 0 ? (
-        <p className="text-[13px] text-[#8A8A96]">Sin personal cargado.</p>
+        <EmptyState
+          icon={Users}
+          title="Sin personal cargado"
+          body="Agregá a cada persona que va a entrar al predio con su DNI. El control de acceso la encuentra por ese número."
+          action={addBtn}
+        />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-black/[0.07]">
-          <table className="w-full text-left text-[13px]">
-            <thead className="bg-gray-50 text-[12px] text-[#8A8A96]">
-              <tr>
-                <th className="px-3 py-2 font-medium">Apellido y nombre</th>
-                <th className="px-3 py-2 font-medium">DNI</th>
-                <th className="px-3 py-2 font-medium">Puesto</th>
-                <th className="px-3 py-2 font-medium">Seguro</th>
-                <th className="px-3 py-2 font-medium">Días</th>
-                <th className="px-3 py-2 font-medium">Documentos</th>
-                <th className="px-3 py-2" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-black/[0.05]">
-              {people.map(p => (
-                <tr key={p.id} className={p.blocked ? 'bg-red-50/40' : ''}>
-                  <td className="px-3 py-2 font-medium text-[#0A0A0F]">
-                    {p.full_name}
-                    {p.blocked && (
-                      <span className="ml-2 inline-flex items-center gap-1 text-[11px] font-semibold text-red-600">
-                        <Ban size={11} aria-hidden /> Bloqueado
+        <>
+          <Toolbar search={search} onSearch={setSearch} placeholder="Buscar por nombre, DNI o puesto" action={addBtn}>
+            <Pill active={filter === 'all'} onClick={() => setFilter('all')}>
+              Todos
+            </Pill>
+            {pendingCount > 0 && (
+              <Pill active={filter === 'pending'} onClick={() => setFilter('pending')}>
+                Documentos pendientes <span className="tabular-nums opacity-70">{pendingCount}</span>
+              </Pill>
+            )}
+            {blockedCount > 0 && (
+              <Pill active={filter === 'blocked'} onClick={() => setFilter('blocked')}>
+                Bloqueados <span className="tabular-nums opacity-70">{blockedCount}</span>
+              </Pill>
+            )}
+          </Toolbar>
+          <div className={cn(card, 'overflow-hidden')}>
+            <div className="hidden grid-cols-[minmax(0,2fr)_110px_minmax(0,1.2fr)_minmax(0,1.4fr)_96px_40px] gap-4 border-b border-gray-100 px-4 py-2.5 text-[12px] text-gray-500 md:grid">
+              <span>Persona</span>
+              <span>DNI</span>
+              <span>Seguro</span>
+              <span>Días</span>
+              <span>Documentos</span>
+              <span />
+            </div>
+            {visible.length === 0 ? (
+              <p className="px-4 py-10 text-center text-[13px] text-gray-500">Nadie coincide con la búsqueda.</p>
+            ) : (
+              <ul className="divide-y divide-gray-100">
+                {visible.map((p, i) => {
+                  const d = docsOf(p.documents)
+                  const insurance = [p.insurance_type, p.insurer].filter(Boolean).join(' · ')
+                  return (
+                    <li
+                      key={p.id}
+                      className={cn(
+                        'nb-row group grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 transition-colors hover:bg-gray-50 md:grid-cols-[minmax(0,2fr)_110px_minmax(0,1.2fr)_minmax(0,1.4fr)_96px_40px]',
+                        p.blocked && 'bg-red-50/40 hover:bg-red-50/70',
+                      )}
+                      style={{ animationDelay: `${Math.min(i, 12) * 25}ms` }}
+                      onClick={() => open(p)}
+                    >
+                      <span className="flex min-w-0 items-center gap-3">
+                        <span
+                          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-gray-100 text-[11.5px] font-medium text-gray-600"
+                          aria-hidden
+                        >
+                          {initials(p.full_name)}
+                        </span>
+                        <span className="min-w-0">
+                          <button
+                            type="button"
+                            className="block max-w-full truncate text-left text-[13px] font-medium text-gray-900 hover:underline"
+                            onClick={e => {
+                              e.stopPropagation()
+                              open(p)
+                            }}
+                          >
+                            {p.full_name}
+                          </button>
+                          <span className="flex items-center gap-1.5 truncate text-[12px] text-gray-500">
+                            {p.blocked && (
+                              <span className="inline-flex items-center gap-1 text-red-600">
+                                <Ban size={11} aria-hidden /> Bloqueado
+                              </span>
+                            )}
+                            <span className="truncate md:hidden">{formatDni(p.dni)}</span>
+                            {p.role && <span className="hidden truncate md:inline">{p.role}</span>}
+                          </span>
+                        </span>
                       </span>
-                    )}
-                  </td>
-                  <td className="px-3 py-2 tabular-nums">{formatDni(p.dni)}</td>
-                  <td className="px-3 py-2">{p.role}</td>
-                  <td className="px-3 py-2">{[p.insurance_type, p.insurer].filter(Boolean).join(' · ') || <span className="text-amber-600">Sin datos</span>}</td>
-                  <td className="px-3 py-2">
-                    <DayChips value={p.day_phases} />
-                  </td>
-                  <td className="px-3 py-2">
-                    <PersonDocsButton
-                      person={p}
-                      onClick={() => {
-                        setDocsError('')
-                        setFilesOf(p.id)
-                      }}
-                    />
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2 text-right">
-                    <button type="button" aria-label={`Editar ${p.full_name}`} onClick={() => open(p)} className="rounded-lg p-1.5 text-[#55555F] hover:bg-gray-100">
-                      <Pencil size={14} />
-                    </button>
-                    <button type="button" aria-label={`Quitar ${p.full_name}`} onClick={() => void remove(p)} className="rounded-lg p-1.5 text-red-500 hover:bg-red-50">
-                      <Trash2 size={14} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                      <span className="hidden text-[13px] tabular-nums text-gray-700 md:block">{formatDni(p.dni)}</span>
+                      <span className="hidden truncate text-[13px] md:block">
+                        {insurance || <span className="text-amber-700">Sin datos</span>}
+                      </span>
+                      <span className="hidden md:block">
+                        <DayChips value={p.day_phases} />
+                      </span>
+                      <span className="justify-self-end md:justify-self-start">
+                        <DocsMeter loaded={d.loaded} total={d.total} />
+                      </span>
+                      <span className="hidden justify-self-end md:block">
+                        <ChevronRight size={15} className="text-gray-300 transition-colors group-hover:text-gray-500" aria-hidden />
+                      </span>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
+        </>
       )}
 
-      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'Agregar persona' : 'Editar persona'} className="max-w-2xl">
-        <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <FieldLabel htmlFor="p-name">Apellido y nombre</FieldLabel>
-              <input id="p-name" className={inputClass} value={form.full_name} onChange={e => setForm({ ...form, full_name: e.target.value })} />
+      <RosterFormDrawer
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        title={editing === 'new' ? 'Agregar persona' : (editedPerson?.full_name ?? 'Editar persona')}
+        subtitle={contractor.business_name}
+        onSave={() => void save()}
+        saving={saving}
+        error={error}
+        saveLabel={editing === 'new' ? 'Agregar persona' : 'Guardar cambios'}
+        wide
+        footerStart={
+          editedPerson && (
+            <button
+              type="button"
+              onClick={() => void remove(editedPerson)}
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-[13px] font-medium text-red-600 hover:bg-red-50"
+            >
+              <Trash2 size={14} strokeWidth={1.75} aria-hidden /> Quitar
+            </button>
+          )
+        }
+      >
+        <div className="space-y-6">
+          <DrawerSection title="Datos">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <FieldLabel htmlFor="p-name">Apellido y nombre</FieldLabel>
+                <input
+                  id="p-name"
+                  className={inputClass}
+                  value={form.full_name}
+                  onChange={e => setForm({ ...form, full_name: e.target.value })}
+                />
+              </div>
+              <div>
+                <FieldLabel htmlFor="p-dni">DNI</FieldLabel>
+                <input
+                  id="p-dni"
+                  inputMode="numeric"
+                  className={inputClass}
+                  value={form.dni}
+                  onChange={e => setForm({ ...form, dni: e.target.value })}
+                />
+              </div>
             </div>
             <div>
-              <FieldLabel htmlFor="p-dni">DNI</FieldLabel>
-              <input id="p-dni" inputMode="numeric" className={inputClass} value={form.dni} onChange={e => setForm({ ...form, dni: e.target.value })} />
+              <FieldLabel htmlFor="p-role" optional>
+                Puesto / tareas en el evento
+              </FieldLabel>
+              <input id="p-role" className={inputClass} value={form.role} onChange={e => setForm({ ...form, role: e.target.value })} />
             </div>
-          </div>
-          <div>
-            <FieldLabel htmlFor="p-role" optional>Puesto / tareas en el evento</FieldLabel>
-            <input id="p-role" className={inputClass} value={form.role} onChange={e => setForm({ ...form, role: e.target.value })} />
-          </div>
-          <div className="grid gap-4 sm:grid-cols-[120px_1fr]">
+            <div className="grid gap-4 sm:grid-cols-[130px_1fr]">
+              <div>
+                <FieldLabel htmlFor="p-ins">Seguro</FieldLabel>
+                <SelectField
+                  id="p-ins"
+                  value={form.insurance_type}
+                  placeholder="—"
+                  options={[
+                    { value: '', label: '—' },
+                    { value: 'ART', label: 'ART' },
+                    { value: 'AP', label: 'AP' },
+                  ]}
+                  onChange={v => setForm({ ...form, insurance_type: v as PersonForm['insurance_type'] })}
+                />
+              </div>
+              <div>
+                <FieldLabel htmlFor="p-insurer">Aseguradora</FieldLabel>
+                <input
+                  id="p-insurer"
+                  className={inputClass}
+                  value={form.insurer}
+                  onChange={e => setForm({ ...form, insurer: e.target.value })}
+                />
+              </div>
+            </div>
+          </DrawerSection>
+          <DrawerSection title="Ingreso" hint="Los días vienen de la empresa; cambialos solo si esta persona entra otros días.">
+            <SchedulePicker
+              value={form.day_phases}
+              onChange={day_phases => setForm({ ...form, day_phases })}
+              suggestions={contractor.day_phases}
+            />
+            <label className="flex items-center gap-2.5 text-[13px] text-gray-700">
+              <Switch checked={form.blocked} onChange={v => setForm({ ...form, blocked: v })} label="Bloquear ingreso" />
+              Bloquear ingreso
+            </label>
             <div>
-              <FieldLabel htmlFor="p-ins">Seguro</FieldLabel>
-              <select
-                id="p-ins"
-                className={inputClass}
-                value={form.insurance_type}
-                onChange={e => setForm({ ...form, insurance_type: e.target.value as PersonForm['insurance_type'] })}
-              >
-                <option value="">—</option>
-                <option value="ART">ART</option>
-                <option value="AP">AP</option>
-              </select>
+              <FieldLabel htmlFor="p-notes" optional>
+                Notas para el control
+              </FieldLabel>
+              <input id="p-notes" className={inputClass} value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} />
             </div>
-            <div>
-              <FieldLabel htmlFor="p-insurer">Aseguradora</FieldLabel>
-              <input id="p-insurer" className={inputClass} value={form.insurer} onChange={e => setForm({ ...form, insurer: e.target.value })} />
-            </div>
-          </div>
-          <div>
-            <FieldLabel>Días en que vale su entrada</FieldLabel>
-            <p className="mb-2 text-[12px] text-[#8A8A96]">Vienen de la empresa; cambialos solo si esta persona o vehículo entra otros días.</p>
-            <SchedulePicker value={form.day_phases} onChange={day_phases => setForm({ ...form, day_phases })} suggestions={contractor.day_phases} />
-          </div>
-          <label className="flex items-center gap-2.5 text-[13px] text-[#2A2A33]">
-            <Switch checked={form.blocked} onChange={v => setForm({ ...form, blocked: v })} label="Bloquear ingreso" />
-            Bloquear ingreso
-          </label>
-          <div>
-            <FieldLabel htmlFor="p-notes" optional>Notas para el control</FieldLabel>
-            <input id="p-notes" className={inputClass} value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} />
-          </div>
+          </DrawerSection>
           {editing === 'new' && <StagedDocs contractor={contractor} value={staged} onChange={setStaged} disabled={saving} />}
           {editedPerson && (
-            <div className="border-t border-black/[0.06] pt-4">
-              <FieldLabel optional>Archivos individuales</FieldLabel>
-              <p className="mb-2 text-[12px] text-[#8A8A96]">Solo para esta persona. Se guardan apenas los subís.</p>
-              <PersonDocs api={api} contractorId={contractor.id} person={editedPerson} onChanged={onChanged} />
-            </div>
+            <>
+              <DrawerSection title="Archivos individuales" hint="Solo para esta persona. Se guardan apenas los subís.">
+                <PersonDocs
+                  key={editedPerson.id}
+                  api={api}
+                  contractorId={contractor.id}
+                  person={editedPerson}
+                  initialError={docsError}
+                  onChanged={onChanged}
+                />
+              </DrawerSection>
+              <DrawerSection title="Otros archivos" hint="Adjuntos opcionales para revisar. No cambian si está habilitado.">
+                <AttachmentsEditor
+                  api={api}
+                  subjectType="person"
+                  subjectId={editedPerson.id}
+                  files={editedPerson.files ?? []}
+                  onChanged={onChanged}
+                />
+              </DrawerSection>
+            </>
           )}
         </div>
-        <FormActions onCancel={() => setEditing(null)} onSave={() => void save()} saving={saving} error={error} />
-      </Modal>
-
-      <FilesModal
-        api={api}
-        subjectType="person"
-        subject={people.find(p => p.id === filesOf) ?? null}
-        title={p => `Documentos de ${p.full_name}`}
-        onClose={() => setFilesOf(null)}
-        onChanged={onChanged}
-      >
-        {p => (
-          <div className="mb-5">
-            <p className="mb-2 text-[12px] text-[#8A8A96]">Archivos individuales: solo para esta persona.</p>
-            <PersonDocs key={p.id} api={api} contractorId={contractor.id} person={p} initialError={docsError} onChanged={onChanged} />
-            <p className="pt-5 text-[12px] font-semibold uppercase tracking-wide text-[#8A8A96]">Otros archivos</p>
-          </div>
-        )}
-      </FilesModal>
-    </Panel>
+      </RosterFormDrawer>
+      {confirmDialog}
+    </>
   )
 }
 
@@ -566,21 +1183,23 @@ function StagedDocs({
   disabled: boolean
 }) {
   return (
-    <div className="border-t border-black/[0.06] pt-4">
-      <FieldLabel optional>Archivos individuales</FieldLabel>
-      <p className="mb-2 text-[12px] text-[#8A8A96]">
+    <div className="border-t border-gray-100 pt-5">
+      <p className="text-[13px] font-medium text-gray-900">
+        Archivos individuales <span className="font-normal text-gray-400">· opcional</span>
+      </p>
+      <p className="mb-3 mt-0.5 text-[12px] text-gray-500">
         Solo para esta persona. Podés subirlos ahora o después. Si es el mismo para todos, subilo en Archivos globales.
       </p>
-      <ul className="divide-y divide-black/[0.06] rounded-xl border border-black/[0.07]">
+      <ul className="divide-y divide-gray-100 rounded-xl border border-line">
         {contractor.documents.map(d => {
           const file = value[d.key]
           const covered = d.state === 'loaded'
           return (
             <li key={d.key} className="flex flex-col gap-2 px-3.5 py-2.5 sm:flex-row sm:items-center">
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-medium text-[#0A0A0F]">{d.label}</p>
+                <p className="text-[13px] font-medium text-gray-900">{d.label}</p>
                 {file ? (
-                  <p className="truncate text-[12px] text-[#55555F]">{file.name}</p>
+                  <p className="truncate text-[12px] text-gray-500">{file.name}</p>
                 ) : covered ? (
                   <p className="text-[12px] text-green-700">Cubierto con el archivo global</p>
                 ) : null}
@@ -599,7 +1218,7 @@ function StagedDocs({
                       delete next[d.key]
                       onChange(next)
                     }}
-                    className="rounded-lg p-1.5 text-[#55555F] hover:bg-gray-100"
+                    className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100"
                   >
                     <X size={14} />
                   </button>
@@ -635,7 +1254,7 @@ function PersonDocs({
   return (
     <div className="space-y-3">
       <ErrorNote>{error}</ErrorNote>
-      <ul className="divide-y divide-black/[0.06] rounded-xl border border-black/[0.07]">
+      <ul className="divide-y divide-gray-100 rounded-xl border border-line">
         {person.documents.map(d => (
           <DocRow
             key={d.key}
@@ -658,80 +1277,17 @@ function PersonDocs({
   )
 }
 
-/** Cuántos documentos tiene al día una persona; abre la carga. */
-function PersonDocsButton({ person, onClick }: { person: Person; onClick: () => void }) {
-  const loaded = person.documents.filter(d => d.state === 'loaded').length
-  const total = person.documents.length
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={`Documentos de ${person.full_name}: ${loaded} de ${total}`}
-      className={cn(
-        'inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[12px] font-semibold',
-        loaded === total ? 'bg-green-50 text-green-700 hover:bg-green-100' : 'bg-amber-50 text-amber-700 hover:bg-amber-100',
-      )}
-    >
-      <Paperclip size={12} aria-hidden /> {loaded}/{total}
-    </button>
-  )
-}
-
-/** Botón con la cantidad de adjuntos de una fila. */
-function FilesButton({ count, onClick, label }: { count: number; onClick: () => void; label: string }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={`Archivos de ${label}`}
-      className={cn(
-        'inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[12px] font-medium',
-        count > 0 ? 'bg-gray-100 text-[#0A0A0F] hover:bg-gray-200' : 'text-[#8A8A96] hover:bg-gray-100',
-      )}
-    >
-      <Paperclip size={12} aria-hidden /> {count > 0 ? count : 'Adjuntar'}
-    </button>
-  )
-}
-
-function FilesModal<T extends { id: string; files?: Attachment[] }>({
-  api,
-  subjectType,
-  subject,
-  title,
-  onClose,
-  onChanged,
-  children,
-}: {
-  api: RosterApi
-  subjectType: 'person' | 'vehicle'
-  subject: T | null
-  title: (s: T) => string
-  onClose: () => void
-  onChanged: () => Promise<void>
-  /** Lo que va arriba de los adjuntos (los documentos de la persona). */
-  children?: (s: T) => React.ReactNode
-}) {
-  return (
-    <Modal isOpen={subject !== null} onClose={onClose} title={subject ? title(subject) : ''} className={children ? 'max-w-2xl' : 'max-w-lg'}>
-      {subject && (
-        <div className="max-h-[70vh] overflow-y-auto pr-1">
-          {children?.(subject)}
-          <AttachmentsEditor api={api} subjectType={subjectType} subjectId={subject.id} files={subject.files ?? []} onChanged={onChanged} />
-        </div>
-      )}
-      <div className="mt-5 flex justify-end">
-        <Btn variant="secondary" onClick={onClose}>
-          Listo
-        </Btn>
-      </div>
-    </Modal>
-  )
-}
-
 // ─── Vehículos ───────────────────────────────────────────────────────────────────────
 
-type VehicleForm = { brand_model: string; plate: string; color: string; insurer: string; day_phases: DayPhases; blocked: boolean; notes: string }
+type VehicleForm = {
+  brand_model: string
+  plate: string
+  color: string
+  insurer: string
+  day_phases: DayPhases
+  blocked: boolean
+  notes: string
+}
 
 function vehicleForm(v: Vehicle | undefined, defaultDays: DayPhases): VehicleForm {
   return {
@@ -746,18 +1302,20 @@ function vehicleForm(v: Vehicle | undefined, defaultDays: DayPhases): VehicleFor
 }
 
 function VehiclesPanel({ contractor, onChanged }: { contractor: Contractor; onChanged: () => Promise<void> }) {
+  const [confirm, confirmDialog] = useConfirm()
   const { event } = useAccreditationEvent()
   const api = useMemo(() => rosterApi(event.id), [event.id])
   const [editing, setEditing] = useState<Vehicle | 'new' | null>(null)
-  const [filesOf, setFilesOf] = useState<string | null>(null)
   const [form, setForm] = useState<VehicleForm>(vehicleForm(undefined, {}))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [panelError, setPanelError] = useState('')
+  const [docError, setDocError] = useState('')
+  const [search, setSearch] = useState('')
 
   const open = (v: Vehicle | 'new') => {
     setForm(vehicleForm(v === 'new' ? undefined : v, contractor.day_phases))
     setError('')
+    setDocError('')
     setEditing(v)
   }
 
@@ -776,127 +1334,239 @@ function VehiclesPanel({ contractor, onChanged }: { contractor: Contractor; onCh
   }
 
   const remove = async (v: Vehicle) => {
-    if (!window.confirm(`¿Quitar el vehículo ${v.plate}?`)) return
+    if (
+      !(await confirm({
+        title: `¿Quitar el vehículo ${v.plate}?`,
+        body: 'Su patente deja de encontrarse en el control.',
+        confirmLabel: 'Quitar',
+      }))
+    )
+      return
     const r = await api.removeVehicle(v.id)
-    if (r.ok) await onChanged()
+    if (r.ok) {
+      setEditing(null)
+      await onChanged()
+    }
   }
 
   const vehicles = contractor.vehicles ?? []
+  const q = search.trim().toLowerCase()
+  const visible = q
+    ? vehicles.filter(
+        v =>
+          v.plate.toLowerCase().includes(q) || (v.brand_model ?? '').toLowerCase().includes(q) || (v.color ?? '').toLowerCase().includes(q),
+      )
+    : vehicles
+  const editedVehicle = editing && editing !== 'new' ? vehicles.find(v => v.id === editing.id) : undefined
+  const addBtn = (
+    <Btn onClick={() => open('new')}>
+      <Plus size={14} aria-hidden /> Agregar vehículo
+    </Btn>
+  )
+
   return (
-    <Panel
-      title={`Vehículos (${vehicles.length})`}
-      actions={
-        <Btn variant="secondary" onClick={() => open('new')}>
-          <Plus size={14} aria-hidden /> Agregar vehículo
-        </Btn>
-      }
-    >
-      <ErrorNote>{panelError}</ErrorNote>
+    <>
       {vehicles.length === 0 ? (
-        <p className="text-[13px] text-[#8A8A96]">Sin vehículos autorizados.</p>
+        <EmptyState
+          icon={Car}
+          title="Sin vehículos autorizados"
+          body="Cargá los vehículos que entran al predio con su patente y el seguro. El control los encuentra por la patente."
+          action={addBtn}
+        />
       ) : (
-        <ul className="divide-y divide-black/[0.06] rounded-xl border border-black/[0.07]">
-          {vehicles.map(v => (
-            <li key={v.id}>
-              <div className="flex flex-wrap items-center gap-3 px-3.5 pt-3">
-                <span className="rounded-md border-2 border-[#0A0A0F] px-2 py-0.5 font-mono text-[13px] font-bold tracking-wider">{v.plate}</span>
-                <span className="text-[13px] text-[#2A2A33]">{[v.brand_model, v.color].filter(Boolean).join(' · ')}</span>
-                <DayChips value={v.day_phases} />
-                {v.blocked && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-600">
-                    <Ban size={11} aria-hidden /> Bloqueado
-                  </span>
-                )}
-                <span className="ml-auto whitespace-nowrap">
-                  <FilesButton count={v.files?.length ?? 0} onClick={() => setFilesOf(v.id)} label={v.plate} />
-                  <button type="button" aria-label={`Editar ${v.plate}`} onClick={() => open(v)} className="rounded-lg p-1.5 text-[#55555F] hover:bg-gray-100">
-                    <Pencil size={14} />
-                  </button>
-                  <button type="button" aria-label={`Quitar ${v.plate}`} onClick={() => void remove(v)} className="rounded-lg p-1.5 text-red-500 hover:bg-red-50">
-                    <Trash2 size={14} />
-                  </button>
-                </span>
-              </div>
-              <ul>
-                <DocRow
-                  label={`Seguro del vehículo${v.insurer ? ` (${v.insurer})` : ''}`}
-                  doc={v.insurance_doc}
-                  onPatch={async patch => {
-                    const r = await api.updateVehicle(v.id, { insurance_doc: patch })
-                    if (r.ok) await onChanged()
-                    else setPanelError(r.error)
-                  }}
-                  onUpload={async file => {
-                    const r = await api.uploadVehicleInsurance(v.id, file)
-                    if (r.ok) await onChanged()
-                    else setPanelError(r.error)
-                  }}
-                  onOpen={async () => {
-                    const err = await openSignedFile(() => api.vehicleInsuranceUrl(v.id))
-                    if (err) setPanelError(err)
-                  }}
-                />
+        <>
+          <Toolbar search={search} onSearch={setSearch} placeholder="Buscar por patente o modelo" action={addBtn} />
+          <div className={cn(card, 'overflow-hidden')}>
+            <div className="hidden grid-cols-[120px_minmax(0,1.5fr)_minmax(0,1.3fr)_minmax(0,1.4fr)_40px] gap-4 border-b border-gray-100 px-4 py-2.5 text-[12px] text-gray-500 md:grid">
+              <span>Patente</span>
+              <span>Vehículo</span>
+              <span>Seguro</span>
+              <span>Días</span>
+              <span />
+            </div>
+            {visible.length === 0 ? (
+              <p className="px-4 py-10 text-center text-[13px] text-gray-500">Ningún vehículo coincide con la búsqueda.</p>
+            ) : (
+              <ul className="divide-y divide-gray-100">
+                {visible.map((v, i) => (
+                  <li
+                    key={v.id}
+                    onClick={() => open(v)}
+                    style={{ animationDelay: `${Math.min(i, 12) * 25}ms` }}
+                    className={cn(
+                      'nb-row group grid cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 transition-colors hover:bg-gray-50 md:grid-cols-[120px_minmax(0,1.5fr)_minmax(0,1.3fr)_minmax(0,1.4fr)_40px]',
+                      v.blocked && 'bg-red-50/40 hover:bg-red-50/70',
+                    )}
+                  >
+                    <span>
+                      <button
+                        type="button"
+                        onClick={e => {
+                          e.stopPropagation()
+                          open(v)
+                        }}
+                        className="rounded-md border-[1.5px] border-gray-900 bg-white px-2 py-0.5 text-[12.5px] font-medium uppercase tabular-nums tracking-wider text-gray-900"
+                      >
+                        {v.plate}
+                      </button>
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-[13px] text-gray-900">
+                        {[v.brand_model, v.color].filter(Boolean).join(' · ') || <span className="text-gray-400">Sin datos</span>}
+                      </span>
+                      {(v.blocked || (v.files?.length ?? 0) > 0) && (
+                        <span className="flex items-center gap-2 text-[12px] text-gray-500">
+                          {v.blocked && (
+                            <span className="inline-flex items-center gap-1 text-red-600">
+                              <Ban size={11} aria-hidden /> Bloqueado
+                            </span>
+                          )}
+                          {(v.files?.length ?? 0) > 0 && (
+                            <span className="inline-flex items-center gap-1">
+                              <Paperclip size={11} aria-hidden /> {v.files?.length}
+                            </span>
+                          )}
+                        </span>
+                      )}
+                    </span>
+                    <span className="flex min-w-0 items-center gap-2 justify-self-end md:justify-self-start">
+                      <DocStatePill state={v.insurance_doc.state} />
+                      {v.insurer && <span className="hidden truncate text-[12px] text-gray-500 lg:inline">{v.insurer}</span>}
+                    </span>
+                    <span className="hidden md:block">
+                      <DayChips value={v.day_phases} />
+                    </span>
+                    <span className="hidden justify-self-end md:block">
+                      <ChevronRight size={15} className="text-gray-300 transition-colors group-hover:text-gray-500" aria-hidden />
+                    </span>
+                  </li>
+                ))}
               </ul>
-              {(v.files?.length ?? 0) > 0 && (
-                <div className="px-3.5 pb-3">
-                  <AttachmentList files={v.files ?? []} api={api} compact />
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
+            )}
+          </div>
+        </>
       )}
 
-      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'Agregar vehículo' : 'Editar vehículo'} className="max-w-lg">
-        <div className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <FieldLabel htmlFor="v-plate">Patente</FieldLabel>
-              <input
-                id="v-plate"
-                className={`${inputClass} font-mono uppercase`}
-                value={form.plate}
-                onChange={e => setForm({ ...form, plate: e.target.value.toUpperCase() })}
-              />
+      <RosterFormDrawer
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        title={editing === 'new' ? 'Agregar vehículo' : `Vehículo ${editedVehicle?.plate ?? ''}`}
+        subtitle={contractor.business_name}
+        onSave={() => void save()}
+        saving={saving}
+        error={error}
+        saveLabel={editing === 'new' ? 'Agregar vehículo' : 'Guardar cambios'}
+        wide
+        footerStart={
+          editedVehicle && (
+            <button
+              type="button"
+              onClick={() => void remove(editedVehicle)}
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-[13px] font-medium text-red-600 hover:bg-red-50"
+            >
+              <Trash2 size={14} strokeWidth={1.75} aria-hidden /> Quitar
+            </button>
+          )
+        }
+      >
+        <div className="space-y-6">
+          <DrawerSection title="Datos">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <FieldLabel htmlFor="v-plate">Patente</FieldLabel>
+                <input
+                  id="v-plate"
+                  className={`${inputClass} tabular-nums tracking-wider uppercase`}
+                  value={form.plate}
+                  onChange={e => setForm({ ...form, plate: e.target.value.toUpperCase() })}
+                />
+              </div>
+              <div>
+                <FieldLabel htmlFor="v-brand" optional>
+                  Marca / modelo
+                </FieldLabel>
+                <input
+                  id="v-brand"
+                  className={inputClass}
+                  value={form.brand_model}
+                  onChange={e => setForm({ ...form, brand_model: e.target.value })}
+                />
+              </div>
+              <div>
+                <FieldLabel htmlFor="v-color" optional>
+                  Color
+                </FieldLabel>
+                <input id="v-color" className={inputClass} value={form.color} onChange={e => setForm({ ...form, color: e.target.value })} />
+              </div>
+              <div>
+                <FieldLabel htmlFor="v-insurer" optional>
+                  Aseguradora
+                </FieldLabel>
+                <input
+                  id="v-insurer"
+                  className={inputClass}
+                  value={form.insurer}
+                  onChange={e => setForm({ ...form, insurer: e.target.value })}
+                />
+              </div>
             </div>
+          </DrawerSection>
+          <DrawerSection title="Ingreso" hint="Los días vienen de la empresa; cambialos solo si este vehículo entra otros días.">
+            <SchedulePicker
+              value={form.day_phases}
+              onChange={day_phases => setForm({ ...form, day_phases })}
+              suggestions={contractor.day_phases}
+            />
+            <label className="flex items-center gap-2.5 text-[13px] text-gray-700">
+              <Switch checked={form.blocked} onChange={b => setForm({ ...form, blocked: b })} label="Bloquear ingreso" />
+              Bloquear ingreso
+            </label>
             <div>
-              <FieldLabel htmlFor="v-brand" optional>Marca / modelo</FieldLabel>
-              <input id="v-brand" className={inputClass} value={form.brand_model} onChange={e => setForm({ ...form, brand_model: e.target.value })} />
+              <FieldLabel htmlFor="v-notes" optional>
+                Notas para el control
+              </FieldLabel>
+              <input id="v-notes" className={inputClass} value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} />
             </div>
-            <div>
-              <FieldLabel htmlFor="v-color" optional>Color</FieldLabel>
-              <input id="v-color" className={inputClass} value={form.color} onChange={e => setForm({ ...form, color: e.target.value })} />
-            </div>
-            <div>
-              <FieldLabel htmlFor="v-insurer" optional>Aseguradora</FieldLabel>
-              <input id="v-insurer" className={inputClass} value={form.insurer} onChange={e => setForm({ ...form, insurer: e.target.value })} />
-            </div>
-          </div>
-          <div>
-            <FieldLabel>Días en que vale su entrada</FieldLabel>
-            <p className="mb-2 text-[12px] text-[#8A8A96]">Vienen de la empresa; cambialos solo si esta persona o vehículo entra otros días.</p>
-            <SchedulePicker value={form.day_phases} onChange={day_phases => setForm({ ...form, day_phases })} suggestions={contractor.day_phases} />
-          </div>
-          <label className="flex items-center gap-2.5 text-[13px] text-[#2A2A33]">
-            <Switch checked={form.blocked} onChange={b => setForm({ ...form, blocked: b })} label="Bloquear ingreso" />
-            Bloquear ingreso
-          </label>
-          <div>
-            <FieldLabel htmlFor="v-notes" optional>Notas para el control</FieldLabel>
-            <input id="v-notes" className={inputClass} value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} />
-          </div>
+          </DrawerSection>
+          {editedVehicle && (
+            <>
+              <DrawerSection title="Seguro del vehículo" hint="Se guarda apenas lo subís.">
+                <ErrorNote>{docError}</ErrorNote>
+                <ul className="rounded-xl border border-line">
+                  <DocRow
+                    label={`Póliza${editedVehicle.insurer ? ` (${editedVehicle.insurer})` : ''}`}
+                    doc={editedVehicle.insurance_doc}
+                    onPatch={async patch => {
+                      const r = await api.updateVehicle(editedVehicle.id, { insurance_doc: patch })
+                      if (r.ok) await onChanged()
+                      else setDocError(r.error)
+                    }}
+                    onUpload={async file => {
+                      const r = await api.uploadVehicleInsurance(editedVehicle.id, file)
+                      if (r.ok) await onChanged()
+                      else setDocError(r.error)
+                    }}
+                    onOpen={async () => {
+                      const err = await openSignedFile(() => api.vehicleInsuranceUrl(editedVehicle.id))
+                      if (err) setDocError(err)
+                    }}
+                  />
+                </ul>
+              </DrawerSection>
+              <DrawerSection title="Otros archivos" hint="Adjuntos opcionales para revisar. No cambian si está habilitado.">
+                <AttachmentsEditor
+                  api={api}
+                  subjectType="vehicle"
+                  subjectId={editedVehicle.id}
+                  files={editedVehicle.files ?? []}
+                  onChanged={onChanged}
+                />
+              </DrawerSection>
+            </>
+          )}
         </div>
-        <FormActions onCancel={() => setEditing(null)} onSave={() => void save()} saving={saving} error={error} />
-      </Modal>
-
-      <FilesModal
-        api={api}
-        subjectType="vehicle"
-        subject={vehicles.find(v => v.id === filesOf) ?? null}
-        title={v => `Archivos del vehículo ${v.plate}`}
-        onClose={() => setFilesOf(null)}
-        onChanged={onChanged}
-      />
-    </Panel>
+      </RosterFormDrawer>
+      {confirmDialog}
+    </>
   )
 }

@@ -1,10 +1,11 @@
 'use client'
 
+import { Checkbox } from '@/components/ui/Checkbox'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { OverlayBackdrop } from '@/components/ui/OverlayBackdrop'
 import { ChevronDown, Info, MapPin, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { Modal } from '@/components/ui/Modal'
 import { ORGANIZER_ACCENT_BACKGROUND, organizerAccentFilledButtonStyle } from '@/lib/organizerAccentCss'
 import {
   createPickupPoint,
@@ -757,16 +758,15 @@ export function PickupPointsView({ eventId }: { eventId: string }) {
                   />
                 </div>
                 <div className="mb-2.5 flex items-center justify-between gap-2">
-                  <label className="flex cursor-pointer items-center gap-2 text-[12px] text-gray-600">
-                    <input
-                      type="checkbox"
+                  <div className="flex cursor-pointer items-center gap-2 text-[12px] text-gray-600" onClick={() => !saving && setOnlyUnassigned(v => !v)}>
+                    <Checkbox
                       checked={onlyUnassigned}
-                      onChange={e => setOnlyUnassigned(e.target.checked)}
-                      className="size-3.5 accent-gray-900"
+                      onChange={() => setOnlyUnassigned(v => !v)}
+                      label="Solo los que no están en otro punto"
                       disabled={saving}
                     />
-                    Solo los que no están en otro punto
-                  </label>
+                    <span aria-hidden>Solo los que no están en otro punto</span>
+                  </div>
                   <span className="text-[12px] tabular-nums text-gray-400">{selectedProductIds.size} elegidos</span>
                 </div>
                 <div style={{ borderRadius: '14px', border: '1px solid rgba(0,0,0,0.07)', background: '#FAFAFA', overflow: 'hidden' }}>
@@ -875,7 +875,7 @@ export function PickupPointsView({ eventId }: { eventId: string }) {
                 type="button"
                 disabled={saving}
                 onClick={handleSave}
-                style={{ width: '100%', borderRadius: '100px', ...organizerAccentFilledButtonStyle(), border: 'none', padding: '13px', fontSize: '14px', fontWeight: 500, cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.6 : 1, letterSpacing: '-0.01em' }}
+                style={{ width: '100%', borderRadius: '12px', ...organizerAccentFilledButtonStyle(), border: 'none', padding: '13px', fontSize: '14px', fontWeight: 500, cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.6 : 1, letterSpacing: '-0.01em' }}
               >
                 {saving
                   ? 'Guardando…'
@@ -886,41 +886,19 @@ export function PickupPointsView({ eventId }: { eventId: string }) {
         )}
       </div>
 
-      <Modal
+      <ConfirmDialog
         isOpen={deleteTarget !== null}
-        onClose={() => {
-          if (!deleteSubmitting) setDeleteTarget(null)
-        }}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
         title="Eliminar punto de retiro"
+        confirmLabel="Eliminar"
+        busyLabel="Eliminando…"
+        busy={deleteSubmitting}
         containerClassName="z-[70]"
       >
-        {deleteTarget && (
-          <>
-            <p className="text-sm text-gray-600 mb-6 leading-relaxed">
-              ¿Eliminar «<span className="font-medium text-gray-900">{deleteTarget.name}</span>»? Los pedidos que lo tengan
-              asociado conservarán historial; este punto dejará de estar disponible para nuevos pedidos.
-            </p>
-            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <button
-                type="button"
-                disabled={deleteSubmitting}
-                onClick={() => setDeleteTarget(null)}
-                className="rounded-full border border-gray-200 px-4 py-2.5 text-sm font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-50"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                disabled={deleteSubmitting}
-                onClick={confirmDelete}
-                className="rounded-full bg-red-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-60"
-              >
-                {deleteSubmitting ? 'Eliminando…' : 'Eliminar'}
-              </button>
-            </div>
-          </>
-        )}
-      </Modal>
+        ¿Eliminar «<span className="font-medium text-gray-900">{deleteTarget?.name}</span>»? Los pedidos que lo tienen conservan el historial;
+        el punto deja de estar disponible para pedidos nuevos.
+      </ConfirmDialog>
     </div>
   )
 }

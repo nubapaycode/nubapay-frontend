@@ -5,6 +5,13 @@ import { ParkingOwnerAccountProvider } from '@/components/parkingOwner/ParkingOw
 import { ParkingOwnerEventsView } from '@/components/parkingOwner/ParkingOwnerEventsView'
 import { browserFetch } from '@/lib/browserFetch'
 
+// El calendario propio se reemplaza por un campo de texto para poder escribir la fecha en los tests.
+jest.mock('@/components/organizer/DateTimeField', () => ({
+  DateTimeField: ({ ariaLabel, value, onChange }: { ariaLabel?: string; value: string; onChange: (v: string) => void }) => (
+    <input aria-label={ariaLabel} value={value} onChange={e => onChange(e.target.value)} />
+  ),
+}))
+
 jest.mock('@/lib/browserFetch', () => ({ browserFetch: jest.fn() }))
 
 const mockFetch = browserFetch as jest.MockedFunction<typeof browserFetch>

@@ -1,5 +1,6 @@
 'use client'
 
+import { DateTimeField } from '@/components/organizer/DateTimeField'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import {
@@ -820,22 +821,16 @@ function NewEventModal({
           <input className={input} value={name} maxLength={150} autoFocus onChange={e => setName(e.target.value)} />
         </label>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className={label}>
-            Inicio
-            <input className={input} type="datetime-local" value={startsAt} onChange={e => setStartsAt(e.target.value)} />
-          </label>
-          <label className={label}>
+          <div className={label}>
+            <span>Inicio</span>
+            <DateTimeField value={startsAt} onChange={setStartsAt} placeholder="Elegir fecha" ariaLabel="Inicio" />
+          </div>
+          <div className={label}>
             <span>
               Fin <span className="font-normal text-gray-400">(opcional)</span>
             </span>
-            <input
-              className={input}
-              type="datetime-local"
-              value={endsAt}
-              min={startsAt || undefined}
-              onChange={e => setEndsAt(e.target.value)}
-            />
-          </label>
+            <DateTimeField value={endsAt} onChange={setEndsAt} placeholder="Sin fecha" ariaLabel="Fin" />
+          </div>
         </div>
         <label className={label}>
           <span>

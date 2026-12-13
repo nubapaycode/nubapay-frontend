@@ -1,57 +1,106 @@
 'use client'
 
-import { Copy, ExternalLink, ImagePlus, Trash2 } from 'lucide-react'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { Check, Copy, ExternalLink, ImagePlus, Trash2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
 
 import { useAccreditationEvent } from '@/components/accreditation/AccreditationEventContext'
-import { Btn, ErrorNote, FieldLabel, Hint, Panel, Switch, inputClass, publicUrl, toLocalInput } from '@/components/accreditation/ui'
-import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeading'
+import { ErrorNote, FieldLabel, Hint, Panel, inputClass, publicUrl, toLocalInput } from '@/components/accreditation/ui'
+import { DateTimeField } from '@/components/organizer/DateTimeField'
+import { ORGANIZER_MOTION_CSS } from '@/components/organizer/motionStyles'
+import { usePageTitleClass } from '@/components/organizer/PageTitleContext'
+import { SaveBar, Switch } from '@/components/organizer/settings/SettingsParts'
 import { SocialIcon } from '@/components/ui/SocialIcon'
-import { SOCIAL_NETWORKS, type Socials, deleteAccreditationEvent, patchAccreditationEvent } from '@/lib/accreditation'
+import { type AccreditationEvent, SOCIAL_NETWORKS, type Socials, deleteAccreditationEvent, patchAccreditationEvent } from '@/lib/accreditation'
 import { ACCREDITATION_HOME } from '@/lib/modules'
 import { uploadEventCoverImage } from '@/lib/supabase/uploadEventCover'
+import { cn } from '@/lib/utils'
 
-/** Datos del evento: portada, descripción, fecha, lugar, redes, cupo, link y si acepta registros. */
+type Draft = {
+  name: string
+  description: string
+  startsAt: string
+  endsAt: string
+  venue: string
+  address: string
+  mapsUrl: string
+  socials: Socials
+  capacity: string
+  successMessage: string
+  slug: string
+}
+
+function draftFrom(event: AccreditationEvent): Draft {
+  const cfg = event.config!
+  return {
+    name: event.name,
+    description: event.description ?? '',
+    startsAt: toLocalInput(event.starts_at),
+    endsAt: toLocalInput(event.ends_at),
+    venue: cfg.venue ?? '',
+    address: cfg.address ?? '',
+    mapsUrl: cfg.maps_url ?? '',
+    socials: cfg.socials ?? {},
+    capacity: event.capacity != null ? String(event.capacity) : '',
+    successMessage: cfg.success_message ?? '',
+    slug: event.slug,
+  }
+}
+
+/** Compara redes ignorando las vacías (un campo borrado queda como "" en vez de faltar). */
+function sameSocials(a: Socials, b: Socials): boolean {
+  const clean = (s: Socials) => JSON.stringify(Object.entries(s).filter(([, v]) => v).sort())
+  return clean(a) === clean(b)
+}
+
+/** Datos del evento: link, portada, descripción, fecha, lugar, redes y registro. Se guarda desde la barra de abajo. */
 export function AccreditationEventSettingsView() {
   const router = useRouter()
+  const pageTitleClass = usePageTitleClass()
   const { event, setEvent } = useAccreditationEvent()
   const cfg = event.config!
 
-  const [name, setName] = useState(event.name)
-  const [description, setDescription] = useState(event.description ?? '')
-  const [startsAt, setStartsAt] = useState(toLocalInput(event.starts_at))
-  const [endsAt, setEndsAt] = useState(toLocalInput(event.ends_at))
-  const [venue, setVenue] = useState(cfg.venue ?? '')
-  const [address, setAddress] = useState(cfg.address ?? '')
-  const [mapsUrl, setMapsUrl] = useState(cfg.maps_url ?? '')
-  const [socials, setSocials] = useState<Socials>(cfg.socials ?? {})
-  const [capacity, setCapacity] = useState(event.capacity != null ? String(event.capacity) : '')
-  const [successMessage, setSuccessMessage] = useState(cfg.success_message ?? '')
-  const [slug, setSlug] = useState(event.slug)
+  const [saved, setSavedDraft] = useState<Draft>(() => draftFrom(event))
+  const [draft, setDraft] = useState<Draft>(saved)
+  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft(d => ({ ...d, [k]: v }))
 
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [saved, setSaved] = useState(false)
+  const [tried, setTried] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
+  const hasChanges =
+    (Object.keys(draft) as (keyof Draft)[]).some(k => k !== 'socials' && draft[k] !== saved[k]) || !sameSocials(draft.socials, saved.socials)
+  const nameErr = draft.name.trim().length < 2 ? 'Ponele un nombre al evento.' : ''
+  const datesErr =
+    draft.startsAt && draft.endsAt && new Date(draft.endsAt).getTime() <= new Date(draft.startsAt).getTime()
+      ? 'El fin tiene que ser después del inicio.'
+      : ''
+  const capacityErr = draft.capacity.trim() && !(Number(draft.capacity) >= 1) ? 'El cupo tiene que ser 1 o más.' : ''
+  const invalid = Boolean(nameErr || datesErr || capacityErr)
+
   const save = async () => {
+    setTried(true)
+    if (invalid) return
     setSaving(true)
     setError('')
     const r = await patchAccreditationEvent(event.id, {
-      name: name.trim(),
-      description: description.trim() || null,
-      starts_at: startsAt || null,
-      ends_at: endsAt || null,
-      venue: venue.trim() || null,
-      address: address.trim() || null,
-      maps_url: mapsUrl.trim() || null,
-      socials,
-      success_message: successMessage.trim() || null,
-      capacity: capacity.trim() ? Number(capacity) : null,
-      slug: slug.trim(),
+      name: draft.name.trim(),
+      description: draft.description.trim() || null,
+      starts_at: draft.startsAt || null,
+      ends_at: draft.endsAt || null,
+      venue: draft.venue.trim() || null,
+      address: draft.address.trim() || null,
+      maps_url: draft.mapsUrl.trim() || null,
+      socials: draft.socials,
+      success_message: draft.successMessage.trim() || null,
+      capacity: draft.capacity.trim() ? Number(draft.capacity) : null,
+      slug: draft.slug.trim(),
     })
     setSaving(false)
     if (!r.ok) {
@@ -59,13 +108,14 @@ export function AccreditationEventSettingsView() {
       return
     }
     setEvent(r.data)
-    setSlug(r.data.slug)
-    setSaved(true)
-    setTimeout(() => setSaved(false), 2000)
+    const next = draftFrom(r.data)
+    setSavedDraft(next)
+    setDraft(next)
+    setTried(false)
   }
 
-  const toggleAccepting = async (accepting: boolean) => {
-    const r = await patchAccreditationEvent(event.id, { accepting })
+  const toggleAccepting = async () => {
+    const r = await patchAccreditationEvent(event.id, { accepting: !cfg.accepting })
     if (r.ok) setEvent(r.data)
     else setError(r.error)
   }
@@ -89,6 +139,7 @@ export function AccreditationEventSettingsView() {
   const removeCover = async () => {
     const r = await patchAccreditationEvent(event.id, { cover_image_url: null })
     if (r.ok) setEvent(r.data)
+    else setError(r.error)
   }
 
   const copyLink = async () => {
@@ -102,72 +153,91 @@ export function AccreditationEventSettingsView() {
   }
 
   const remove = async () => {
-    const msg =
-      event.counts.registered > 0
-        ? `Vas a eliminar "${event.name}" y sus ${event.counts.registered} registros. Los QR dejan de funcionar. ¿Seguro?`
-        : `¿Eliminar "${event.name}"?`
-    if (!window.confirm(msg)) return
+    setDeleting(true)
     const r = await deleteAccreditationEvent(event.id)
+    setDeleting(false)
     if (r.ok) router.replace(ACCREDITATION_HOME)
-    else setError(r.error)
+    else {
+      setConfirmDelete(false)
+      setError(r.error)
+    }
   }
 
-  return (
-    <div className="mx-auto max-w-3xl space-y-5 pb-16">
-      <OrganizerToolHeading
-        title="Evento"
-        description="Lo que ve la gente en la página del formulario."
-        actions={
-          <Btn onClick={() => void save()} loading={saving}>
-            {saved ? 'Guardado' : 'Guardar cambios'}
-          </Btn>
-        }
-      />
-      <ErrorNote>{error}</ErrorNote>
+  const fieldErr = (msg: string) => (tried && msg ? <p className="mt-1.5 text-[11.5px] text-red-600">{msg}</p> : null)
+  const secondaryBtn =
+    'inline-flex h-9 items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 text-[13px] font-medium text-gray-700 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors hover:bg-gray-50 hover:text-gray-900'
 
-      <Panel
-        title="Link del formulario"
-        description="Compartilo para que la gente se registre."
-        actions={<Switch label="Recibir registros" checked={cfg.accepting} onChange={v => void toggleAccepting(v)} />}
-      >
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <code className="min-w-0 flex-1 truncate rounded-xl bg-gray-50 px-3.5 py-2.5 text-[13px] text-[#2A2A33]">{publicUrl(event.slug)}</code>
-          <div className="flex gap-2">
-            <Btn variant="secondary" onClick={() => void copyLink()}>
-              <Copy size={14} aria-hidden /> {copied ? 'Copiado' : 'Copiar'}
-            </Btn>
-            <a
-              href={`/acreditacion/${event.slug}`}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-black/10 px-3.5 py-2 text-[13px] font-medium text-[#0A0A0F] hover:bg-gray-50"
-            >
-              <ExternalLink size={14} aria-hidden /> Ver
-            </a>
+  return (
+    <div className="mx-auto w-full max-w-[920px] pb-24">
+      <style>{ORGANIZER_MOTION_CSS}</style>
+      <h1 className={cn('mb-6 text-[26px] font-medium tracking-tight text-gray-900', pageTitleClass)}>Evento</h1>
+      <div className="mb-4">
+        <ErrorNote>{error}</ErrorNote>
+      </div>
+
+      <Panel variant="section" title="Link del formulario" description="Compartilo para que la gente se registre y reciba su QR.">
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-[13px] font-medium text-gray-900">Recibir registros</p>
+            <p className="mt-0.5 text-[12px] text-gray-500">
+              {cfg.accepting ? 'El formulario está aceptando registros.' : 'Cerrado: la página muestra un aviso y no acepta registros nuevos.'}
+            </p>
           </div>
+          <Switch label="Recibir registros" checked={cfg.accepting} onChange={() => void toggleAccepting()} />
         </div>
-        <p className="text-[12px] text-[#8A8A96]">
-          {cfg.accepting ? 'El formulario está recibiendo registros.' : 'Registro cerrado: la página muestra un aviso y no acepta nuevos registros.'}
-        </p>
+        <div className="border-t border-gray-100 pt-4">
+          <div className="flex h-10 items-center rounded-xl border border-gray-200 bg-gray-50/60 pl-3 pr-1">
+            <span className="min-w-0 flex-1 truncate text-[13px] text-gray-700">{publicUrl(event.slug)}</span>
+            <button
+              type="button"
+              onClick={() => void copyLink()}
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium text-gray-600 transition-colors hover:bg-white hover:text-gray-900"
+            >
+              {copied ? <Check size={13} strokeWidth={2} className="text-emerald-600" aria-hidden /> : <Copy size={13} aria-hidden />}
+              {copied ? 'Copiado' : 'Copiar'}
+            </button>
+          </div>
+          <a href={`/acreditacion/${event.slug}`} target="_blank" rel="noreferrer" className={cn(secondaryBtn, 'mt-2')}>
+            <ExternalLink size={14} strokeWidth={1.75} aria-hidden /> Abrir formulario
+          </a>
+        </div>
         <div>
           <FieldLabel htmlFor="acc-slug">Identificador del link</FieldLabel>
-          <input id="acc-slug" className={inputClass} value={slug} onChange={e => setSlug(e.target.value)} />
-          <Hint>Si lo cambiás, el link anterior deja de funcionar.</Hint>
+          <div className="flex h-10 items-center overflow-hidden rounded-xl border border-gray-200 bg-white focus-within:border-gray-900 focus-within:ring-4 focus-within:ring-gray-900/5">
+            <span className="shrink-0 border-r border-gray-200 bg-gray-50 px-3 text-[12.5px] leading-10 text-gray-400">/acreditacion/</span>
+            <input
+              id="acc-slug"
+              className="h-full min-w-0 flex-1 bg-transparent px-3 text-[13px] text-gray-900 outline-none"
+              value={draft.slug}
+              onChange={e => set('slug', e.target.value.toLowerCase().replace(/\s+/g, '-'))}
+            />
+          </div>
+          <Hint>Si lo cambiás, el link anterior y los QR que apuntan a él dejan de funcionar.</Hint>
         </div>
       </Panel>
 
-      <Panel title="Portada y descripción">
+      <Panel variant="section" title="Portada y descripción" description="Lo primero que ve la gente al abrir el formulario.">
         <div>
           <FieldLabel>Portada</FieldLabel>
           {event.cover_image_url ? (
-            <div className="relative overflow-hidden rounded-xl border border-black/10">
+            <div className="relative overflow-hidden rounded-xl border border-gray-200">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={event.cover_image_url} alt="" className="aspect-[16/7] w-full object-cover" />
-              <div className="absolute right-2 top-2 flex gap-2">
-                <Btn variant="secondary" onClick={() => fileRef.current?.click()} loading={uploading}>Cambiar</Btn>
-                <Btn variant="danger" onClick={() => void removeCover()} aria-label="Quitar portada">
-                  <Trash2 size={14} aria-hidden />
-                </Btn>
+              {uploading && (
+                <div className="absolute inset-0 flex items-center justify-center bg-white/70 text-[13px] font-medium text-gray-700">Subiendo…</div>
+              )}
+              <div className="absolute bottom-2 right-2 flex gap-1.5">
+                <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading} className={cn(secondaryBtn, 'h-8 bg-white/95 px-2.5 text-[12.5px]')}>
+                  Cambiar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void removeCover()}
+                  aria-label="Quitar portada"
+                  className="inline-flex size-8 items-center justify-center rounded-xl border border-gray-200 bg-white/95 text-gray-500 transition-colors hover:text-red-600"
+                >
+                  <Trash2 size={14} strokeWidth={1.75} aria-hidden />
+                </button>
               </div>
             </div>
           ) : (
@@ -175,65 +245,89 @@ export function AccreditationEventSettingsView() {
               type="button"
               onClick={() => fileRef.current?.click()}
               disabled={uploading}
-              className="flex aspect-[16/6] w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-black/15 text-[13px] text-[#8A8A96] hover:bg-gray-50"
+              className="flex aspect-[16/6] w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-gray-300 text-[13px] text-gray-500 transition-colors hover:border-gray-400 hover:bg-gray-50"
             >
-              <ImagePlus size={22} strokeWidth={1.5} aria-hidden />
-              {uploading ? 'Subiendo…' : 'Subir portada (JPG, PNG o WebP)'}
+              <ImagePlus size={22} strokeWidth={1.5} className="text-gray-400" aria-hidden />
+              {uploading ? 'Subiendo…' : 'Subir portada'}
+              <span className="text-[11.5px] text-gray-400">JPG, PNG o WebP</span>
             </button>
           )}
           <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={e => void onCover(e.target.files?.[0])} />
         </div>
         <div>
           <FieldLabel htmlFor="acc-name">Nombre</FieldLabel>
-          <input id="acc-name" className={inputClass} value={name} onChange={e => setName(e.target.value)} maxLength={150} />
+          <input
+            id="acc-name"
+            className={cn(inputClass, tried && nameErr && 'border-red-300')}
+            value={draft.name}
+            onChange={e => set('name', e.target.value)}
+            maxLength={150}
+          />
+          {fieldErr(nameErr)}
         </div>
         <div>
-          <FieldLabel htmlFor="acc-desc" optional>Descripción</FieldLabel>
-          <textarea id="acc-desc" rows={5} className={inputClass} value={description} onChange={e => setDescription(e.target.value)} placeholder="De qué se trata, agenda, quiénes pueden acreditarse…" />
+          <FieldLabel htmlFor="acc-desc" optional>
+            Descripción
+          </FieldLabel>
+          <textarea
+            id="acc-desc"
+            rows={5}
+            className={cn(inputClass, 'h-auto resize-none py-2.5 leading-relaxed')}
+            value={draft.description}
+            onChange={e => set('description', e.target.value)}
+            placeholder="De qué se trata, agenda, quiénes pueden acreditarse…"
+          />
         </div>
       </Panel>
 
-      <Panel title="Cuándo y dónde">
+      <Panel variant="section" title="Cuándo y dónde" description="La fecha y el lugar que se ven en el formulario y en el QR.">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <FieldLabel htmlFor="acc-start" optional>Empieza</FieldLabel>
-            <input id="acc-start" type="datetime-local" className={inputClass} value={startsAt} onChange={e => setStartsAt(e.target.value)} />
+            <FieldLabel optional>Empieza</FieldLabel>
+            <DateTimeField value={draft.startsAt} onChange={v => set('startsAt', v)} placeholder="Sin fecha" />
           </div>
           <div>
-            <FieldLabel htmlFor="acc-end" optional>Termina</FieldLabel>
-            <input id="acc-end" type="datetime-local" className={inputClass} value={endsAt} onChange={e => setEndsAt(e.target.value)} />
+            <FieldLabel optional>Termina</FieldLabel>
+            <DateTimeField value={draft.endsAt} onChange={v => set('endsAt', v)} placeholder="Sin fecha" />
           </div>
         </div>
+        {fieldErr(datesErr)}
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <FieldLabel htmlFor="acc-venue" optional>Lugar</FieldLabel>
-            <input id="acc-venue" className={inputClass} value={venue} onChange={e => setVenue(e.target.value)} placeholder="Ej. Centro de Convenciones" />
+            <FieldLabel htmlFor="acc-venue" optional>
+              Lugar
+            </FieldLabel>
+            <input id="acc-venue" className={inputClass} value={draft.venue} onChange={e => set('venue', e.target.value)} placeholder="Centro de Convenciones" />
           </div>
           <div>
-            <FieldLabel htmlFor="acc-address" optional>Dirección</FieldLabel>
-            <input id="acc-address" className={inputClass} value={address} onChange={e => setAddress(e.target.value)} placeholder="Av. Siempre Viva 742, CABA" />
+            <FieldLabel htmlFor="acc-address" optional>
+              Dirección
+            </FieldLabel>
+            <input id="acc-address" className={inputClass} value={draft.address} onChange={e => set('address', e.target.value)} placeholder="Av. Siempre Viva 742, CABA" />
           </div>
         </div>
         <div>
-          <FieldLabel htmlFor="acc-maps" optional>Link de Google Maps</FieldLabel>
-          <input id="acc-maps" className={inputClass} value={mapsUrl} onChange={e => setMapsUrl(e.target.value)} placeholder="https://maps.app.goo.gl/…" />
+          <FieldLabel htmlFor="acc-maps" optional>
+            Link de Google Maps
+          </FieldLabel>
+          <input id="acc-maps" className={inputClass} value={draft.mapsUrl} onChange={e => set('mapsUrl', e.target.value)} placeholder="https://maps.app.goo.gl/…" />
         </div>
       </Panel>
 
-      <Panel title="Redes" description="Se muestran como botones en la página del evento. Dejá vacío lo que no uses.">
+      <Panel variant="section" title="Redes" description="Se muestran como botones en la página del evento. Dejá vacío lo que no uses.">
         <div className="grid gap-4 sm:grid-cols-2">
           {SOCIAL_NETWORKS.map(n => (
             <div key={n.key}>
               <FieldLabel htmlFor={`acc-s-${n.key}`}>
                 <span className="inline-flex items-center gap-1.5">
-                  <SocialIcon network={n.key} size={13} className="text-[#55555F]" /> {n.label}
+                  <SocialIcon network={n.key} size={13} className="text-gray-500" /> {n.label}
                 </span>
               </FieldLabel>
               <input
                 id={`acc-s-${n.key}`}
                 className={inputClass}
-                value={socials[n.key] ?? ''}
-                onChange={e => setSocials(s => ({ ...s, [n.key]: e.target.value }))}
+                value={draft.socials[n.key] ?? ''}
+                onChange={e => set('socials', { ...draft.socials, [n.key]: e.target.value })}
                 placeholder={n.placeholder}
               />
             </div>
@@ -241,32 +335,87 @@ export function AccreditationEventSettingsView() {
         </div>
       </Panel>
 
-      <Panel title="Registro">
+      <Panel variant="section" title="Registro" description="Cuánta gente puede anotarse y qué le decimos al terminar.">
         <div>
-          <FieldLabel htmlFor="acc-cap" optional>Cupo</FieldLabel>
-          <input id="acc-cap" type="number" min={1} inputMode="numeric" className={inputClass} value={capacity} onChange={e => setCapacity(e.target.value)} placeholder="Sin límite" />
-          <Hint>Al llenarse, el formulario deja de aceptar registros. Hoy hay {event.counts.registered} registrados.</Hint>
+          <FieldLabel htmlFor="acc-cap" optional>
+            Cupo
+          </FieldLabel>
+          <input
+            id="acc-cap"
+            type="number"
+            min={1}
+            inputMode="numeric"
+            className={cn(inputClass, 'max-w-[200px] tabular-nums', tried && capacityErr && 'border-red-300')}
+            value={draft.capacity}
+            onChange={e => set('capacity', e.target.value)}
+            placeholder="Sin límite"
+          />
+          {fieldErr(capacityErr) ?? <Hint>Al llenarse, el formulario deja de aceptar registros. Hoy hay {event.counts.registered} registrados.</Hint>}
         </div>
         <div>
-          <FieldLabel htmlFor="acc-success" optional>Mensaje al registrarse</FieldLabel>
-          <textarea id="acc-success" rows={3} className={inputClass} value={successMessage} onChange={e => setSuccessMessage(e.target.value)} placeholder="Ej. ¡Te esperamos! Llegá 15 minutos antes para acreditarte." />
+          <FieldLabel htmlFor="acc-success" optional>
+            Mensaje al registrarse
+          </FieldLabel>
+          <textarea
+            id="acc-success"
+            rows={3}
+            className={cn(inputClass, 'h-auto resize-none py-2.5 leading-relaxed')}
+            value={draft.successMessage}
+            onChange={e => set('successMessage', e.target.value)}
+            placeholder="¡Te esperamos! Llegá 15 minutos antes para acreditarte."
+          />
         </div>
-        {event.whatsapp_enabled ? (
-          <Hint>Tu cuenta tiene WhatsApp: si mostrás el campo Celular en el formulario, la gente puede pedir el QR también por WhatsApp.</Hint>
-        ) : (
-          <Hint>El QR llega por email. Para mandarlo también por WhatsApp, pedile a Nubapay que lo active en tu cuenta.</Hint>
-        )}
+        <p className="rounded-xl bg-gray-50 px-3.5 py-2.5 text-[12px] text-gray-500">
+          {event.whatsapp_enabled
+            ? 'Tu cuenta tiene WhatsApp: si mostrás el campo Celular en el formulario, la gente puede pedir el QR también por WhatsApp.'
+            : 'El QR llega por email. Para mandarlo también por WhatsApp, pedile a Nubapay que lo active en tu cuenta.'}
+        </p>
       </Panel>
 
       {event.membership !== 'staff' && (
-        <Panel title="Eliminar evento" description="Borra el evento, el formulario y todos los registros.">
-          <div>
-            <Btn variant="danger" onClick={() => void remove()}>
-              <Trash2 size={14} aria-hidden /> Eliminar evento
-            </Btn>
+        <Panel variant="section" title="Eliminar evento" description="Borra el evento, el formulario y todos los registros. No se puede deshacer.">
+          <div className="flex items-center justify-between gap-4">
+            <p className="text-[13px] text-gray-600">
+              {event.counts.registered > 0
+                ? `Tiene ${event.counts.registered} ${event.counts.registered === 1 ? 'registro' : 'registros'}: sus QR dejan de funcionar.`
+                : 'Todavía no tiene registros.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(true)}
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 text-[13px] font-medium text-red-600 transition-colors hover:bg-red-50"
+            >
+              <Trash2 size={14} strokeWidth={1.75} aria-hidden /> Eliminar evento
+            </button>
           </div>
         </Panel>
       )}
+
+      <SaveBar
+        visible={hasChanges}
+        message={tried && invalid ? 'Revisá los campos marcados.' : undefined}
+        saving={saving}
+        onDiscard={() => {
+          setDraft(saved)
+          setTried(false)
+        }}
+        onSave={() => void save()}
+      />
+
+      <ConfirmDialog
+        isOpen={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={() => void remove()}
+        title={`¿Eliminar “${event.name}”?`}
+        confirmLabel="Eliminar evento"
+        busyLabel="Eliminando…"
+        busy={deleting}
+      >
+        {event.counts.registered > 0
+          ? `Se borran el formulario y los ${event.counts.registered} registros. Sus QR dejan de funcionar.`
+          : 'Se borran el evento y su formulario.'}{' '}
+        No se puede deshacer.
+      </ConfirmDialog>
     </div>
   )
 }

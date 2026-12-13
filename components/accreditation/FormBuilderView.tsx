@@ -20,8 +20,10 @@ import {
 import { useMemo, useState } from 'react'
 
 import { useAccreditationEvent } from '@/components/accreditation/AccreditationEventContext'
-import { Btn, ErrorNote, Switch, inputClass } from '@/components/accreditation/ui'
-import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeading'
+import { ErrorNote, Switch, inputClass } from '@/components/accreditation/ui'
+import { ORGANIZER_MOTION_CSS } from '@/components/organizer/motionStyles'
+import { usePageTitleClass } from '@/components/organizer/PageTitleContext'
+import { SaveBar } from '@/components/organizer/settings/SettingsParts'
 import { type FieldType, type FormField, LOCKED_FIELD_KEYS, patchAccreditationEvent } from '@/lib/accreditation'
 import { cn } from '@/lib/utils'
 
@@ -48,12 +50,12 @@ function newKey(): string {
 /** Editor del formulario: campos fijos (nombre, apellido, email siempre) + los que agregue el organizador. */
 export function FormBuilderView() {
   const { event, setEvent } = useAccreditationEvent()
+  const pageTitleClass = usePageTitleClass()
   const [fields, setFields] = useState<FormField[]>(() => event.config!.fields.map(f => ({ ...f })))
   const [openKey, setOpenKey] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [saved, setSaved] = useState(false)
 
   const dirty = useMemo(() => JSON.stringify(fields) !== JSON.stringify(event.config!.fields), [fields, event.config])
 
@@ -116,34 +118,28 @@ export function FormBuilderView() {
     setEvent(r.data)
     setFields(r.data.config!.fields.map(f => ({ ...f })))
     setOpenKey(null)
-    setSaved(true)
-    setTimeout(() => setSaved(false), 2000)
   }
 
   return (
-    <div className="mx-auto max-w-3xl pb-16">
-      <OrganizerToolHeading
-        title="Formulario"
-        description="Lo que completa cada persona para acreditarse. Nombre, apellido y email son obligatorios: al email le llega el QR."
-        actions={
-          <div className="flex gap-2">
-            <a
-              href={`/acreditacion/${event.slug}`}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-black/10 px-3.5 py-2 text-[13px] font-medium text-[#0A0A0F] hover:bg-gray-50"
-            >
-              <Eye size={14} aria-hidden /> Vista previa
-            </a>
-            <Btn onClick={() => void save()} loading={saving} disabled={!dirty && !saving}>
-              {saved ? 'Guardado' : 'Guardar'}
-            </Btn>
-          </div>
-        }
-      />
+    <div className="mx-auto w-full max-w-3xl pb-24">
+      <style>{ORGANIZER_MOTION_CSS}</style>
+      <h1 className={cn('mb-6 text-[26px] font-medium tracking-tight text-gray-900', pageTitleClass)}>Formulario</h1>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-[13px] text-gray-500">
+          {fields.filter(f => !f.hidden).length} campos visibles · nombre, apellido y email siempre se piden
+        </p>
+        <a
+          href={`/acreditacion/${event.slug}`}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 text-[13px] font-medium text-gray-700 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors hover:bg-gray-50 hover:text-gray-900"
+        >
+          <Eye size={14} strokeWidth={1.75} aria-hidden /> Vista previa
+        </a>
+      </div>
       {event.counts.registered > 0 && (
-        <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[13px] text-amber-800">
-          Ya hay {event.counts.registered} registrados. Si cambiás o borrás un campo, sus respuestas anteriores pueden dejar de verse en la lista.
+        <p className="mb-4 rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-[12.5px] text-gray-600">
+          Ya {event.counts.registered === 1 ? 'hay 1 registrado' : `hay ${event.counts.registered} registrados`}. Si cambiás o borrás un campo, sus respuestas anteriores pueden dejar de verse en la lista.
         </p>
       )}
       <div className="mb-4">
@@ -157,17 +153,21 @@ export function FormBuilderView() {
           const locked = (LOCKED_FIELD_KEYS as readonly string[]).includes(f.key)
           const open = openKey === f.key
           return (
-            <li key={f.key} className={cn('rounded-2xl border bg-white transition-shadow', open ? 'border-[#0A0A0F]/30 shadow-sm' : 'border-black/[0.08]', f.hidden && 'opacity-60')}>
+            <li
+              key={f.key}
+              style={{ animationDelay: `${Math.min(i, 12) * 25}ms` }}
+              className={cn('nb-row rounded-2xl border bg-white transition-shadow', open ? 'border-gray-300 shadow-card' : 'border-line', f.hidden && 'opacity-60')}
+            >
               <div className="flex items-center gap-3 px-4 py-3">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-[#55555F]">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-500">
                   <Icon size={15} strokeWidth={1.75} aria-hidden />
                 </span>
                 <button type="button" onClick={() => setOpenKey(open ? null : f.key)} className="min-w-0 flex-1 text-left">
-                  <p className="truncate text-[14px] font-medium text-[#0A0A0F]">
-                    {f.label || <span className="text-[#A8A8B3]">Sin título</span>}
+                  <p className="truncate text-[14px] font-medium text-gray-900">
+                    {f.label || <span className="text-gray-400">Sin título</span>}
                     {f.required && !f.hidden && <span className="ml-0.5 text-red-500">*</span>}
                   </p>
-                  <p className="text-[12px] text-[#8A8A96]">
+                  <p className="text-[12px] text-gray-500">
                     {meta.label}
                     {f.type === 'choice' && f.options?.length ? ` · ${f.options.length} opciones` : ''}
                     {f.builtin ? ' · campo fijo' : ''}
@@ -176,24 +176,24 @@ export function FormBuilderView() {
                 </button>
                 <div className="flex shrink-0 items-center gap-0.5">
                   {locked ? (
-                    <span className="p-1.5 text-[#A8A8B3]" title="Siempre se pide">
+                    <span className="p-1.5 text-gray-400" title="Siempre se pide">
                       <Lock size={14} aria-hidden />
                     </span>
                   ) : (
                     <button
                       type="button"
                       onClick={() => update(f.key, { hidden: !f.hidden })}
-                      className="rounded-lg p-1.5 text-[#55555F] hover:bg-gray-100"
+                      className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100"
                       title={f.hidden ? 'Mostrar en el formulario' : 'Ocultar del formulario'}
                       aria-label={f.hidden ? 'Mostrar en el formulario' : 'Ocultar del formulario'}
                     >
                       {f.hidden ? <EyeOff size={15} aria-hidden /> : <Eye size={15} aria-hidden />}
                     </button>
                   )}
-                  <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="rounded-lg p-1.5 text-[#55555F] hover:bg-gray-100 disabled:opacity-30" aria-label="Subir">
+                  <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 disabled:opacity-30" aria-label="Subir">
                     <ChevronUp size={15} aria-hidden />
                   </button>
-                  <button type="button" onClick={() => move(i, 1)} disabled={i === fields.length - 1} className="rounded-lg p-1.5 text-[#55555F] hover:bg-gray-100 disabled:opacity-30" aria-label="Bajar">
+                  <button type="button" onClick={() => move(i, 1)} disabled={i === fields.length - 1} className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 disabled:opacity-30" aria-label="Bajar">
                     <ChevronDown size={15} aria-hidden />
                   </button>
                   {!f.builtin && (
@@ -210,10 +210,10 @@ export function FormBuilderView() {
       </ol>
 
       {adding ? (
-        <div className="mt-4 rounded-2xl border border-black/[0.08] bg-white p-4">
+        <div className="mt-4 rounded-2xl border border-line bg-white p-4">
           <div className="mb-3 flex items-center justify-between">
-            <p className="text-[14px] font-medium text-[#0A0A0F]">¿Qué tipo de campo?</p>
-            <button type="button" onClick={() => setAdding(false)} className="rounded-lg p-1 text-[#55555F] hover:bg-gray-100" aria-label="Cerrar">
+            <p className="text-[14px] font-medium text-gray-900">¿Qué tipo de campo?</p>
+            <button type="button" onClick={() => setAdding(false)} className="rounded-lg p-1 text-gray-500 hover:bg-gray-100" aria-label="Cerrar">
               <X size={16} aria-hidden />
             </button>
           </div>
@@ -225,12 +225,12 @@ export function FormBuilderView() {
                   key={opt.label}
                   type="button"
                   onClick={() => add(opt)}
-                  className="flex items-start gap-3 rounded-xl border border-black/[0.08] p-3 text-left hover:border-black/20 hover:bg-gray-50"
+                  className="flex items-start gap-3 rounded-xl border border-line p-3 text-left hover:border-gray-300 hover:bg-gray-50"
                 >
-                  <Icon size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-[#55555F]" aria-hidden />
+                  <Icon size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-gray-500" aria-hidden />
                   <span>
-                    <span className="block text-[13px] font-medium text-[#0A0A0F]">{opt.label}</span>
-                    <span className="block text-[12px] text-[#8A8A96]">{opt.description}</span>
+                    <span className="block text-[13px] font-medium text-gray-900">{opt.label}</span>
+                    <span className="block text-[12px] text-gray-500">{opt.description}</span>
                   </span>
                 </button>
               )
@@ -241,11 +241,22 @@ export function FormBuilderView() {
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-black/15 py-3.5 text-[13px] font-medium text-[#55555F] hover:bg-gray-50"
+          className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-gray-300 py-3.5 text-[13px] font-medium text-gray-500 hover:bg-gray-50"
         >
           <Plus size={15} aria-hidden /> Agregar campo
         </button>
       )}
+
+      <SaveBar
+        visible={dirty}
+        saving={saving}
+        onDiscard={() => {
+          setFields(event.config!.fields.map(f => ({ ...f })))
+          setOpenKey(null)
+          setError('')
+        }}
+        onSave={() => void save()}
+      />
     </div>
   )
 }
@@ -254,28 +265,28 @@ function FieldEditor({ field, locked, onChange }: { field: FormField; locked: bo
   const options = field.options ?? []
   const setOption = (i: number, value: string) => onChange({ options: options.map((o, j) => (j === i ? value : o)) })
   return (
-    <div className="space-y-4 border-t border-black/[0.06] px-4 py-4">
+    <div className="space-y-4 border-t border-gray-100 px-4 py-4">
       <div>
-        <label className="mb-1.5 block text-[12px] font-medium text-[#55555F]">Título</label>
+        <label className="mb-1.5 block text-[12px] font-medium text-gray-500">Título</label>
         <input className={inputClass} value={field.label} autoFocus={!field.label} onChange={e => onChange({ label: e.target.value })} placeholder="Ej. ¿Qué días vas a asistir?" maxLength={200} />
       </div>
       <div>
-        <label className="mb-1.5 block text-[12px] font-medium text-[#55555F]">Ayuda (opcional)</label>
+        <label className="mb-1.5 block text-[12px] font-medium text-gray-500">Ayuda (opcional)</label>
         <input className={inputClass} value={field.help ?? ''} onChange={e => onChange({ help: e.target.value })} placeholder="Texto chico debajo del campo" maxLength={300} />
       </div>
       {field.type === 'choice' && (
         <div>
-          <label className="mb-1.5 block text-[12px] font-medium text-[#55555F]">Opciones</label>
+          <label className="mb-1.5 block text-[12px] font-medium text-gray-500">Opciones</label>
           <div className="space-y-2">
             {options.map((o, i) => (
               <div key={i} className="flex items-center gap-2">
-                <span className={cn('size-4 shrink-0 border border-black/25', field.multiple ? 'rounded' : 'rounded-full')} aria-hidden />
+                <span className={cn('size-4 shrink-0 border border-gray-300', field.multiple ? 'rounded' : 'rounded-full')} aria-hidden />
                 <input className={inputClass} value={o} onChange={e => setOption(i, e.target.value)} maxLength={150} />
                 <button
                   type="button"
                   onClick={() => onChange({ options: options.filter((_, j) => j !== i) })}
                   disabled={options.length <= 1}
-                  className="rounded-lg p-1.5 text-[#55555F] hover:bg-gray-100 disabled:opacity-30"
+                  className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 disabled:opacity-30"
                   aria-label="Quitar opción"
                 >
                   <X size={15} aria-hidden />
@@ -286,24 +297,24 @@ function FieldEditor({ field, locked, onChange }: { field: FormField; locked: bo
           <button
             type="button"
             onClick={() => onChange({ options: [...options, `Opción ${options.length + 1}`] })}
-            className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-[#0A0A0F] hover:underline"
+            className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-gray-900 hover:underline"
           >
             <Plus size={14} aria-hidden /> Agregar opción
           </button>
           <label className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-gray-50 px-3.5 py-2.5">
-            <span className="text-[13px] text-[#2A2A33]">Permitir elegir varias</span>
+            <span className="text-[13px] text-gray-700">Permitir elegir varias</span>
             <Switch label="Permitir elegir varias" checked={!!field.multiple} onChange={v => onChange({ multiple: v })} />
           </label>
         </div>
       )}
       {!locked && (
         <label className="flex items-center justify-between gap-3 rounded-xl bg-gray-50 px-3.5 py-2.5">
-          <span className="text-[13px] text-[#2A2A33]">{field.type === 'checkbox' ? 'Hay que marcarla para registrarse' : 'Obligatorio'}</span>
+          <span className="text-[13px] text-gray-700">{field.type === 'checkbox' ? 'Hay que marcarla para registrarse' : 'Obligatorio'}</span>
           <Switch label="Obligatorio" checked={field.required} onChange={v => onChange({ required: v })} />
         </label>
       )}
       {field.key === 'phone' && (
-        <p className="text-[12px] text-[#8A8A96]">Si tu cuenta tiene WhatsApp activo, quien cargue su celular puede elegir recibir el QR también por WhatsApp.</p>
+        <p className="text-[12px] text-gray-500">Si tu cuenta tiene WhatsApp activo, quien cargue su celular puede elegir recibir el QR también por WhatsApp.</p>
       )}
     </div>
   )

@@ -2,7 +2,8 @@
 
 import type { ReactNode } from 'react'
 
-import { ORGANIZER_ACCENT_BACKGROUND } from '@/lib/organizerAccentCss'
+import { ORGANIZER_ACCENT_BACKGROUND, organizerAccentFilledButtonStyle } from '@/lib/organizerAccentCss'
+import { cn } from '@/lib/utils'
 
 /*
  * Piezas de las pantallas de ajustes (Configuración › General y Tienda):
@@ -93,6 +94,65 @@ export function SwitchRow({
         <Switch checked={checked} onChange={onChange} label={title} disabled={disabled} />
       </div>
       {checked && children && <div className="nb-fade mt-4">{children}</div>}
+    </div>
+  )
+}
+
+/**
+ * Barra de guardado: aparece pegada abajo, centrada sobre el contenido, solo cuando hay cambios.
+ * Ponerla al final del contenido de la página (no ocupa lugar: alto 0).
+ */
+export function SaveBar({
+  visible,
+  message = 'Tenés cambios sin guardar.',
+  saving,
+  onDiscard,
+  onSave,
+  saveLabel = 'Guardar cambios',
+}: {
+  visible: boolean
+  message?: string
+  saving?: boolean
+  onDiscard: () => void
+  onSave: () => void
+  saveLabel?: string
+}) {
+  return (
+    <div className="sticky bottom-4 z-30 h-0">
+      <div
+        className={cn(
+          'absolute inset-x-0 bottom-0 flex justify-center transition-[opacity,transform] duration-300',
+          visible ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-4 opacity-0',
+        )}
+        style={{ transitionTimingFunction: 'cubic-bezier(0.22,1,0.36,1)' }}
+        aria-hidden={!visible}
+      >
+        <div className="flex w-full max-w-[560px] items-center gap-3 rounded-2xl border border-gray-200 bg-white/95 py-2.5 pl-4 pr-2.5 shadow-[0_12px_40px_-12px_rgba(16,24,40,0.35)] backdrop-blur">
+          <span className="flex min-w-0 flex-1 items-center gap-2 text-[13px] text-gray-700">
+            <span className="size-1.5 shrink-0 rounded-full bg-amber-400" aria-hidden />
+            <span className="truncate">{message}</span>
+          </span>
+          <button
+            type="button"
+            onClick={onDiscard}
+            disabled={saving}
+            tabIndex={visible ? 0 : -1}
+            className="h-9 rounded-xl px-3 text-[13px] font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:opacity-50"
+          >
+            Descartar
+          </button>
+          <button
+            type="button"
+            onClick={onSave}
+            disabled={saving || !visible}
+            tabIndex={visible ? 0 : -1}
+            style={organizerAccentFilledButtonStyle()}
+            className="h-9 rounded-xl px-4 text-[13px] font-medium shadow-[0_1px_2px_rgba(16,24,40,0.08)] transition-[filter,opacity] hover:brightness-95 disabled:opacity-50"
+          >
+            {saving ? 'Guardando…' : saveLabel}
+          </button>
+        </div>
+      </div>
     </div>
   )
 }

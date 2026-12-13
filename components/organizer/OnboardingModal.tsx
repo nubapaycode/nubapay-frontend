@@ -163,7 +163,7 @@ export function OnboardingModal({ onDone }: { onDone: () => void }) {
           <button
             type="button"
             onClick={() => void handleNext()}
-            className="w-full rounded-full bg-gray-900 text-white text-sm font-medium py-3.5 hover:bg-gray-800 active:scale-95 transition-all"
+            className="inline-flex items-center justify-center w-full rounded-xl bg-[var(--organizer-accent,#C6FF00)] text-[var(--organizer-accent-ink,#0A0F00)] text-[13px] font-medium h-11 hover:brightness-95 active:scale-95 transition-all"
           >
             {isLast ? 'Empezar' : 'Siguiente'}
           </button>

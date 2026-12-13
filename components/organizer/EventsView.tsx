@@ -1,5 +1,6 @@
 'use client'
 
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { CalendarDays, Eye, EyeOff, MoreHorizontal, Plus, Trash2 } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -14,7 +15,6 @@ import { ORGANIZER_MOTION_CSS } from '@/components/organizer/motionStyles'
 import { OrganizerHubBar } from '@/components/organizer/OrganizerHubBar'
 import { usePageTitleClass } from '@/components/organizer/PageTitleContext'
 import { SkeletonRegion } from '@/components/organizer/skeletons'
-import { Modal } from '@/components/ui/Modal'
 import { PaginationBar } from '@/components/ui/PaginationBar'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { eventsPaths } from '@/lib/api'
@@ -712,41 +712,23 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
         }}
       />
 
-      <Modal isOpen={eventToDelete !== null} onClose={closeDeleteModal} containerClassName="z-[60]" className="max-w-sm">
-        <div className="mb-5 flex gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600" aria-hidden>
-            <Trash2 size={16} strokeWidth={1.8} />
-          </span>
-          <div>
-            <h3 className="mb-0.5 text-[14px] font-medium text-gray-900">¿Eliminar evento?</h3>
-            <p className="text-[13px] leading-snug text-gray-500">
-              Vas a eliminar <span className="font-medium text-gray-900">{eventToDelete?.name}</span> con su catálogo, pedidos y cobros. No
-              se puede deshacer.
-            </p>
-            {!eventToDelete?.membership || eventToDelete.membership === 'owner' ? (
-              <p className="mt-2 text-[12px] text-gray-400">Si solo querés sacarlo de la vista, usá “Ocultar de la lista”.</p>
-            ) : null}
-          </div>
-        </div>
-        {deleteError && (
-          <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[12.5px] text-red-700">
-            {deleteError}
-          </p>
-        )}
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={closeDeleteModal} disabled={deleting} className={drawerCancelClass}>
-            Cancelar
-          </button>
-          <button
-            type="button"
-            onClick={() => eventToDelete && void handleDelete(eventToDelete.id)}
-            disabled={deleting}
-            className="h-10 rounded-xl bg-red-600 px-4 text-[13px] font-medium text-white transition-colors hover:bg-red-700 disabled:opacity-50"
-          >
-            {deleting ? 'Eliminando…' : 'Eliminar'}
-          </button>
-        </div>
-      </Modal>
+      <ConfirmDialog
+        isOpen={eventToDelete !== null}
+        onClose={closeDeleteModal}
+        onConfirm={() => eventToDelete && void handleDelete(eventToDelete.id)}
+        title="¿Eliminar evento?"
+        confirmLabel="Eliminar"
+        busyLabel="Eliminando…"
+        busy={deleting}
+        error={deleteError}
+        containerClassName="z-[60]"
+      >
+        Vas a eliminar <span className="font-medium text-gray-900">{eventToDelete?.name}</span> con su catálogo, pedidos y cobros. No se puede
+        deshacer.
+        {!eventToDelete?.membership || eventToDelete.membership === 'owner' ? (
+          <span className="mt-2 block text-[12px] text-gray-400">Si solo querés sacarlo de la vista, usá “Ocultar de la lista”.</span>
+        ) : null}
+      </ConfirmDialog>
     </div>
   )
 }

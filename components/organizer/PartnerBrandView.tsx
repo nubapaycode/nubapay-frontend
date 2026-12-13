@@ -1,12 +1,12 @@
 'use client'
 
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Check, ChevronDown, ChevronUp, Copy, Globe, Lock, Palette, Pencil, ShoppingCart } from 'lucide-react'
 import { useParams, useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeading'
-import { Modal } from '@/components/ui/Modal'
 import { Spinner } from '@/components/ui/Spinner'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { useToast } from '@/components/ui/Toast'
@@ -765,7 +765,7 @@ export function PartnerBrandView() {
                   type="button"
                   onClick={() => { setNeedsProvision(false); setIsEditingSubdomain(false) }}
                   disabled={provisioning}
-                  className="shrink-0 rounded-full px-5 py-3 text-sm font-medium border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:opacity-40 transition"
+                  className="inline-flex items-center justify-center shrink-0 rounded-xl px-5 h-11 text-[13px] font-medium border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:opacity-40 transition"
                 >
                   Cancelar
                 </button>
@@ -774,7 +774,7 @@ export function PartnerBrandView() {
                 type="button"
                 onClick={() => void handleProvision()}
                 disabled={provisioning || previewSubdomain.length < 2}
-                className="shrink-0 rounded-full px-5 py-3 text-sm font-medium bg-[#c6ff00] text-[#0a0a0f] hover:opacity-90 disabled:opacity-40 transition"
+                className="inline-flex items-center justify-center shrink-0 rounded-xl px-5 h-11 text-[13px] font-medium bg-[var(--organizer-accent,#C6FF00)] text-[var(--organizer-accent-ink,#0A0F00)] hover:brightness-95 disabled:opacity-40 transition"
               >
                 {provisioning ? (isEditingSubdomain ? 'Guardando…' : 'Configurando…') : 'Confirmar'}
               </button>
@@ -1137,7 +1137,7 @@ export function PartnerBrandView() {
                 type="button"
                 onClick={() => void handleSaveBranding()}
                 disabled={savingBrand}
-                className="rounded-full px-5 py-2.5 text-sm font-medium hover:opacity-90 disabled:opacity-50 transition"
+                className="inline-flex items-center justify-center rounded-xl px-5 h-9 text-[13px] font-medium hover:brightness-95 disabled:opacity-50 transition"
                 style={{ backgroundColor: brandAccentBtn.bg, color: brandAccentBtn.fg }}
               >
                 {savingBrand ? 'Guardando…' : 'Guardar marca'}
@@ -1202,7 +1202,7 @@ export function PartnerBrandView() {
             type="button"
             onClick={() => void handleAddDomain()}
             disabled={creatingDomain}
-            className="rounded-full px-5 py-3 text-sm font-medium bg-gray-900 text-white hover:bg-gray-800 disabled:opacity-50 shrink-0"
+            className="inline-flex items-center justify-center rounded-xl px-5 h-11 text-[13px] font-medium bg-[var(--organizer-accent,#C6FF00)] text-[var(--organizer-accent-ink,#0A0F00)] hover:brightness-95 disabled:opacity-50 shrink-0"
           >
             {creatingDomain ? '…' : 'Agregar'}
           </button>
@@ -1263,7 +1263,7 @@ export function PartnerBrandView() {
                     type="button"
                     onClick={() => void handleVerifyDomain(d.id)}
                     disabled={verifyingId === d.id}
-                    className="shrink-0 rounded-full px-4 py-2 text-xs font-medium hover:opacity-90 disabled:opacity-50 transition"
+                    className="inline-flex items-center justify-center shrink-0 rounded-xl px-4 h-8 text-[12.5px] font-medium hover:brightness-95 disabled:opacity-50 transition"
                     style={{ backgroundColor: brandAccentBtn.bg, color: brandAccentBtn.fg }}
                   >
                     {verifyingId === d.id ? 'Verificando…' : 'Verificar'}
@@ -1276,67 +1276,44 @@ export function PartnerBrandView() {
       </section>
 
       {/* Modal confirmación eliminar dominio */}
-      <Modal
+      <ConfirmDialog
         isOpen={deleteTarget !== null}
-        onClose={() => { setDeleteTarget(null) }}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => void handleDeleteDomain()}
         title="¿Eliminar dominio?"
+        confirmLabel="Eliminar"
       >
-        <p className="text-sm text-gray-600 mb-6">
-          Vas a eliminar <strong>{deleteTarget?.hostname}</strong>. Esta acción no se puede deshacer.
-        </p>
-        <div className="flex justify-end gap-3">
-          <button
-            type="button"
-            onClick={() => { setDeleteTarget(null) }}
-            className="rounded-full px-5 py-2.5 text-sm font-medium border border-gray-200 hover:bg-gray-50 transition"
-          >
-            Cancelar
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleDeleteDomain()}
-            className="rounded-full px-5 py-2.5 text-sm font-medium bg-red-600 text-white hover:bg-red-700 transition"
-          >
-            Eliminar
-          </button>
-        </div>
-      </Modal>
+        Vas a eliminar <span className="font-medium text-gray-900">{deleteTarget?.hostname}</span>. No se puede deshacer.
+      </ConfirmDialog>
 
-      <Modal isOpen={leaveOpen} onClose={() => { if (!leaving) setLeaveOpen(false) }} title="Usar solo nubapay.app">
-        <p className="text-sm text-gray-600">
-          Vas a dejar de usar <strong>{tenant.subdomain}.nubapay.app</strong>. Tus eventos y tu equipo pasan a{' '}
-          <strong>nubapay.app</strong>, con links nuevos del estilo <code className="text-xs bg-gray-100 rounded px-1">nubapay.app/catalogo/tu-evento</code>.
+      <ConfirmDialog
+        isOpen={leaveOpen}
+        onClose={() => setLeaveOpen(false)}
+        onConfirm={() => void handleLeaveSubdomain()}
+        title="Usar solo nubapay.app"
+        confirmLabel="Usar solo nubapay.app"
+        busyLabel="Cambiando…"
+        busy={leaving}
+        confirmDisabled={tenant.domains.length > 0}
+        tone="primary"
+        icon="warning"
+      >
+        <p>
+          Vas a dejar de usar <span className="font-medium text-gray-900">{tenant.subdomain}.nubapay.app</span>. Tus eventos y tu equipo pasan a{' '}
+          <span className="font-medium text-gray-900">nubapay.app</span>, con links nuevos del estilo{' '}
+          <code className="rounded bg-gray-100 px-1 text-[12px]">nubapay.app/catalogo/tu-evento</code>.
         </p>
-        <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-gray-600">
+        <ul className="mt-2.5 list-disc space-y-1 pl-4">
           <li>Los links que ya compartiste con tu subdominio pueden dejar de funcionar: vas a tener que compartir los nuevos.</li>
           <li>El logo y los colores de tu marca dejan de aplicarse a tus eventos.</li>
           <li>Más adelante podés volver a crear un subdominio desde esta misma pantalla.</li>
         </ul>
         {tenant.domains.length > 0 && (
-          <p role="alert" className="mt-4 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
-            Primero eliminá tus dominios propios ({tenant.domains.map(d => d.hostname).join(', ')}) en la sección
-            &ldquo;Tu propio dominio&rdquo;.
+          <p role="alert" className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-amber-900">
+            Primero eliminá tus dominios propios ({tenant.domains.map(d => d.hostname).join(', ')}) en “Tu propio dominio”.
           </p>
         )}
-        <div className="mt-6 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={() => { setLeaveOpen(false) }}
-            disabled={leaving}
-            className="rounded-full px-5 py-2.5 text-sm font-medium border border-gray-200 hover:bg-gray-50 transition disabled:opacity-50"
-          >
-            Cancelar
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleLeaveSubdomain()}
-            disabled={leaving || tenant.domains.length > 0}
-            className="rounded-full px-5 py-2.5 text-sm font-medium bg-gray-900 text-white hover:bg-gray-800 transition disabled:opacity-40 disabled:pointer-events-none"
-          >
-            {leaving ? 'Cambiando…' : 'Usar solo nubapay.app'}
-          </button>
-        </div>
-      </Modal>
+      </ConfirmDialog>
 
       <ToastPortal />
     </div>

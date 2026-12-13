@@ -1,17 +1,27 @@
 'use client'
 
-import { CalendarDays, Copy, MapPin, Plus, UsersRound } from 'lucide-react'
+import { CalendarDays, Check, Copy, FileText, Image as ImageIcon, LayoutGrid, Link2, List, MapPin, Plus, UsersRound } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { type FormEvent, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 
-import { Btn, ErrorNote, FieldLabel, StatusPill, formatDate, inputClass, publicUrl } from '@/components/accreditation/ui'
+import { Btn, ErrorNote, StatusPill, formatDate, publicUrl } from '@/components/accreditation/ui'
+import { DrawerField, fieldClass } from '@/components/organizer/catalog/CatalogDrawerParts'
+import { DateTimeField } from '@/components/organizer/DateTimeField'
+import { FormDrawer, drawerCancelClass, drawerPrimaryClass } from '@/components/organizer/FormDrawer'
+import { organizerAccentFilledButtonStyle } from '@/lib/organizerAccentCss'
 import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeading'
-import { Modal } from '@/components/ui/Modal'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { type AccreditationEvent, createAccreditationEvent, fetchAccreditationEvents } from '@/lib/accreditation'
 import { ACCREDITATION_HOME } from '@/lib/modules'
-import { SkeletonRegion } from '@/components/organizer/skeletons'
+import { SkeletonRegion, TableSkeleton } from '@/components/organizer/skeletons'
+import { cn } from '@/lib/utils'
+
+type Layout = 'grid' | 'list'
+const LAYOUT_KEY = 'nubapay_accreditation_layout'
+
+/** Columnas de la lista: evento, fecha, lugar, registrados, acreditados y el link. */
+const LIST_GRID = 'md:grid-cols-[minmax(240px,1.6fr)_130px_minmax(120px,1fr)_96px_140px_44px] md:gap-x-4'
 
 /** Lista de eventos de acreditación del organizador + alta. */
 export function AccreditationEventsView() {
@@ -20,6 +30,19 @@ export function AccreditationEventsView() {
   const [error, setError] = useState('')
   const [creating, setCreating] = useState(false)
   const [copied, setCopied] = useState<string | null>(null)
+  // Lista o grilla (por defecto, lista): se recuerda en este navegador.
+  const [layout, setLayoutState] = useState<Layout>(() => {
+    if (typeof window === 'undefined') return 'list'
+    return window.localStorage.getItem(LAYOUT_KEY) === 'grid' ? 'grid' : 'list'
+  })
+  const setLayout = (l: Layout) => {
+    setLayoutState(l)
+    try {
+      window.localStorage.setItem(LAYOUT_KEY, l)
+    } catch {
+      /* sin almacenamiento */
+    }
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -47,15 +70,56 @@ export function AccreditationEventsView() {
     <div className="mx-auto max-w-5xl">
       <OrganizerToolHeading
         title="Acreditaciones"
-        description="Eventos con formulario de registro. Cada persona que se registra recibe un QR para entrar."
         actions={
-          <Btn onClick={() => setCreating(true)}>
-            <Plus size={15} aria-hidden /> Nuevo evento
-          </Btn>
+          <div className="flex items-center gap-2">
+            <div role="radiogroup" aria-label="Vista" className="flex h-9 items-center rounded-xl border border-gray-200 bg-white p-0.5">
+              {(
+                [
+                  { key: 'list', label: 'Lista', Icon: List },
+                  { key: 'grid', label: 'Grilla', Icon: LayoutGrid },
+                ] as const
+              ).map(({ key, label, Icon }) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="radio"
+                  aria-checked={layout === key}
+                  aria-label={label}
+                  title={label}
+                  onClick={() => setLayout(key)}
+                  className={cn(
+                    'flex h-full w-8 items-center justify-center rounded-[9px] transition-colors',
+                    layout === key ? 'bg-gray-100 text-gray-900' : 'text-gray-400 hover:text-gray-700',
+                  )}
+                >
+                  <Icon size={15} strokeWidth={1.75} aria-hidden />
+                </button>
+              ))}
+            </div>
+            <Btn onClick={() => setCreating(true)}>
+              <Plus size={15} aria-hidden /> Nuevo evento
+            </Btn>
+          </div>
         }
       />
       <ErrorNote>{error}</ErrorNote>
-      {events === null && !error ? (
+      {events === null && !error && layout === 'list' ? (
+        <SkeletonRegion label="Cargando eventos">
+          <TableSkeleton
+            grid={LIST_GRID}
+            rows={4}
+            header={['w-16', 'w-12', 'w-12', 'w-16', 'w-16', '']}
+            cells={[
+              { type: 'stack', w: ['w-36', 'w-28', 'w-40'], w2: ['w-16', 'w-20', 'w-14'] },
+              { type: 'text', w: ['w-20', 'w-24'] },
+              { type: 'text', w: ['w-24', 'w-16'] },
+              { type: 'text', w: 'w-8' },
+              { type: 'bar', w: 'w-16' },
+              { type: 'empty' },
+            ]}
+          />
+        </SkeletonRegion>
+      ) : events === null && !error ? (
         <SkeletonRegion label="Cargando eventos">
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {[
@@ -63,7 +127,7 @@ export function AccreditationEventsView() {
               ['w-32', 'w-36'],
               ['w-44', 'w-24'],
             ].map(([w1, w2], i) => (
-              <li key={i} className="overflow-hidden rounded-2xl border border-black/[0.07] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+              <li key={i} className="overflow-hidden rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
                 <Skeleton className="aspect-[16/7] w-full rounded-none" />
                 <div className="p-4">
                   <div className="flex items-start justify-between gap-2">
@@ -76,7 +140,7 @@ export function AccreditationEventsView() {
                   </div>
                   <Skeleton className="mt-3.5 h-3.5 w-48" />
                 </div>
-                <div className="flex items-center justify-between border-t border-black/[0.06] px-4 py-2.5">
+                <div className="flex items-center justify-between border-t border-gray-100 px-4 py-2.5">
                   <Skeleton className="h-3 w-24" />
                   <Skeleton className="size-6 rounded-lg" />
                 </div>
@@ -85,23 +149,97 @@ export function AccreditationEventsView() {
           </ul>
         </SkeletonRegion>
       ) : events && events.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-black/15 px-6 py-14 text-center">
-          <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-gray-100 text-[#0A0A0F]">
+        <div className="rounded-2xl border border-dashed border-gray-300 px-6 py-14 text-center">
+          <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-gray-100 text-gray-900">
             <UsersRound size={22} strokeWidth={1.75} aria-hidden />
           </span>
-          <h2 className="mt-4 text-[16px] font-medium text-[#0A0A0F]">Todavía no creaste eventos</h2>
-          <p className="mx-auto mt-1 max-w-sm text-[13px] text-[#8A8A96]">
+          <h2 className="mt-4 text-[16px] font-medium text-gray-900">Todavía no creaste eventos</h2>
+          <p className="mx-auto mt-1 max-w-sm text-[13px] text-gray-500">
             Creá un evento, armá el formulario y compartí el link. Te llega la lista de asistentes y cada uno recibe su QR.
           </p>
           <Btn className="mt-5" onClick={() => setCreating(true)}>
             <Plus size={15} aria-hidden /> Crear evento
           </Btn>
         </div>
+      ) : layout === 'list' ? (
+        <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-card">
+          <div className={cn('hidden border-b border-gray-100 bg-gray-50/70 px-4 py-2.5 text-[11.5px] text-gray-500 md:grid', LIST_GRID)}>
+            <span>Evento</span>
+            <span>Fecha</span>
+            <span>Lugar</span>
+            <span className="text-right">Registrados</span>
+            <span>Acreditados</span>
+            <span />
+          </div>
+          <ul className="divide-y divide-gray-100">
+            {events?.map(ev => {
+              const { registered, checked_in } = ev.counts
+              const pct = registered > 0 ? Math.min(100, Math.round((checked_in / registered) * 100)) : 0
+              return (
+                <li key={ev.id} className="relative transition-colors hover:bg-gray-50/80">
+                  <div className={cn('grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 px-4 py-3', LIST_GRID)}>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="h-10 w-14 shrink-0 overflow-hidden rounded-lg bg-gray-100">
+                        {ev.cover_image_url ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={ev.cover_image_url} alt="" className="size-full object-cover" />
+                        ) : (
+                          <div className="flex size-full items-center justify-center text-gray-300">
+                            <CalendarDays size={16} strokeWidth={1.5} aria-hidden />
+                          </div>
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        {/* El link cubre toda la fila; el botón de copiar queda por encima. */}
+                        <Link
+                          href={`${ACCREDITATION_HOME}/${ev.id}/resumen`}
+                          className="block truncate text-[13px] font-medium text-gray-900 outline-none after:absolute after:inset-0 focus-visible:underline"
+                        >
+                          {ev.name}
+                        </Link>
+                        <div className="mt-0.5">
+                          <StatusPill accepting={ev.accepting} status={ev.status} />
+                        </div>
+                      </div>
+                    </div>
+                    <span className="hidden truncate text-[12.5px] tabular-nums text-gray-600 md:block">
+                      {ev.starts_at ? formatDate(ev.starts_at) : <span className="text-gray-300">—</span>}
+                    </span>
+                    <span className="hidden truncate text-[12.5px] text-gray-600 md:block">
+                      {ev.venue ?? <span className="text-gray-300">—</span>}
+                    </span>
+                    <span className="hidden text-right text-[13px] tabular-nums text-gray-900 md:block">{registered}</span>
+                    <div className="col-span-2 min-w-0 md:col-span-1">
+                      <p className="text-[12px] tabular-nums text-gray-700">
+                        {checked_in} <span className="text-gray-400">· {pct}%</span>
+                        <span className="text-gray-400 md:hidden"> de {registered} registrados</span>
+                      </p>
+                      <div className="mt-1 h-1 w-full max-w-[120px] overflow-hidden rounded-full bg-gray-100">
+                        <div className="h-full rounded-full bg-emerald-500" style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                    <div className="relative col-start-2 row-start-1 flex justify-end md:col-start-auto md:row-start-auto">
+                      <button
+                        type="button"
+                        onClick={() => void copyLink(ev.slug)}
+                        aria-label={`Copiar link del formulario de ${ev.name}`}
+                        title={copied === ev.slug ? 'Link copiado' : 'Copiar link del formulario'}
+                        className="flex size-8 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-900"
+                      >
+                        {copied === ev.slug ? <Check size={14} strokeWidth={2} className="text-emerald-600" aria-hidden /> : <Copy size={14} aria-hidden />}
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {events?.map(ev => (
-            <li key={ev.id} className="group overflow-hidden rounded-2xl border border-black/[0.07] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-shadow hover:shadow-md">
-              <Link href={`${ACCREDITATION_HOME}/${ev.id}/asistentes`} className="block">
+            <li key={ev.id} className="group overflow-hidden rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-shadow hover:shadow-md">
+              <Link href={`${ACCREDITATION_HOME}/${ev.id}/resumen`} className="block">
                 <div className="aspect-[16/7] w-full bg-gray-100">
                   {ev.cover_image_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -114,10 +252,10 @@ export function AccreditationEventsView() {
                 </div>
                 <div className="p-4">
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="line-clamp-2 text-[15px] font-medium tracking-tight text-[#0A0A0F]">{ev.name}</h3>
+                    <h3 className="line-clamp-2 text-[15px] font-medium tracking-tight text-gray-900">{ev.name}</h3>
                     <StatusPill accepting={ev.accepting} status={ev.status} />
                   </div>
-                  <div className="mt-2 space-y-1 text-[12px] text-[#8A8A96]">
+                  <div className="mt-2 space-y-1 text-[12px] text-gray-500">
                     {ev.starts_at && (
                       <p className="flex items-center gap-1.5">
                         <CalendarDays size={13} aria-hidden /> {formatDate(ev.starts_at)}
@@ -129,17 +267,17 @@ export function AccreditationEventsView() {
                       </p>
                     )}
                   </div>
-                  <p className="mt-3 text-[13px] text-[#2A2A33]">
+                  <p className="mt-3 text-[13px] text-gray-700">
                     <strong className="font-medium">{ev.counts.registered}</strong> registrados ·{' '}
                     <strong className="font-medium">{ev.counts.checked_in}</strong> acreditados
                   </p>
                 </div>
               </Link>
-              <div className="border-t border-black/[0.06] px-4 py-2.5">
+              <div className="border-t border-gray-100 px-4 py-2.5">
                 <button
                   type="button"
                   onClick={() => void copyLink(ev.slug)}
-                  className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#55555F] hover:text-[#0A0A0F]"
+                  className="inline-flex items-center gap-1.5 text-[12px] font-medium text-gray-500 hover:text-gray-900"
                 >
                   <Copy size={13} aria-hidden /> {copied === ev.slug ? '¡Link copiado!' : 'Copiar link del formulario'}
                 </button>
@@ -148,7 +286,7 @@ export function AccreditationEventsView() {
           ))}
         </ul>
       )}
-      <CreateEventModal
+      <CreateEventDrawer
         open={creating}
         onClose={() => setCreating(false)}
         onCreated={ev => router.push(`${ACCREDITATION_HOME}/${ev.id}/evento`)}
@@ -157,18 +295,31 @@ export function AccreditationEventsView() {
   )
 }
 
-function CreateEventModal({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (e: AccreditationEvent) => void }) {
+/** Panel lateral para crear un evento de acreditación. Al crearlo se abre su configuración. */
+function CreateEventDrawer({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (e: AccreditationEvent) => void }) {
   const [name, setName] = useState('')
   const [startsAt, setStartsAt] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [tried, setTried] = useState(false)
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    if (name.trim().length < 2) {
-      setError('Poné el nombre del evento')
-      return
+  // Cada vez que se abre arranca vacío.
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) {
+      setName('')
+      setStartsAt('')
+      setError('')
+      setTried(false)
     }
+  }
+
+  const nameErr = tried && name.trim().length < 2 ? 'Ponele un nombre al evento.' : ''
+
+  const create = async () => {
+    setTried(true)
+    if (name.trim().length < 2) return
     setSaving(true)
     setError('')
     const r = await createAccreditationEvent({ name: name.trim(), starts_at: startsAt || null })
@@ -181,25 +332,69 @@ function CreateEventModal({ open, onClose, onCreated }: { open: boolean; onClose
   }
 
   return (
-    <Modal isOpen={open} onClose={onClose} title="Nuevo evento de acreditación">
-      <form onSubmit={submit} className="space-y-4">
-        <div>
-          <FieldLabel htmlFor="acc-name">Nombre del evento</FieldLabel>
-          <input id="acc-name" autoFocus className={inputClass} value={name} onChange={e => setName(e.target.value)} placeholder="Ej. Congreso de Innovación 2027" maxLength={150} />
+    <FormDrawer
+      open={open}
+      onClose={onClose}
+      title="Nuevo evento"
+      subtitle="Un evento con formulario de registro. Cada persona que se registra recibe su QR."
+      footer={
+        <>
+          <button type="button" onClick={onClose} className={drawerCancelClass}>
+            Cancelar
+          </button>
+          <button type="submit" form="new-accreditation-form" disabled={saving} style={organizerAccentFilledButtonStyle()} className={drawerPrimaryClass}>
+            {saving ? 'Creando…' : 'Crear evento'}
+          </button>
+        </>
+      }
+    >
+      <form
+        id="new-accreditation-form"
+        noValidate
+        className="flex flex-col gap-5"
+        onSubmit={e => {
+          e.preventDefault()
+          void create()
+        }}
+      >
+        <DrawerField label="Nombre del evento" htmlFor="acc-name" error={nameErr}>
+          <input
+            id="acc-name"
+            autoFocus
+            value={name}
+            onChange={e => setName(e.target.value)}
+            placeholder="Congreso de Innovación 2027"
+            maxLength={150}
+            className={fieldClass(!!nameErr)}
+            disabled={saving}
+          />
+        </DrawerField>
+        <DrawerField label="Fecha y hora" optional>
+          <DateTimeField value={startsAt} onChange={setStartsAt} disabled={saving} placeholder="Sin fecha" />
+        </DrawerField>
+
+        <div className="rounded-xl border border-gray-200 bg-gray-50/70 px-4 py-3.5">
+          <p className="text-[12px] font-medium text-gray-700">Después de crearlo</p>
+          <ul className="mt-2 space-y-2">
+            {[
+              { Icon: FileText, text: 'El formulario arranca con nombre, apellido, organización y email. Podés sumar campos.' },
+              { Icon: ImageIcon, text: 'Cargás la portada y las redes que se ven en el formulario.' },
+              { Icon: Link2, text: 'Compartís el link y te va llegando la lista de asistentes.' },
+            ].map(({ Icon, text }) => (
+              <li key={text} className="flex gap-2.5 text-[12.5px] leading-snug text-gray-600">
+                <Icon size={14} strokeWidth={1.75} className="mt-px shrink-0 text-gray-400" aria-hidden />
+                {text}
+              </li>
+            ))}
+          </ul>
         </div>
-        <div>
-          <FieldLabel htmlFor="acc-start" optional>Fecha y hora</FieldLabel>
-          <input id="acc-start" type="datetime-local" className={inputClass} value={startsAt} onChange={e => setStartsAt(e.target.value)} />
-        </div>
-        <p className="text-[12px] text-[#8A8A96]">
-          El formulario arranca con nombre, apellido, organización y email. Después podés sumar campos, portada y redes.
-        </p>
-        <ErrorNote>{error}</ErrorNote>
-        <div className="flex justify-end gap-2">
-          <Btn variant="secondary" onClick={onClose}>Cancelar</Btn>
-          <Btn type="submit" loading={saving}>Crear evento</Btn>
-        </div>
+
+        {error && (
+          <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[12.5px] text-red-700">
+            {error}
+          </p>
+        )}
       </form>
-    </Modal>
+    </FormDrawer>
   )
 }

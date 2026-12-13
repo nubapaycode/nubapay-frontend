@@ -13,6 +13,13 @@ import { courtesyPdf, downloadBlob, zipFiles } from '@/lib/courtesyQrPdf'
 import { fetchTickets, type WorkspaceTicket } from '@/lib/organizerWorkspace'
 import { fetchParkingLots } from '@/lib/parkingLots'
 
+// El calendario propio se reemplaza por un campo de texto para poder escribir la fecha en los tests.
+jest.mock('@/components/organizer/DateTimeField', () => ({
+  DateTimeField: ({ id, value, onChange }: { id?: string; value: string; onChange: (v: string) => void }) => (
+    <input id={id} value={value} onChange={e => onChange(e.target.value)} />
+  ),
+}))
+
 jest.mock('@/lib/courtesies', () => ({
   createCourtesy: jest.fn(),
   fetchCourtesies: jest.fn(),
@@ -118,7 +125,8 @@ describe('CourtesyView', () => {
     await user.click(await screen.findByRole('button', { name: 'Generar cortesías' }))
     expect(screen.getByRole('button', { name: /Generar .*cortesías y descargar/ })).toBeDisabled()
     expect(fetchTickets).not.toHaveBeenCalled()
-    await user.selectOptions(screen.getByLabelText('Evento'), 'ev1')
+    await user.click(screen.getByLabelText('Evento'))
+    await user.click(screen.getByRole('option', { name: 'Festival Uno' }))
     await waitFor(() => expect(fetchTickets).toHaveBeenCalledWith('ev1', 'parking'))
     // La lista de cortesías es la de todo el estacionamiento.
     expect(fetchCourtesies).toHaveBeenCalledWith('base', { page: 1, pageSize: 10 })
@@ -149,8 +157,9 @@ describe('CourtesyView', () => {
     // No pide nombre ni email.
     expect(screen.queryByLabelText('Email')).not.toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('radio', { name: 'Auto' })).toBeInTheDocument())
-    await waitFor(() => expect(screen.getByLabelText('Playa')).toHaveValue('main'))
-    await user.selectOptions(screen.getByLabelText('Playa'), 'norte')
+    await waitFor(() => expect(screen.getByLabelText('Playa')).toHaveTextContent('Playa principal'))
+    await user.click(screen.getByLabelText('Playa'))
+    await user.click(screen.getByRole('option', { name: 'Playa Norte' }))
     await user.clear(screen.getByLabelText('Cantidad'))
     await user.type(screen.getByLabelText('Cantidad'), '2')
     await user.type(screen.getByLabelText(/Para quién/), 'Prensa')

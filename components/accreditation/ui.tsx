@@ -3,36 +3,67 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { Loader2 } from 'lucide-react'
 
+import { ORGANIZER_ACCENT_BACKGROUND, organizerAccentFilledButtonStyle } from '@/lib/organizerAccentCss'
 import { cn } from '@/lib/utils'
 
 /** Piezas chicas del panel de acreditaciones (mismo lenguaje visual que el resto del panel). */
 
 export const inputClass =
-  'w-full min-w-0 rounded-xl border border-black/10 bg-white px-3.5 py-2.5 text-[14px] text-[#0A0A0F] outline-none transition-[border-color,box-shadow] placeholder:text-[#A8A8B3] hover:border-black/20 focus:border-[#0A0A0F] focus:ring-4 focus:ring-black/5 disabled:bg-gray-50 disabled:text-gray-500'
+  'h-10 w-full min-w-0 rounded-xl border border-gray-200 bg-white px-3 text-[13px] text-gray-900 outline-none transition-[border-color,box-shadow] placeholder:text-gray-300 hover:border-gray-300 focus:border-gray-900 focus:ring-4 focus:ring-gray-900/5 disabled:bg-gray-50 disabled:text-gray-500'
 
 export function FieldLabel({ htmlFor, children, optional }: { htmlFor?: string; children: ReactNode; optional?: boolean }) {
   return (
-    <label htmlFor={htmlFor} className="mb-1.5 block text-[13px] font-medium text-[#2A2A33]">
+    <label htmlFor={htmlFor} className="mb-1.5 block text-[12px] font-medium text-gray-700">
       {children}
-      {optional && <span className="ml-1 font-normal text-[#9A9AA8]">(opcional)</span>}
+      {optional && <span className="ml-1 font-normal text-gray-400">· opcional</span>}
     </label>
   )
 }
 
 export function Hint({ children }: { children: ReactNode }) {
-  return <p className="mt-1.5 text-[12px] text-[#8A8A96]">{children}</p>
+  return <p className="mt-1.5 text-[11.5px] text-gray-400">{children}</p>
 }
 
-export function Panel({ title, description, children, actions }: { title: string; description?: ReactNode; children: ReactNode; actions?: ReactNode }) {
+/**
+ * Bloque de contenido. `card` (por defecto): tarjeta con su título arriba. `section`: como en Configuración del
+ * panel, título y explicación a la izquierda y el contenido en una tarjeta a la derecha.
+ */
+export function Panel({
+  title,
+  description,
+  children,
+  actions,
+  variant = 'card',
+}: {
+  title: string
+  description?: ReactNode
+  children: ReactNode
+  actions?: ReactNode
+  variant?: 'card' | 'section'
+}) {
+  if (variant === 'section') {
+    return (
+      <section className="nb-rise grid gap-4 border-t border-gray-100 py-8 first:border-t-0 first:pt-0 md:grid-cols-[240px_minmax(0,1fr)] md:gap-10">
+        <header className="flex items-start justify-between gap-3 md:block">
+          <div>
+            <h2 className="text-[14px] font-medium text-gray-900">{title}</h2>
+            {description && <p className="mt-1 text-[12.5px] leading-relaxed text-gray-500">{description}</p>}
+          </div>
+          {actions && <div className="shrink-0 md:mt-3">{actions}</div>}
+        </header>
+        <div className="min-w-0 space-y-4 rounded-2xl border border-line bg-white p-5 shadow-card">{children}</div>
+      </section>
+    )
+  }
   return (
-    <section className="rounded-2xl border border-black/[0.07] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:p-6">
-      <div className="mb-5 flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-[15px] font-medium tracking-tight text-[#0A0A0F]">{title}</h2>
-          {description && <p className="mt-0.5 text-[13px] text-[#8A8A96]">{description}</p>}
+    <section className="nb-rise rounded-2xl border border-line bg-white p-5 shadow-card">
+      <header className="mb-4 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-[14px] font-medium text-gray-900">{title}</h2>
+          {description && <p className="mt-0.5 text-[12.5px] leading-relaxed text-gray-500">{description}</p>}
         </div>
-        {actions}
-      </div>
+        {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      </header>
       <div className="space-y-4">{children}</div>
     </section>
   )
@@ -40,17 +71,18 @@ export function Panel({ title, description, children, actions }: { title: string
 
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'danger' | 'ghost'; loading?: boolean }
 
-export function Btn({ variant = 'primary', loading, disabled, className, children, ...props }: BtnProps) {
+export function Btn({ variant = 'primary', loading, disabled, className, style, children, ...props }: BtnProps) {
   return (
     <button
       type="button"
       disabled={disabled || loading}
+      style={variant === 'primary' ? { ...organizerAccentFilledButtonStyle(), ...style } : style}
       className={cn(
-        'inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50',
-        variant === 'primary' && 'bg-[#0A0A0F] text-white hover:bg-black',
-        variant === 'secondary' && 'border border-black/10 bg-white text-[#0A0A0F] hover:bg-gray-50',
+        'inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-3.5 text-[13px] font-medium transition-[background-color,color,filter] disabled:cursor-not-allowed disabled:opacity-50',
+        variant === 'primary' && 'shadow-[0_1px_2px_rgba(16,24,40,0.08)] hover:brightness-95',
+        variant === 'secondary' && 'border border-gray-200 bg-white text-gray-700 shadow-[0_1px_2px_rgba(16,24,40,0.04)] hover:bg-gray-50 hover:text-gray-900',
         variant === 'danger' && 'border border-red-200 bg-white text-red-600 hover:bg-red-50',
-        variant === 'ghost' && 'text-[#55555F] hover:bg-gray-100',
+        variant === 'ghost' && 'text-gray-500 hover:bg-gray-100 hover:text-gray-900',
         className,
       )}
       {...props}
@@ -70,19 +102,24 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={cn(
-        'relative inline-flex h-6 w-10 shrink-0 items-center rounded-full transition-colors disabled:opacity-50',
-        checked ? 'bg-[#0A0A0F]' : 'bg-gray-300',
-      )}
+      className="relative h-[22px] w-10 shrink-0 rounded-full transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900/20 disabled:cursor-not-allowed disabled:opacity-60"
+      style={{ background: checked ? ORGANIZER_ACCENT_BACKGROUND : '#E5E7EB' }}
     >
-      <span className={cn('inline-block size-5 rounded-full bg-white shadow transition-transform', checked ? 'translate-x-[18px]' : 'translate-x-0.5')} />
+      <span
+        className="absolute top-[3px] size-4 rounded-full bg-white shadow-md ring-1 ring-black/10 transition-[left] duration-200 ease-out"
+        style={{ left: checked ? 21 : 3 }}
+      />
     </button>
   )
 }
 
 export function ErrorNote({ children }: { children: ReactNode }) {
   if (!children) return null
-  return <p className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] text-red-700">{children}</p>
+  return (
+    <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[12.5px] text-red-700">
+      {children}
+    </p>
+  )
 }
 
 export function StatusPill({ accepting, status }: { accepting: boolean; status: string }) {
@@ -91,10 +128,10 @@ export function StatusPill({ accepting, status }: { accepting: boolean; status: 
     <span
       className={cn(
         'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium',
-        closed ? 'bg-gray-100 text-gray-600' : 'bg-green-50 text-green-700',
+        closed ? 'bg-gray-100 text-gray-600' : 'bg-emerald-50 text-emerald-800',
       )}
     >
-      <span className={cn('size-1.5 rounded-full', closed ? 'bg-gray-400' : 'bg-green-500')} aria-hidden />
+      <span className={cn('size-1.5 rounded-full', closed ? 'bg-gray-400' : 'bg-emerald-500')} aria-hidden />
       {closed ? 'Registro cerrado' : 'Registro abierto'}
     </span>
   )
@@ -122,3 +159,6 @@ export function publicUrl(slug: string): string {
   const origin = typeof window !== 'undefined' ? window.location.origin : ''
   return `${origin}/acreditacion/${slug}`
 }
+
+/** Confirmación dentro del panel (en lugar de `window.confirm`); vive en `components/ui/ConfirmDialog`. */
+export { useConfirm } from '@/components/ui/ConfirmDialog'

@@ -40,22 +40,42 @@ function inputState(invalid: boolean) {
 }
 
 
+const HAS_ZONE = /(Z|[+-]\d{2}:?\d{2})$/
+
+/**
+ * Las fechas de acreditación llegan como hora de pared sin zona ("2026-12-07T16:45:00").
+ * Se formatean con una zona fija (UTC para las que no traen zona, Argentina para las que sí) y
+ * reloj de 24 h: así el servidor y el navegador generan el mismo texto, sin importar la zona del
+ * equipo ni los espacios especiales que algunos ICU ponen en "p. m.".
+ */
+function parseWallClock(iso: string): { date: Date; timeZone: string } | null {
+  const zoned = HAS_ZONE.test(iso)
+  const date = new Date(zoned || !iso.includes('T') ? iso : `${iso}Z`)
+  if (isNaN(date.getTime())) return null
+  return { date, timeZone: zoned ? 'America/Argentina/Buenos_Aires' : 'UTC' }
+}
+
+function fmt(date: Date, timeZone: string, opts: Intl.DateTimeFormatOptions): string {
+  return new Intl.DateTimeFormat('es-AR', { timeZone, ...opts }).format(date).replace(/[\u00a0\u202f]/g, ' ')
+}
+
 function formatWhen(startsAt: string | null, endsAt: string | null): string {
   if (!startsAt) return ''
-  const s = new Date(startsAt)
-  if (isNaN(s.getTime())) return ''
-  const hasTime = !(s.getHours() === 0 && s.getMinutes() === 0)
-  const day = new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(s)
+  const start = parseWallClock(startsAt)
+  if (!start) return ''
+  const { date: s, timeZone } = start
+  const time = (d: Date) => fmt(d, timeZone, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  const dayKey = (d: Date) => fmt(d, timeZone, { year: 'numeric', month: '2-digit', day: '2-digit' })
+  const hasTime = time(s) !== '00:00'
+  const day = fmt(s, timeZone, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
   let out = day.charAt(0).toUpperCase() + day.slice(1)
-  if (hasTime) out += ` · ${s.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}`
-  if (endsAt) {
-    const e = new Date(endsAt)
-    if (!isNaN(e.getTime())) {
-      const sameDay = e.toDateString() === s.toDateString()
-      out += sameDay
-        ? ` a ${e.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}`
-        : ` al ${new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'long' }).format(e)}`
-    }
+  if (hasTime) out += ` · ${time(s)}`
+  const end = endsAt ? parseWallClock(endsAt) : null
+  if (end) {
+    const e = end.date
+    out += dayKey(e) === dayKey(s)
+      ? ` a ${time(e)}`
+      : ` al ${fmt(e, timeZone, { day: 'numeric', month: 'long' })}`
   }
   return out
 }

@@ -5,7 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { Btn, ErrorNote } from '@/components/accreditation/ui'
 import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeading'
-import { Spinner } from '@/components/ui/Spinner'
+import { SkeletonRegion } from '@/components/organizer/skeletons'
+import { Skeleton } from '@/components/ui/Skeleton'
 import {
   KIND_LABEL,
   formatDay,
@@ -116,10 +117,10 @@ export function AccessControlView({ eventId }: { eventId: string }) {
     <div className="mx-auto max-w-3xl">
       <OrganizerToolHeading
         title="Control de acceso"
-        description={
-          data?.today
-            ? `Hoy es ${formatDay(data.today)}. Ingresá el DNI de la persona o la patente del vehículo.`
-            : 'Ingresá el DNI de la persona o la patente del vehículo.'
+        actions={
+          data?.today ? (
+            <span className="inline-flex h-8 items-center rounded-full bg-gray-100 px-3 text-[12.5px] font-medium text-gray-600">Hoy: {formatDay(data.today)}</span>
+          ) : undefined
         }
       />
 
@@ -130,22 +131,22 @@ export function AccessControlView({ eventId }: { eventId: string }) {
         }}
         className="relative mb-5"
       >
-        <Search size={20} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#A8A8B3]" aria-hidden />
+        <Search size={20} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden />
         <input
           ref={inputRef}
           value={q}
           onChange={e => setQ(e.target.value)}
-          placeholder="DNI o patente"
+          placeholder="DNI de la persona o patente del vehículo"
           aria-label="DNI o patente"
           autoComplete="off"
           autoCapitalize="characters"
-          className="w-full rounded-2xl border border-black/10 bg-white py-4 pl-12 pr-24 text-[20px] font-semibold tracking-wide text-[#0A0A0F] outline-none placeholder:font-normal placeholder:text-[#A8A8B3] focus:border-[#0A0A0F] focus:ring-4 focus:ring-black/5"
+          className="w-full rounded-2xl border border-gray-200 bg-white py-4 pl-12 pr-24 text-[20px] font-medium tracking-wide text-gray-900 shadow-card outline-none placeholder:font-normal placeholder:text-gray-400 focus:border-gray-900 focus:ring-4 focus:ring-gray-900/5"
         />
         {q && (
           <button
             type="button"
             onClick={reset}
-            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-xl px-3 py-1.5 text-[13px] font-medium text-[#55555F] hover:bg-gray-100"
+            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-xl px-3 py-1.5 text-[13px] font-medium text-gray-500 hover:bg-gray-100"
           >
             Limpiar
           </button>
@@ -156,14 +157,22 @@ export function AccessControlView({ eventId }: { eventId: string }) {
 
       {q.trim().length >= 3 &&
         (loading && !data?.results.length ? (
-          <div className="flex justify-center py-10">
-            <Spinner size="lg" className="text-gray-900" />
-          </div>
+          <SkeletonRegion label="Buscando" className="rounded-2xl border border-line bg-white p-5 shadow-card">
+            <div className="flex items-start gap-4">
+              <Skeleton className="size-14 shrink-0 rounded-xl" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <Skeleton className="h-5 w-48" />
+                <Skeleton className="h-3.5 w-64" />
+                <Skeleton className="h-3.5 w-40" />
+              </div>
+            </div>
+            <Skeleton className="mt-5 h-12 w-full rounded-xl" />
+          </SkeletonRegion>
         ) : shown.length === 0 && !loading ? (
           <div className="flex items-center gap-4 rounded-2xl border border-red-200 bg-red-50 p-5 text-red-800">
             <ShieldAlert size={28} aria-hidden />
             <div>
-              <p className="text-[17px] font-semibold">No está en la nómina</p>
+              <p className="text-[17px] font-medium">No está en la nómina</p>
               <p className="text-[13px]">No hay ninguna persona ni vehículo cargado con “{q.trim()}”. No tiene acreditación para ingresar.</p>
             </div>
           </div>
@@ -186,8 +195,8 @@ export function AccessControlView({ eventId }: { eventId: string }) {
 
       {recent.length > 0 && (
         <div className="mt-10">
-          <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-[#8A8A96]">Últimos registros</p>
-          <ul className="divide-y divide-black/[0.06] rounded-2xl border border-black/[0.07] bg-white">
+          <p className="mb-2 text-[13px] font-medium text-gray-900">Últimos registros</p>
+          <ul className="divide-y divide-gray-100 rounded-2xl border border-line bg-white">
             {recent.map(l => (
               <li key={l.id} className="flex items-center gap-3 px-4 py-2.5 text-[13px]">
                 {l.decision === 'allowed' ? (
@@ -196,10 +205,10 @@ export function AccessControlView({ eventId }: { eventId: string }) {
                   <Ban size={16} className="shrink-0 text-red-600" aria-label="Rechazado" />
                 )}
                 <span className="min-w-0 flex-1 truncate">
-                  <span className="font-medium text-[#0A0A0F]">{l.label}</span>
-                  <span className="text-[#8A8A96]"> · {[l.detail, l.contractor].filter(Boolean).join(' · ')}</span>
+                  <span className="font-medium text-gray-900">{l.label}</span>
+                  <span className="text-gray-500"> · {[l.detail, l.contractor].filter(Boolean).join(' · ')}</span>
                 </span>
-                <span className="shrink-0 text-[12px] text-[#8A8A96]">{timeAgo(l.at)}</span>
+                <span className="shrink-0 text-[12px] text-gray-500">{timeAgo(l.at)}</span>
               </li>
             ))}
           </ul>
@@ -246,11 +255,11 @@ function ResultCard({
   }
 
   return (
-    <article className="overflow-hidden rounded-2xl border border-black/[0.08] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+    <article className="overflow-hidden rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
       <div className={cn('flex items-center gap-3 border-b px-5 py-4', v.box)}>
         {v.icon}
         <div>
-          <p className="text-[18px] font-bold leading-tight">{v.label}</p>
+          <p className="text-[18px] font-medium leading-tight">{v.label}</p>
           {r.last_access && (
             <p className="mt-0.5 flex items-center gap-1 text-[12px] opacity-80">
               <Clock size={12} aria-hidden />
@@ -264,39 +273,39 @@ function ResultCard({
       <div className="space-y-4 p-5">
         {r.type === 'person' ? (
           <div className="flex items-start gap-3">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gray-100 text-[#55555F]">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-500">
               <User size={20} aria-hidden />
             </span>
             <div className="min-w-0">
-              <p className="text-[20px] font-semibold leading-tight text-[#0A0A0F]">{r.person.full_name}</p>
-              <p className="mt-0.5 text-[15px] tabular-nums text-[#55555F]">DNI {formatDni(r.person.dni)}</p>
-              {r.person.role && <p className="text-[13px] text-[#8A8A96]">{r.person.role}</p>}
+              <p className="text-[20px] font-medium leading-tight text-gray-900">{r.person.full_name}</p>
+              <p className="mt-0.5 text-[15px] tabular-nums text-gray-500">DNI {formatDni(r.person.dni)}</p>
+              {r.person.role && <p className="text-[13px] text-gray-500">{r.person.role}</p>}
             </div>
           </div>
         ) : (
           <div className="flex items-start gap-3">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gray-100 text-[#55555F]">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-500">
               <Car size={20} aria-hidden />
             </span>
             <div className="min-w-0">
-              <p className="inline-block rounded-md border-2 border-[#0A0A0F] px-2.5 py-0.5 font-mono text-[20px] font-bold tracking-widest">{r.vehicle.plate}</p>
-              <p className="mt-1 text-[14px] text-[#55555F]">{[r.vehicle.brand_model, r.vehicle.color].filter(Boolean).join(' · ')}</p>
+              <p className="inline-block rounded-md border-2 border-gray-900 px-2.5 py-0.5 tabular-nums tracking-wider text-[20px] font-medium tracking-widest">{r.vehicle.plate}</p>
+              <p className="mt-1 text-[14px] text-gray-500">{[r.vehicle.brand_model, r.vehicle.color].filter(Boolean).join(' · ')}</p>
             </div>
           </div>
         )}
 
         <dl className="grid gap-x-6 gap-y-3 text-[13px] sm:grid-cols-2">
           <div>
-            <dt className="text-[#8A8A96]">Empresa</dt>
-            <dd className="font-medium text-[#0A0A0F]">
+            <dt className="text-gray-500">Empresa</dt>
+            <dd className="font-medium text-gray-900">
               {c.business_name}
-              {c.cuit && <span className="font-normal text-[#8A8A96]"> · CUIT {c.cuit}</span>}
+              {c.cuit && <span className="font-normal text-gray-500"> · CUIT {c.cuit}</span>}
             </dd>
-            <dd className="text-[12px] text-[#8A8A96]">{[c.task, KIND_LABEL[c.kind]].filter(Boolean).join(' · ')}</dd>
+            <dd className="text-[12px] text-gray-500">{[c.task, KIND_LABEL[c.kind]].filter(Boolean).join(' · ')}</dd>
           </div>
           <div>
-            <dt className="text-[#8A8A96]">Seguro</dt>
-            <dd className="font-medium text-[#0A0A0F]">
+            <dt className="text-gray-500">Seguro</dt>
+            <dd className="font-medium text-gray-900">
               {r.type === 'person'
                 ? [r.person.insurance_type, r.person.insurer].filter(Boolean).join(' · ') || '—'
                 : r.vehicle.insurer || '—'}
@@ -306,7 +315,7 @@ function ResultCard({
                 <button
                   type="button"
                   onClick={() => void openFile(() => api.vehicleInsuranceUrl(r.vehicle.id))}
-                  className="inline-flex items-center gap-1 text-[12px] text-[#55555F] underline-offset-2 hover:underline"
+                  className="inline-flex items-center gap-1 text-[12px] text-gray-500 underline-offset-2 hover:underline"
                 >
                   Ver póliza <ExternalLink size={11} aria-hidden />
                 </button>
@@ -314,18 +323,18 @@ function ResultCard({
             )}
           </div>
           <div>
-            <dt className="mb-1 text-[#8A8A96]">Entrada válida</dt>
+            <dt className="mb-1 text-gray-500">Entrada válida</dt>
             <dd>
               <DayChips value={r.type === 'person' ? r.person.day_phases : r.vehicle.day_phases} size="lg" today={today} />
             </dd>
           </div>
           {(c.manager_name || c.manager_phone) && (
             <div>
-              <dt className="text-[#8A8A96]">Responsable de la empresa</dt>
-              <dd className="font-medium text-[#0A0A0F]">
+              <dt className="text-gray-500">Responsable de la empresa</dt>
+              <dd className="font-medium text-gray-900">
                 {c.manager_name}
                 {c.manager_phone && (
-                  <a href={`tel:${c.manager_phone}`} className="ml-1 font-normal text-[#55555F] underline">
+                  <a href={`tel:${c.manager_phone}`} className="ml-1 font-normal text-gray-500 underline">
                     {c.manager_phone}
                   </a>
                 )}
@@ -335,7 +344,7 @@ function ResultCard({
         </dl>
 
         {(r.type === 'person' ? r.person.notes : r.vehicle.notes) && (
-          <p className="rounded-xl bg-gray-50 px-3.5 py-2.5 text-[13px] text-[#2A2A33]">
+          <p className="rounded-xl bg-gray-50 px-3.5 py-2.5 text-[13px] text-gray-700">
             <span className="font-medium">Nota: </span>
             {r.type === 'person' ? r.person.notes : r.vehicle.notes}
           </p>
@@ -363,7 +372,7 @@ function ResultCard({
             <button
               type="button"
               onClick={() => setShowDocs(s => !s)}
-              className="flex items-center gap-1 text-[13px] font-medium text-[#55555F] hover:text-[#0A0A0F]"
+              className="flex items-center gap-1 text-[13px] font-medium text-gray-500 hover:text-gray-900"
             >
               <ChevronDown size={14} className={cn('transition-transform', showDocs && 'rotate-180')} aria-hidden />
               Documentación ({docs.filter(d => d.state === 'loaded').length}/{docs.length})
@@ -372,7 +381,7 @@ function ResultCard({
               <ul className="mt-2 space-y-1.5">
                 {docs.map(d => (
                   <li key={d.key} className="flex items-center justify-between gap-3 text-[13px]">
-                    <span className="text-[#2A2A33]">
+                    <span className="text-gray-700">
                       {d.has_file ? (
                         <button
                           type="button"
@@ -380,13 +389,13 @@ function ResultCard({
                           className="inline-flex items-center gap-1 text-left underline-offset-2 hover:underline"
                           title="Abrir para revisar"
                         >
-                          {d.label} <ExternalLink size={11} className="shrink-0 text-[#A8A8B3]" aria-hidden />
+                          {d.label} <ExternalLink size={11} className="shrink-0 text-gray-400" aria-hidden />
                         </button>
                       ) : (
                         d.label
                       )}
-                      {d.source && <span className="text-[#8A8A96]"> · {d.source === 'contractor' ? 'global' : 'individual'}</span>}
-                      {d.expires_on && <span className="text-[#8A8A96]"> · vence {d.expires_on.split('-').reverse().join('/')}</span>}
+                      {d.source && <span className="text-gray-500"> · {d.source === 'contractor' ? 'global' : 'individual'}</span>}
+                      {d.expires_on && <span className="text-gray-500"> · vence {d.expires_on.split('-').reverse().join('/')}</span>}
                     </span>
                     <DocStatePill state={d.state} />
                   </li>
@@ -398,11 +407,11 @@ function ResultCard({
 
         {(r.files.length > 0 || r.contractor_files.length > 0) && (
           <div className="space-y-2">
-            <p className="text-[13px] font-medium text-[#55555F]">Archivos para revisar</p>
+            <p className="text-[13px] font-medium text-gray-500">Archivos para revisar</p>
             <AttachmentList files={r.files} api={api} compact />
             {r.contractor_files.length > 0 && (
               <div>
-                <p className="mb-1 text-[12px] text-[#8A8A96]">De la empresa</p>
+                <p className="mb-1 text-[12px] text-gray-500">De la empresa</p>
                 <AttachmentList files={r.contractor_files} api={api} compact />
               </div>
             )}

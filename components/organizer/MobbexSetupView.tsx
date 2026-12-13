@@ -1,14 +1,13 @@
 'use client'
 
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { InheritedPaymentsNotice } from '@/components/organizer/InheritedPaymentsNotice'
-import { CheckCircle2, ChevronDown, ChevronLeft, ExternalLink, Eye, EyeOff, Trash2 } from 'lucide-react'
+import { CheckCircle2, ChevronDown, ExternalLink, Eye, EyeOff, Trash2 } from 'lucide-react'
 import Image from 'next/image'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 
 import { ConnectionApprovedOverlay } from '@/components/organizer/ConnectionApprovedOverlay'
-import { Modal } from '@/components/ui/Modal'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { useToast } from '@/components/ui/Toast'
 import { fetchOrganizerEventDetail, patchOrganizerEvent } from '@/lib/organizerEvents'
@@ -168,33 +167,17 @@ export function MobbexSetupView({
   return (
     <div className="w-full space-y-6">
       <ToastPortal />
-      <Modal
+      <ConfirmDialog
         isOpen={confirmDisconnect}
         onClose={() => setConfirmDisconnect(false)}
-        title="Desconectar Mobbex"
+        onConfirm={() => void handleDisconnect()}
+        title="¿Desconectar Mobbex?"
+        confirmLabel="Desconectar"
+        busy={saving}
+        icon="disconnect"
       >
-        <p className="text-sm text-gray-600">
-          Los compradores dejan de ver Mobbex en este evento. Las órdenes ya cobradas no se modifican.
-        </p>
-        <div className="mt-5 flex justify-end gap-2">
-          <button type="button" onClick={() => setConfirmDisconnect(false)} className="rounded-full px-4 py-2 text-sm text-gray-600">
-            Cancelar
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleDisconnect()}
-            disabled={saving}
-            className="rounded-full bg-red-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
-          >
-            Desconectar
-          </button>
-        </div>
-      </Modal>
-
-      <Link href={backHref} className="inline-flex md:hidden items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900 transition-colors">
-        <ChevronLeft size={15} aria-hidden />
-        Volver a Métodos de pago
-      </Link>
+        Los compradores dejan de ver Mobbex en este evento. Las órdenes ya cobradas no cambian.
+      </ConfirmDialog>
 
       <div className="flex items-center gap-3">
         <div className="w-9 h-9 rounded-xl overflow-hidden shrink-0">
@@ -264,7 +247,7 @@ export function MobbexSetupView({
                   type="button"
                   onClick={() => void handleSave()}
                   disabled={saving || !apiKey.trim() || !accessToken.trim()}
-                  className="w-full rounded-full bg-gray-900 text-white text-sm font-medium py-3 hover:bg-gray-800 disabled:opacity-40 disabled:pointer-events-none transition-colors"
+                  className="inline-flex items-center justify-center w-full rounded-xl bg-[var(--organizer-accent,#C6FF00)] text-[var(--organizer-accent-ink,#0A0F00)] text-[13px] font-medium h-11 hover:brightness-95 disabled:opacity-40 disabled:pointer-events-none transition-colors"
                 >
                   {saving ? 'Guardando…' : 'Reemplazar credenciales'}
                 </button>
@@ -287,7 +270,7 @@ export function MobbexSetupView({
             type="button"
             onClick={() => void handleSave()}
             disabled={saving || !apiKey.trim() || !accessToken.trim()}
-            className="w-full rounded-full bg-gray-900 text-white text-sm font-medium py-3 hover:bg-gray-800 disabled:opacity-40 disabled:pointer-events-none transition-colors"
+            className="inline-flex items-center justify-center w-full rounded-xl bg-[var(--organizer-accent,#C6FF00)] text-[var(--organizer-accent-ink,#0A0F00)] text-[13px] font-medium h-11 hover:brightness-95 disabled:opacity-40 disabled:pointer-events-none transition-colors"
           >
             {saving ? 'Guardando…' : 'Conectar Mobbex'}
           </button>

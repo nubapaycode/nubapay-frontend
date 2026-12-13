@@ -1,6 +1,8 @@
 'use client'
 
-import { Check, ChevronDown, Gift, Minus, Plus } from 'lucide-react'
+import { DateTimeField } from '@/components/organizer/DateTimeField'
+import { SelectField } from '@/components/ui/SelectField'
+import { Check, Gift, Minus, Plus } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 
 import { DrawerField, fieldClass } from '@/components/organizer/catalog/CatalogDrawerParts'
@@ -33,35 +35,6 @@ function localInputToIso(value: string): string | undefined {
 const EMPTY_PERSON = { name: '', email: '', phone: '', plate: '', dni: '', quantity: '1' }
 
 export type CourtesyMode = 'batch' | 'person'
-
-/** Select nativo con el estilo de los campos del panel. */
-function NativeSelect({
-  id,
-  value,
-  onChange,
-  invalid,
-  children,
-}: {
-  id: string
-  value: string
-  onChange: (v: string) => void
-  invalid?: boolean
-  children: ReactNode
-}) {
-  return (
-    <div className="relative">
-      <select
-        id={id}
-        value={value}
-        onChange={e => onChange(e.target.value)}
-        className={cn(fieldClass(invalid), 'appearance-none pr-9')}
-      >
-        {children}
-      </select>
-      <ChevronDown size={14} strokeWidth={2} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden />
-    </div>
-  )
-}
 
 /** Opciones como pills (radios): tipo de cortesía y tipo de entrada / vehículo. */
 function PillRadios<T extends string>({
@@ -337,22 +310,17 @@ export function CourtesyFormDrawer({
 
           {events && (
             <DrawerField label="Evento" htmlFor="courtesy-event">
-              <NativeSelect
+              <SelectField
                 id="courtesy-event"
                 value={targetEventId}
+                placeholder="Elegí el evento"
+                options={events.map(ev => ({ value: ev.id, label: ev.name }))}
                 onChange={v => {
                   setTargetEventId(v)
                   setTypes(null)
                   clearFeedback()
                 }}
-              >
-                <option value="">Elegí el evento</option>
-                {events.map(ev => (
-                  <option key={ev.id} value={ev.id}>
-                    {ev.name}
-                  </option>
-                ))}
-              </NativeSelect>
+              />
             </DrawerField>
           )}
 
@@ -382,21 +350,16 @@ export function CourtesyFormDrawer({
 
           {showLots && (
             <DrawerField label="Playa" htmlFor="courtesy-lot" error={fieldError('parking_lot_id')}>
-              <NativeSelect
+              <SelectField
                 id="courtesy-lot"
                 value={lotId}
                 invalid={invalid('parking_lot_id')}
+                options={lots.map(l => ({ value: l.id, label: l.name }))}
                 onChange={v => {
                   setLotId(v)
                   clearFeedback()
                 }}
-              >
-                {lots.map(l => (
-                  <option key={l.id} value={l.id}>
-                    {l.name}
-                  </option>
-                ))}
-              </NativeSelect>
+              />
             </DrawerField>
           )}
 
@@ -536,25 +499,23 @@ export function CourtesyFormDrawer({
             </DrawerField>
             <div className="grid gap-4 sm:grid-cols-2">
               <DrawerField label="Válida desde" htmlFor="courtesy-from" optional error={fieldError('valid_from')} hint="Hora de Argentina. Antes, el QR no entra.">
-                <input
+                <DateTimeField
                   id="courtesy-from"
-                  type="datetime-local"
-                  className={fieldClass(invalid('valid_from'))}
                   value={batchFrom}
-                  onChange={e => {
-                    setBatchFrom(e.target.value)
+                  placeholder="Sin límite"
+                  onChange={v => {
+                    setBatchFrom(v)
                     clearFeedback()
                   }}
                 />
               </DrawerField>
               <DrawerField label="Válida hasta" htmlFor="courtesy-until" optional error={fieldError('valid_until')} hint="Pasada esta hora, el escáner dice «vencido».">
-                <input
+                <DateTimeField
                   id="courtesy-until"
-                  type="datetime-local"
-                  className={fieldClass(invalid('valid_until'))}
                   value={batchUntil}
-                  onChange={e => {
-                    setBatchUntil(e.target.value)
+                  placeholder="Sin límite"
+                  onChange={v => {
+                    setBatchUntil(v)
                     clearFeedback()
                   }}
                 />

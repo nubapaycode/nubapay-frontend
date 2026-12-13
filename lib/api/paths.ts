@@ -168,6 +168,7 @@ export const parkingOwnerPaths = {
 export const accreditationPaths = {
   events: () => apiUrl('/accreditation/events'),
   event: (id: string) => apiUrl(`/accreditation/events/${encodeURIComponent(id)}`),
+  summary: (id: string) => apiUrl(`/accreditation/events/${encodeURIComponent(id)}/summary`),
   attendees: (id: string, query?: string) =>
     apiUrl(`/accreditation/events/${encodeURIComponent(id)}/attendees${query ? `?${query}` : ''}`),
   attendeesExport: (id: string, query?: string) =>

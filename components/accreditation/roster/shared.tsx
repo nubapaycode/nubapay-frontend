@@ -1,8 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { DateTimeField } from '@/components/organizer/DateTimeField'
+import { type ReactNode, useState } from 'react'
 
-import { Plus } from 'lucide-react'
 
 import { Btn, ErrorNote, FieldLabel, Switch, inputClass } from '@/components/accreditation/ui'
 import {
@@ -18,6 +18,8 @@ import {
   type DocsSummary,
   type Phase,
 } from '@/lib/accreditationRoster'
+import { FormDrawer, drawerCancelClass, drawerPrimaryClass } from '@/components/organizer/FormDrawer'
+import { organizerAccentFilledButtonStyle } from '@/lib/organizerAccentCss'
 import { cn } from '@/lib/utils'
 
 /** Piezas compartidas de la nómina de acreditación (carga y control de acceso). */
@@ -30,7 +32,7 @@ export const DOC_STATE_STYLE: Record<DocState, string> = {
 
 export function DocStatePill({ state }: { state: DocState }) {
   return (
-    <span className={cn('inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-semibold', DOC_STATE_STYLE[state])}>
+    <span className={cn('inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-medium', DOC_STATE_STYLE[state])}>
       {DOC_STATE_LABEL[state]}
     </span>
   )
@@ -40,7 +42,7 @@ export function DocsProgress({ summary }: { summary: DocsSummary }) {
   if (summary.total === 0) return null
   const tone = summary.complete ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'
   return (
-    <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold', tone)}>
+    <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium', tone)}>
       {summary.complete ? 'Documentación completa' : `Documentación ${summary.loaded}/${summary.total}`}
     </span>
   )
@@ -51,7 +53,7 @@ export function DayChips({ value, size = 'sm', today }: { value: DayPhases; size
   const pad = size === 'lg' ? 'px-2.5 py-1 text-[13px]' : 'px-1.5 py-0.5 text-[11px]'
   const days = Object.keys(value).sort()
   if (days.length === 0) {
-    return <span className={cn('inline-flex rounded-md bg-gray-100 font-medium text-[#55555F]', pad)}>Todos los días</span>
+    return <span className={cn('inline-flex rounded-md bg-gray-100 font-medium text-gray-500', pad)}>Todos los días</span>
   }
   return (
     <span className="inline-flex flex-wrap gap-1">
@@ -61,7 +63,7 @@ export function DayChips({ value, size = 'sm', today }: { value: DayPhases; size
           className={cn(
             'rounded-md font-medium',
             pad,
-            today && d === today ? 'bg-green-600 text-white' : today ? 'bg-gray-100 text-[#55555F]' : 'bg-[#0A0A0F] text-white',
+            today && d === today ? 'bg-green-600 text-white' : today ? 'bg-gray-100 text-gray-500' : 'bg-gray-900 text-white',
           )}
         >
           <span className="capitalize">{formatDay(d)}</span>
@@ -87,13 +89,10 @@ function DatePicks({
   label: string
   canAdd?: boolean
 }) {
-  const [draft, setDraft] = useState('')
   const options = Array.from(new Set([...suggestions, ...value])).sort()
   const toggle = (d: string) => onChange(value.includes(d) ? value.filter(x => x !== d) : [...value, d])
-  const add = () => {
-    if (!draft) return
-    if (!value.includes(draft)) onChange([...value, draft])
-    setDraft('')
+  const add = (d: string) => {
+    if (d && !value.includes(d)) onChange([...value, d])
   }
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -106,8 +105,8 @@ function DatePicks({
             aria-pressed={on}
             onClick={() => toggle(d)}
             className={cn(
-              'rounded-xl border px-3 py-1.5 text-[13px] font-medium capitalize transition-colors',
-              on ? 'border-[#0A0A0F] bg-[#0A0A0F] text-white' : 'border-black/10 bg-white text-[#55555F] hover:bg-gray-50',
+              'inline-flex h-8 items-center rounded-full border px-3 text-[12.5px] font-medium capitalize transition-colors',
+              on ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50 hover:text-gray-900',
             )}
           >
             {formatDay(d)}
@@ -115,23 +114,8 @@ function DatePicks({
         )
       })}
       {canAdd && (
-        <div className="flex gap-1.5">
-          <input
-            type="date"
-            className="rounded-xl border border-black/10 px-2.5 py-1.5 text-[13px] text-[#0A0A0F]"
-            value={draft}
-            onChange={e => setDraft(e.target.value)}
-            onKeyDown={e => {
-              if (e.key === 'Enter') {
-                e.preventDefault()
-                add()
-              }
-            }}
-            aria-label={`Agregar una fecha de ${label}`}
-          />
-          <Btn variant="secondary" onClick={add} disabled={!draft} aria-label={`Agregar fecha a ${label}`}>
-            <Plus size={14} aria-hidden />
-          </Btn>
+        <div className="w-[170px]">
+          <DateTimeField mode="date" size="sm" value="" onChange={add} placeholder="Agregar fecha" ariaLabel={`Agregar una fecha de ${label}`} />
         </div>
       )}
     </div>
@@ -178,10 +162,10 @@ export function SchedulePicker({
   const loose = Array.from(new Set([...datesOf(value, null), ...datesOf(suggestions, null).filter(d => !(d in value))])).sort()
   return (
     <div className="space-y-2">
-      <div className="divide-y divide-black/[0.06] rounded-xl border border-black/[0.07]">
+      <div className="divide-y divide-gray-100 rounded-xl border border-line">
         {PHASES.map(p => (
           <div key={p} className="flex flex-col gap-2 px-3.5 py-2.5 sm:flex-row sm:items-center">
-            <span className="w-20 shrink-0 text-[13px] font-medium text-[#0A0A0F]">{PHASE_LABEL[p]}</span>
+            <span className="w-20 shrink-0 text-[13px] font-medium text-gray-900">{PHASE_LABEL[p]}</span>
             <DatePicks
               label={PHASE_LABEL[p]}
               value={datesOf(value, p)}
@@ -192,7 +176,7 @@ export function SchedulePicker({
         ))}
         {loose.length > 0 && (
           <div className="flex flex-col gap-2 px-3.5 py-2.5 sm:flex-row sm:items-center">
-            <span className="w-20 shrink-0 text-[13px] text-[#8A8A96]">Sin etapa</span>
+            <span className="w-20 shrink-0 text-[13px] text-gray-500">Sin etapa</span>
             <DatePicks
               label="Sin etapa"
               canAdd={false}
@@ -203,7 +187,7 @@ export function SchedulePicker({
           </div>
         )}
       </div>
-      <p className="text-[12px] text-[#8A8A96]">
+      <p className="text-[12px] text-gray-500">
         {count === 0 ? 'Sin días marcados la entrada vale todos los días.' : `Vale ${count === 1 ? 'solo ese día' : `esos ${count} días`}.`}
       </p>
     </div>
@@ -281,7 +265,7 @@ export function ContractorFields({
               onClick={() => set('kind', k)}
               className={cn(
                 'rounded-xl border px-3 py-1.5 text-[13px] font-medium',
-                value.kind === k ? 'border-[#0A0A0F] bg-[#0A0A0F] text-white' : 'border-black/10 bg-white text-[#55555F] hover:bg-gray-50',
+                value.kind === k ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-500 hover:bg-gray-50',
               )}
             >
               {KIND_LABEL[k]}
@@ -290,16 +274,16 @@ export function ContractorFields({
         </div>
       </div>
       <div className="flex flex-col gap-3 sm:flex-row sm:gap-8">
-        <label className="flex items-center gap-2.5 text-[13px] text-[#2A2A33]">
+        <label className="flex items-center gap-2.5 text-[13px] text-gray-700">
           <Switch checked={value.risk_work} onChange={v => set('risk_work', v)} label="Trabajos de riesgo" />
           Hace trabajos de riesgo
         </label>
-        <label className="flex items-center gap-2.5 text-[13px] text-[#2A2A33]">
+        <label className="flex items-center gap-2.5 text-[13px] text-gray-700">
           <Switch checked={value.gastronomic} onChange={v => set('gastronomic', v)} label="Gastronomía" />
           Es un puesto gastronómico
         </label>
       </div>
-      <p className="pt-1 text-[12px] font-semibold uppercase tracking-wide text-[#8A8A96]">Responsable en el predio</p>
+      <p className="border-t border-gray-100 pt-5 text-[13px] font-medium text-gray-900">Responsable en el predio</p>
       <div className="grid gap-4 sm:grid-cols-3">
         <div>
           <FieldLabel htmlFor="c-mname" optional>Nombre</FieldLabel>
@@ -314,9 +298,9 @@ export function ContractorFields({
           <input id="c-memail" type="email" className={inputClass} value={value.manager_email} onChange={e => set('manager_email', e.target.value)} />
         </div>
       </div>
-      <div className="border-t border-black/[0.06] pt-4">
+      <div className="border-t border-gray-100 pt-4">
         <FieldLabel>Días de armado, evento y desarme</FieldLabel>
-        <p className="mb-2 text-[12px] text-[#8A8A96]">
+        <p className="mb-2 text-[12px] text-gray-500">
           En qué días vale la entrada. Se copian a cada persona y vehículo de la empresa. Después se pueden cambiar a alguien en particular.
         </p>
         <SchedulePicker value={value.day_phases} onChange={v => set('day_phases', v)} />
@@ -372,10 +356,10 @@ export function FilePickButton({
   return (
     <label
       className={cn(
-        'inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-semibold transition-colors',
-        variant === 'primary' && 'bg-[#0A0A0F] text-white hover:bg-black',
-        variant === 'secondary' && 'border border-black/10 bg-white text-[#0A0A0F] hover:bg-gray-50',
-        variant === 'ghost' && 'text-[#55555F] hover:bg-gray-100',
+        'inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-[13px] font-medium transition-colors',
+        variant === 'primary' && 'bg-gray-900 text-white hover:bg-black',
+        variant === 'secondary' && 'border border-gray-200 bg-white text-gray-900 hover:bg-gray-50',
+        variant === 'ghost' && 'text-gray-500 hover:bg-gray-100',
         loading && 'pointer-events-none opacity-50',
       )}
     >
@@ -396,3 +380,57 @@ export function FilePickButton({
 }
 
 export const DOC_ACCEPT = 'application/pdf,image/jpeg,image/png,image/webp,image/heic'
+
+/** Formulario en el panel lateral (empresa, persona, vehículo): contenido con scroll y Cancelar / Guardar abajo. */
+export function RosterFormDrawer({
+  open,
+  onClose,
+  title,
+  subtitle,
+  onSave,
+  saving,
+  error,
+  saveLabel = 'Guardar',
+  wide = false,
+  footerStart,
+  children,
+}: {
+  /** A la izquierda del pie (ej. "Quitar" al editar). */
+  footerStart?: ReactNode
+  open: boolean
+  onClose: () => void
+  title: string
+  subtitle?: ReactNode
+  onSave: () => void
+  saving: boolean
+  error?: string
+  saveLabel?: string
+  wide?: boolean
+  children: ReactNode
+}) {
+  return (
+    <FormDrawer
+      open={open}
+      onClose={onClose}
+      title={title}
+      subtitle={subtitle}
+      width={wide ? 'md:w-[560px]' : 'md:w-[460px]'}
+      footer={
+        <>
+          {footerStart && <div className="mr-auto">{footerStart}</div>}
+          <button type="button" onClick={onClose} className={drawerCancelClass}>
+            Cancelar
+          </button>
+          <button type="button" onClick={onSave} disabled={saving} className={drawerPrimaryClass} style={organizerAccentFilledButtonStyle()}>
+            {saving ? 'Guardando…' : saveLabel}
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        {children}
+        <ErrorNote>{error}</ErrorNote>
+      </div>
+    </FormDrawer>
+  )
+}

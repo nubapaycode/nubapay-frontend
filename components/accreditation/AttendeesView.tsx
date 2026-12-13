@@ -1,35 +1,31 @@
 'use client'
 
-import { Check, Download, MessageCircle, MoreHorizontal, Search, Send, UserX, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { Check, ChevronRight, Download, Search, X } from 'lucide-react'
+import { type CSSProperties, useEffect, useMemo, useState } from 'react'
+
+import { AnimatedCount } from '@/components/organizer/dashboard/AnimatedNumber'
 
 import { useAccreditationEvent } from '@/components/accreditation/AccreditationEventContext'
 import { Btn, ErrorNote, formatDate, inputClass } from '@/components/accreditation/ui'
 import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeading'
-import { Modal } from '@/components/ui/Modal'
+import { AttendeeDetailSheet, answerText } from '@/components/accreditation/AttendeeDetailSheet'
+import { ORGANIZER_MOTION_CSS } from '@/components/organizer/motionStyles'
 import {
   type Attendee,
   type AttendeesPage,
-  type FormField,
-  deleteAttendee,
-  downloadAccreditationPdf,
   downloadAttendeesCsv,
   fetchAttendees,
   fullName,
-  resendAttendeeQr,
 } from '@/lib/accreditation'
+import { FilterMenu } from '@/components/organizer/orders/FilterMenu'
+import { FaceAvatar } from '@/components/ui/FaceAvatar'
+import { PaginationBar } from '@/components/ui/PaginationBar'
 import { cn } from '@/lib/utils'
 import { SkeletonRegion, TableSkeleton } from '@/components/organizer/skeletons'
 
 const PAGE_SIZE = 50
 type StatusFilter = '' | 'checked_in' | 'pending'
 
-function answerText(field: FormField, value: unknown): string {
-  if (value === undefined || value === null || value === '') return '—'
-  if (field.type === 'checkbox') return value ? 'Sí' : 'No'
-  if (Array.isArray(value)) return value.length ? value.join(', ') : '—'
-  return String(value)
-}
 
 /** Asistentes registrados: búsqueda, filtros por estado y por respuesta, detalle, CSV. */
 export function AttendeesView() {
@@ -105,31 +101,24 @@ export function AttendeesView() {
 
   return (
     <div className="mx-auto max-w-6xl pb-16">
+      <style>{ORGANIZER_MOTION_CSS}</style>
       <OrganizerToolHeading
         title="Asistentes"
-        description="Quienes completaron el formulario. Acreditado = ya escanearon su QR en la entrada."
         actions={
           <Btn variant="secondary" onClick={() => void exportCsv()} loading={exporting}>
-            <Download size={14} aria-hidden /> Exportar CSV
+            <Download size={14} strokeWidth={1.75} aria-hidden /> Exportar CSV
           </Btn>
         }
       />
 
-      <div className="mb-5 grid grid-cols-3 gap-3">
-        <Stat label="Registrados" value={counts.registered} />
-        <Stat label="Acreditados" value={counts.checked_in} />
-        <Stat
-          label="Asistencia"
-          value={counts.registered ? `${Math.round((counts.checked_in / counts.registered) * 100)}%` : '—'}
-        />
-      </div>
+      <AttendanceStats registered={counts.registered} checkedIn={counts.checked_in} capacity={event.capacity ?? null} />
 
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
         <div className="relative min-w-0 flex-1">
-          <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9A9AA8]" aria-hidden />
+          <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden />
           <input className={cn(inputClass, 'pl-10')} value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar por nombre, email, organización, celular o Nº" aria-label="Buscar asistentes" />
         </div>
-        <div className="flex shrink-0 gap-1 rounded-xl bg-gray-100 p-1">
+        <div className="flex shrink-0 flex-wrap gap-1.5">
           {(
             [
               ['', 'Todos'],
@@ -141,9 +130,10 @@ export function AttendeesView() {
               key={value || 'all'}
               type="button"
               onClick={() => changeStatus(value)}
+              aria-pressed={status === value}
               className={cn(
-                'rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors',
-                status === value ? 'bg-white text-[#0A0A0F] shadow-sm' : 'text-[#55555F] hover:text-[#0A0A0F]',
+                'inline-flex h-8 items-center rounded-lg border px-3 text-[12.5px] font-medium transition-colors',
+                status === value ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50 hover:text-gray-900',
               )}
             >
               {label}
@@ -155,30 +145,25 @@ export function AttendeesView() {
       {filterable.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-2">
           {filterable.map(f => (
-            <select
+            <FilterMenu
               key={f.key}
-              value={answerFilters[f.key] ?? ''}
-              onChange={e => changeAnswerFilters({ ...answerFilters, [f.key]: e.target.value })}
-              className={cn(
-                'max-w-[220px] truncate rounded-xl border px-3 py-1.5 text-[13px] outline-none',
-                answerFilters[f.key] ? 'border-[#0A0A0F] bg-[#0A0A0F] text-white' : 'border-black/10 bg-white text-[#2A2A33]',
-              )}
-              aria-label={`Filtrar por ${f.label}`}
-            >
-              <option value="">{f.label}: todos</option>
-              {f.type === 'checkbox' ? (
-                <>
-                  <option value="1">{f.label}: sí</option>
-                  <option value="0">{f.label}: no</option>
-                </>
-              ) : (
-                (f.options ?? []).map(o => (
-                  <option key={o} value={o}>
-                    {f.label}: {o}
-                  </option>
-                ))
-              )}
-            </select>
+              label={
+                answerFilters[f.key]
+                  ? `${f.label}: ${f.type === 'checkbox' ? (answerFilters[f.key] === '1' ? 'sí' : 'no') : answerFilters[f.key]}`
+                  : f.label
+              }
+              hideCount
+              options={
+                f.type === 'checkbox'
+                  ? [
+                      { value: '1', label: 'Sí' },
+                      { value: '0', label: 'No' },
+                    ]
+                  : (f.options ?? []).map(o => ({ value: o, label: o }))
+              }
+              selected={answerFilters[f.key] ? [answerFilters[f.key]] : []}
+              onChange={([v]) => changeAnswerFilters({ ...answerFilters, [f.key]: v ?? '' })}
+            />
           ))}
           {activeFilters > 0 && (
             <button
@@ -187,7 +172,7 @@ export function AttendeesView() {
                 changeAnswerFilters({})
                 changeStatus('')
               }}
-              className="inline-flex items-center gap-1 text-[12px] font-medium text-[#55555F] hover:text-[#0A0A0F]"
+              className="inline-flex items-center gap-1 text-[12px] font-medium text-gray-500 hover:text-gray-900"
             >
               <X size={13} aria-hidden /> Limpiar filtros
             </button>
@@ -197,10 +182,10 @@ export function AttendeesView() {
 
       <ErrorNote>{error}</ErrorNote>
 
-      <div className="overflow-hidden rounded-2xl border border-black/[0.07] bg-white">
+      <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-card">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-[13px]">
-            <thead className="border-b border-black/[0.06] bg-gray-50/60 text-[11px] font-medium uppercase tracking-wide text-[#8A8A96]">
+            <thead className="border-b border-gray-100 text-[12px] font-medium text-gray-500">
               <tr>
                 <th className="px-4 py-3">Asistente</th>
                 <th className="px-4 py-3">Organización</th>
@@ -213,28 +198,43 @@ export function AttendeesView() {
               </tr>
             </thead>
             <tbody>
-              {data?.attendees.map(a => (
-                <tr key={a.id} onClick={() => setSelected(a)} className="cursor-pointer border-b border-black/[0.04] last:border-0 hover:bg-gray-50">
-                  <td className="px-4 py-3">
-                    <p className="font-medium text-[#0A0A0F]">{fullName(a)}</p>
-                    <p className="text-[12px] text-[#8A8A96]">{a.email}</p>
+              {data?.attendees.map((a, i) => (
+                <tr
+                  key={a.id}
+                  style={{ animationDelay: `${Math.min(i, 12) * 25}ms` }}
+                  onClick={() => setSelected(a)}
+                  aria-current={selected?.id === a.id || undefined}
+                  className={cn(
+                    'nb-row cursor-pointer border-b border-gray-100 transition-colors last:border-0',
+                    selected?.id === a.id ? 'bg-gray-50' : 'hover:bg-gray-50',
+                  )}
+                >
+                  <td className="relative px-4 py-3">
+                    {selected?.id === a.id && <span className="absolute inset-y-0 left-0 w-0.5 bg-gray-900" aria-hidden />}
+                    <div className="flex min-w-0 items-center gap-3">
+                      <FaceAvatar seed={a.email || fullName(a)} size={32} />
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-gray-900">{fullName(a)}</p>
+                        <p className="truncate text-[12px] text-gray-500">{a.email}</p>
+                      </div>
+                    </div>
                   </td>
-                  <td className="px-4 py-3 text-[#2A2A33]">{a.organization || '—'}</td>
+                  <td className="px-4 py-3 text-gray-700">{a.organization || '—'}</td>
                   {tableColumns.map(f => (
-                    <td key={f.key} className="max-w-[180px] truncate px-4 py-3 text-[#2A2A33]">{answerText(f, a.answers[f.key])}</td>
+                    <td key={f.key} className="max-w-[180px] truncate px-4 py-3 text-gray-700">{answerText(f, a.answers[f.key])}</td>
                   ))}
-                  <td className="whitespace-nowrap px-4 py-3 text-[#8A8A96]">{formatDate(a.created_at)}</td>
+                  <td className="whitespace-nowrap px-4 py-3 text-gray-500">{formatDate(a.created_at)}</td>
                   <td className="px-4 py-3">
                     {a.checked_in ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
                         <Check size={12} aria-hidden /> Acreditado
                       </span>
                     ) : (
                       <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600">Sin acreditar</span>
                     )}
                   </td>
-                  <td className="px-2 py-3 text-[#9A9AA8]">
-                    <MoreHorizontal size={16} aria-hidden />
+                  <td className="px-2 py-3 text-gray-400">
+                    <ChevronRight size={15} aria-hidden />
                   </td>
                 </tr>
               ))}
@@ -258,153 +258,156 @@ export function AttendeesView() {
           </SkeletonRegion>
         )}
         {data && data.attendees.length === 0 && (
-          <p className="px-4 py-12 text-center text-[13px] text-[#8A8A96]">
+          <p className="px-4 py-12 text-center text-[13px] text-gray-500">
             {debouncedQ || activeFilters ? 'Nadie coincide con la búsqueda.' : 'Todavía no se registró nadie. Compartí el link del formulario.'}
           </p>
         )}
       </div>
 
       {totalPages > 1 && (
-        <div className="mt-4 flex items-center justify-between text-[13px] text-[#55555F]">
-          <span>
-            {total} resultados · página {page} de {totalPages}
-          </span>
-          <div className="flex gap-2">
-            <Btn variant="secondary" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>Anterior</Btn>
-            <Btn variant="secondary" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>Siguiente</Btn>
-          </div>
+        <div className="mt-4 flex flex-col items-center justify-between gap-2 sm:flex-row">
+          <span className="text-[12.5px] text-gray-500 tabular-nums">{total} asistentes</span>
+          <PaginationBar page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
         </div>
       )}
 
-      <AttendeeModal
-        key={selected?.id ?? 'none'}
-        attendee={selected}
-        fields={fields}
-        eventId={event.id}
-        onClose={() => setSelected(null)}
-        onRemoved={() => {
-          setSelected(null)
-          setReloadTick(t => t + 1)
-        }}
-      />
+      {selected && (() => {
+        const list = data?.attendees ?? []
+        const i = list.findIndex(x => x.id === selected.id)
+        return (
+          <AttendeeDetailSheet
+            attendee={selected}
+            fields={fields}
+            eventId={event.id}
+            onClose={() => setSelected(null)}
+            onPrev={i > 0 ? () => setSelected(list[i - 1]) : undefined}
+            onNext={i >= 0 && i < list.length - 1 ? () => setSelected(list[i + 1]) : undefined}
+            onRemoved={() => {
+              setSelected(null)
+              setReloadTick(t => t + 1)
+            }}
+          />
+        )
+      })()}
     </div>
   )
 }
 
-function Stat({ label, value }: { label: string; value: number | string }) {
+const statCard = 'nb-rise flex min-h-[132px] flex-col rounded-2xl border border-line bg-white p-4 shadow-card'
+
+/** Registrados, acreditados y asistencia, con su barra o anillo. Los números cuentan al cargar. */
+function AttendanceStats({ registered, checkedIn, capacity }: { registered: number; checkedIn: number; capacity: number | null }) {
+  const pending = Math.max(0, registered - checkedIn)
+  const pct = registered ? checkedIn / registered : 0
+  const fill = capacity ? Math.min(1, registered / capacity) : null
   return (
-    <div className="rounded-2xl border border-black/[0.07] bg-white px-4 py-3">
-      <p className="text-[12px] text-[#8A8A96]">{label}</p>
-      <p className="mt-0.5 text-[22px] font-medium tracking-tight text-[#0A0A0F]">{value}</p>
-    </div>
-  )
-}
+    <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <style>{'@keyframes nb-bar { from { transform: scaleX(0) } } .nb-bar { transform-origin: left; animation: nb-bar 700ms cubic-bezier(0.16,1,0.3,1) both } @keyframes nb-ring { from { stroke-dashoffset: var(--nb-c) } } .nb-ring { animation: nb-ring 900ms cubic-bezier(0.16,1,0.3,1) 120ms both } @media (prefers-reduced-motion: reduce) { .nb-bar, .nb-ring { animation: none } }'}</style>
 
-function AttendeeModal({
-  attendee,
-  fields,
-  eventId,
-  onClose,
-  onRemoved,
-}: {
-  attendee: Attendee | null
-  fields: FormField[]
-  eventId: string
-  onClose: () => void
-  onRemoved: () => void
-}) {
-  const { event } = useAccreditationEvent()
-  const [busy, setBusy] = useState<'' | 'resend' | 'remove' | 'pdf'>('')
-  const [note, setNote] = useState('')
-
-  if (!attendee) return null
-  const custom = fields.filter(f => !f.builtin)
-
-  const resend = async () => {
-    setBusy('resend')
-    const r = await resendAttendeeQr(eventId, attendee.id)
-    setBusy('')
-    setNote(r.ok ? `Reenviamos el QR a ${attendee.email}.` : r.error)
-  }
-
-  const downloadPdf = async () => {
-    setBusy('pdf')
-    try {
-      await downloadAccreditationPdf({
-        orderId: attendee.order_id,
-        eventName: event.name,
-        personName: fullName(attendee),
-        organization: attendee.organization,
-        startsAt: event.starts_at,
-        venue: event.config?.venue ?? null,
-      })
-    } catch {
-      setNote('No se pudo armar el PDF. Probá de nuevo.')
-    } finally {
-      setBusy('')
-    }
-  }
-
-  const remove = async () => {
-    if (!window.confirm(`¿Dar de baja a ${fullName(attendee)}? Su QR deja de funcionar y podrá volver a registrarse.`)) return
-    setBusy('remove')
-    const r = await deleteAttendee(eventId, attendee.id)
-    setBusy('')
-    if (r.ok) onRemoved()
-    else setNote(r.error)
-  }
-
-  return (
-    <Modal isOpen onClose={onClose} title={fullName(attendee)}>
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center gap-2 text-[12px]">
-          {attendee.checked_in ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2 py-0.5 font-medium text-green-700">
-              <Check size={12} aria-hidden /> Acreditado {attendee.checked_in_at ? `· ${formatDate(attendee.checked_in_at)}` : ''}
-            </span>
+      <div className={statCard}>
+        <StatHead label="Registrados" />
+        <AnimatedCount value={registered} className="mt-1 text-[26px] font-medium tabular-nums tracking-tight text-gray-900" />
+        <div className="mt-auto pt-3">
+          {fill !== null ? (
+            <>
+              <div className="h-1.5 overflow-hidden rounded-full bg-gray-100">
+                <div
+                  className={cn('nb-bar h-full rounded-full', fill >= 1 ? 'bg-red-500' : fill >= 0.85 ? 'bg-amber-500' : 'bg-gray-900')}
+                  style={{ width: `${Math.max(fill * 100, registered ? 2 : 0)}%` }}
+                />
+              </div>
+              <p className="mt-1.5 flex justify-between text-[12px] text-gray-500">
+                <span>{fill >= 1 ? 'Cupo completo' : `Quedan ${new Intl.NumberFormat('es-AR').format(Math.max(0, capacity! - registered))} lugares`}</span>
+                <span className="tabular-nums">de {new Intl.NumberFormat('es-AR').format(capacity!)}</span>
+              </p>
+            </>
           ) : (
-            <span className="rounded-full bg-gray-100 px-2 py-0.5 font-medium text-gray-600">Sin acreditar</span>
+            <p className="text-[12px] text-gray-500">Sin límite de cupo</p>
           )}
-          {attendee.order_number != null && <span className="text-[#8A8A96]">Nº {attendee.order_number}</span>}
-          {attendee.whatsapp && (
-            <span className="inline-flex items-center gap-1 text-[#8A8A96]">
-              <MessageCircle size={12} aria-hidden /> QR por WhatsApp
-            </span>
-          )}
-        </div>
-        <dl className="divide-y divide-black/[0.06] rounded-xl border border-black/[0.07]">
-          <Row label="Email" value={attendee.email} />
-          <Row label="Organización" value={attendee.organization || '—'} />
-          {attendee.phone && <Row label="Celular" value={attendee.phone} />}
-          {custom.map(f => (
-            <Row key={f.key} label={f.label} value={answerText(f, attendee.answers[f.key])} />
-          ))}
-          <Row label="Registrado" value={formatDate(attendee.created_at)} />
-        </dl>
-        {note && <p className="text-[13px] text-[#55555F]">{note}</p>}
-        <div className="flex flex-wrap justify-between gap-2">
-          <Btn variant="danger" onClick={() => void remove()} loading={busy === 'remove'}>
-            <UserX size={14} aria-hidden /> Dar de baja
-          </Btn>
-          <div className="flex flex-wrap gap-2">
-            <Btn variant="secondary" onClick={() => void downloadPdf()} loading={busy === 'pdf'}>
-              <Download size={14} aria-hidden /> PDF
-            </Btn>
-            <Btn variant="secondary" onClick={() => void resend()} loading={busy === 'resend'}>
-              <Send size={14} aria-hidden /> Reenviar QR
-            </Btn>
-          </div>
         </div>
       </div>
-    </Modal>
-  )
-}
 
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 px-3.5 py-2.5 text-[13px]">
-      <dt className="text-[#8A8A96]">{label}</dt>
-      <dd className="break-words text-[#0A0A0F]">{value}</dd>
+      <div className={statCard} style={{ animationDelay: '60ms' }}>
+        <StatHead label="Acreditados" />
+        <AnimatedCount value={checkedIn} delay={60} className="mt-1 text-[26px] font-medium tabular-nums tracking-tight text-gray-900" />
+        <div className="mt-auto pt-3">
+          <div className="flex h-1.5 gap-[2px] overflow-hidden rounded-full bg-gray-100">
+            {checkedIn > 0 && <div className="nb-bar h-full rounded-full bg-green-600" style={{ width: `${pct * 100}%` }} />}
+          </div>
+          <p className="mt-1.5 flex justify-between text-[12px] text-gray-500">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-1.5 rounded-full bg-green-600" aria-hidden /> Entraron
+            </span>
+            <span className="tabular-nums">{pending === 0 ? (registered ? 'Entraron todos' : '—') : `${new Intl.NumberFormat('es-AR').format(pending)} sin acreditar`}</span>
+          </p>
+        </div>
+      </div>
+
+      <div className={cn(statCard, 'flex-row items-center gap-4')} style={{ animationDelay: '120ms' }}>
+        <div className="flex min-w-0 flex-1 flex-col self-stretch">
+          <StatHead label="Asistencia" />
+          {registered ? (
+            <p className="mt-1 text-[26px] font-medium tabular-nums tracking-tight text-gray-900">
+              <AnimatedCount value={checkedIn} delay={120} />
+              <span className="text-gray-400"> de </span>
+              <AnimatedCount value={registered} delay={120} />
+            </p>
+          ) : null}
+          {registered ? (
+            <p className="mt-auto pt-3 text-[12px] text-gray-500">
+              {pending === 0 ? 'Asistencia completa' : `Faltan ${new Intl.NumberFormat('es-AR').format(pending)} para el 100%`}
+            </p>
+          ) : (
+            <>
+              <p className="mt-1 text-[26px] font-medium tracking-tight text-gray-300">—</p>
+              <p className="mt-auto text-[12px] text-gray-500">Todavía no hay registros</p>
+            </>
+          )}
+        </div>
+        <div className="relative shrink-0">
+          <Ring value={pct} />
+          <span className="absolute inset-0 flex items-center justify-center">
+            {registered ? (
+              <AnimatedCount value={Math.round(pct * 100)} suffix="%" delay={120} className="text-[17px] font-medium tabular-nums tracking-tight text-gray-900" />
+            ) : (
+              <span className="text-[17px] font-medium text-gray-300">—</span>
+            )}
+          </span>
+        </div>
+      </div>
     </div>
   )
 }
+
+function StatHead({ label }: { label: string }) {
+  return <p className="text-[12px] text-gray-500">{label}</p>
+}
+
+function Ring({ value }: { value: number }) {
+  const size = 88
+  const stroke = 8
+  const r = (size - stroke) / 2
+  const c = 2 * Math.PI * r
+  const len = Math.max(0, Math.min(1, value)) * c
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="shrink-0 -rotate-90" aria-hidden>
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#F3F4F6" strokeWidth={stroke} />
+      {len > 0 && (
+        <circle
+          className="nb-ring"
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke="#16A34A"
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c - len}
+          style={{ '--nb-c': `${c}px` } as CSSProperties}
+        />
+      )}
+    </svg>
+  )
+}
+

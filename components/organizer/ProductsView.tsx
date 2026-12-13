@@ -1,5 +1,6 @@
 'use client'
 
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { BadgePercent, Boxes, ListTree, Minus, Package, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
 
@@ -1980,105 +1981,43 @@ export function ProductsView({ eventId }: { eventId: string }) {
       </Modal>
 
       {/* Bulk delete confirm */}
-      <Modal
+      <ConfirmDialog
         isOpen={bulkConfirm === 'delete'}
-        onClose={() => { if (!bulkSubmitting) setBulkConfirm(null) }}
+        onClose={() => setBulkConfirm(null)}
+        onConfirm={() => void runBulkAction('delete')}
+        title={`Eliminar ${selectedIds.size} ${selectedIds.size === 1 ? 'ítem' : 'ítems'}`}
+        confirmLabel="Eliminar"
+        busyLabel="Eliminando…"
+        busy={bulkSubmitting}
         containerClassName="z-[70]"
-        className="!p-0 overflow-hidden max-w-sm w-full"
       >
-        <div>
-          <div style={{ padding: '24px 20px 0 20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <div style={{ width: '40px', height: '40px', borderRadius: '11px', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <svg width="17" height="17" viewBox="0 0 16 16" fill="none">
-                <path d="M2 4h12M5 4V2.5A.5.5 0 0 1 5.5 2h5a.5.5 0 0 1 .5.5V4M3.5 4l1 9h7l1-9" stroke="#DC2626" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
-              </svg>
-            </div>
-            <div>
-              <p style={{ fontSize: '16px', fontWeight: 500, color: '#0A0A0F', margin: 0, letterSpacing: '-0.02em' }}>
-                Eliminar {selectedIds.size} {selectedIds.size === 1 ? 'ítem' : 'ítems'}
-              </p>
-              <p style={{ fontSize: '14px', color: '#6B7280', margin: '8px 0 0 0', lineHeight: 1.6 }}>
-                {selectedIds.size === 1
-                  ? 'Este ítem será eliminado permanentemente. Los combos que queden vacíos se pausarán.'
-                  : <>Estos <span style={{ fontWeight: 500, color: '#0A0A0F' }}>{selectedIds.size} ítems</span> serán eliminados permanentemente. Los combos que queden vacíos se pausarán.</>
-                }
-              </p>
-            </div>
-          </div>
-          <div style={{ display: 'flex', gap: '8px', padding: '20px' }}>
-            <button
-              type="button"
-              disabled={bulkSubmitting}
-              onClick={() => setBulkConfirm(null)}
-              style={{ flex: 1, borderRadius: '100px', border: '1px solid rgba(0,0,0,0.1)', background: '#FFFFFF', color: '#6B7280', fontSize: '13px', fontWeight: 500, padding: '8px 16px', cursor: bulkSubmitting ? 'not-allowed' : 'pointer', opacity: bulkSubmitting ? 0.5 : 1 }}
-            >
-              Cancelar
-            </button>
-            <button
-              type="button"
-              disabled={bulkSubmitting}
-              onClick={() => void runBulkAction('delete')}
-              style={{ flex: 1, borderRadius: '100px', border: 'none', background: '#DC2626', color: '#FFFFFF', fontSize: '13px', fontWeight: 500, padding: '8px 18px', cursor: bulkSubmitting ? 'not-allowed' : 'pointer', opacity: bulkSubmitting ? 0.6 : 1 }}
-            >
-              {bulkSubmitting ? 'Eliminando…' : 'Eliminar'}
-            </button>
-          </div>
-        </div>
-      </Modal>
-
-      <Modal
-        isOpen={deleteTarget !== null}
-        onClose={() => { if (!deleteSubmitting) setDeleteTarget(null) }}
-        containerClassName="z-[70]"
-        className="!p-0 overflow-hidden max-w-sm w-full"
-      >
-        {deleteTarget && (
-          <div>
-            {/* Header */}
-            <div style={{ padding: '24px 20px 0 20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <div style={{ width: '40px', height: '40px', borderRadius: '11px', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <svg width="17" height="17" viewBox="0 0 16 16" fill="none">
-                  <path d="M2 4h12M5 4V2.5A.5.5 0 0 1 5.5 2h5a.5.5 0 0 1 .5.5V4M3.5 4l1 9h7l1-9" stroke="#DC2626" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-              </div>
-              <div>
-                <p style={{ fontSize: '16px', fontWeight: 500, color: '#0A0A0F', margin: 0, letterSpacing: '-0.02em' }}>
-                  {deleteTarget.kind === 'category' ? 'Eliminar categoría' : deleteTarget.variant === 'combo' ? 'Eliminar combo' : 'Eliminar producto'}
-                </p>
-                <p style={{ fontSize: '14px', color: '#6B7280', margin: '8px 0 0 0', lineHeight: 1.6 }}>
-                  {deleteTarget.kind === 'category' ? (
-                    <>«<span style={{ fontWeight: 500, color: '#0A0A0F' }}>{deleteTarget.name}</span>» y todos sus productos perderán la categoría.</>
-                  ) : deleteTarget.variant === 'combo' ? (
-                    <>«<span style={{ fontWeight: 500, color: '#0A0A0F' }}>{deleteTarget.name}</span>» será eliminado permanentemente.</>
-                  ) : (
-                    <>«<span style={{ fontWeight: 500, color: '#0A0A0F' }}>{deleteTarget.name}</span>» será eliminado. Si forma parte de combos, será removido de ellos. Los combos que queden vacíos se pausarán automáticamente.</>
-                  )}
-                </p>
-              </div>
-            </div>
-
-            {/* Actions */}
-            <div style={{ display: 'flex', gap: '8px', padding: '20px' }}>
-              <button
-                type="button"
-                disabled={deleteSubmitting}
-                onClick={() => setDeleteTarget(null)}
-                style={{ flex: 1, borderRadius: '100px', border: '1px solid rgba(0,0,0,0.1)', background: '#FFFFFF', color: '#6B7280', fontSize: '13px', fontWeight: 500, padding: '8px 16px', cursor: deleteSubmitting ? 'not-allowed' : 'pointer', opacity: deleteSubmitting ? 0.5 : 1 }}
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                disabled={deleteSubmitting}
-                onClick={confirmDeleteTarget}
-                style={{ flex: 1, borderRadius: '100px', border: 'none', background: '#DC2626', color: '#FFFFFF', fontSize: '13px', fontWeight: 500, padding: '8px 18px', cursor: deleteSubmitting ? 'not-allowed' : 'pointer', opacity: deleteSubmitting ? 0.6 : 1 }}
-              >
-                {deleteSubmitting ? 'Eliminando…' : 'Eliminar'}
-              </button>
-            </div>
-          </div>
+        {selectedIds.size === 1 ? (
+          'Este ítem se elimina para siempre. Los combos que queden vacíos se pausan.'
+        ) : (
+          <>
+            Estos <span className="font-medium text-gray-900">{selectedIds.size} ítems</span> se eliminan para siempre. Los combos que queden
+            vacíos se pausan.
+          </>
         )}
-      </Modal>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        isOpen={deleteTarget !== null}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDeleteTarget}
+        title={deleteTarget?.kind === 'category' ? 'Eliminar categoría' : deleteTarget?.variant === 'combo' ? 'Eliminar combo' : 'Eliminar producto'}
+        confirmLabel="Eliminar"
+        busyLabel="Eliminando…"
+        busy={deleteSubmitting}
+        containerClassName="z-[70]"
+      >
+        «<span className="font-medium text-gray-900">{deleteTarget?.name}</span>»{' '}
+        {deleteTarget?.kind === 'category'
+          ? 'y todos sus productos pierden la categoría.'
+          : deleteTarget?.variant === 'combo'
+            ? 'se elimina para siempre.'
+            : 'se elimina. Si forma parte de combos, sale de ellos.'}
+      </ConfirmDialog>
 
     </div>
   )

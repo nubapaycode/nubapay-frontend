@@ -1,5 +1,6 @@
 'use client'
 
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { AlertTriangle, Bike, Car, Crown, Info, Motorbike, Plus, Ticket, Timer, Van, X } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -17,7 +18,6 @@ import {
   type TicketFormState,
   type TicketPayload,
 } from '@/components/organizer/tickets/TicketFormModal'
-import { Modal } from '@/components/ui/Modal'
 import { getAuthUser } from '@/lib/authSession'
 import { parkingPath, ticketsPath } from '@/lib/buyerRoutes'
 import { isParkingOwner } from '@/lib/modules'
@@ -931,33 +931,22 @@ export function TicketsView({
         onSubmit={saveTicket}
       />
 
-      <Modal isOpen={deleteTarget !== null} onClose={() => setDeleteTarget(null)} title={copy.deleteTitle}>
-        <p className="text-[14px] text-gray-600">
-          ¿Eliminar “{deleteTarget?.name}”? Los pedidos que ya lo compraron no se modifican.
-        </p>
+      <ConfirmDialog
+        isOpen={deleteTarget !== null}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => void confirmDelete()}
+        title={copy.deleteTitle}
+        confirmLabel="Eliminar"
+        busyLabel="Eliminando…"
+        busy={deleteSubmitting}
+      >
+        ¿Eliminar “{deleteTarget?.name}”? Los pedidos que ya lo compraron no cambian.
         {deleteTarget && deleteTarget.sold > 0 && (
-          <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-800">
+          <span className="mt-2 block rounded-lg bg-amber-50 px-3 py-2 text-amber-800">
             Ya se vendieron {formatCount(deleteTarget.sold)}. Si solo querés frenar la venta, pausalo en vez de eliminarlo.
-          </p>
+          </span>
         )}
-        <div className="mt-5 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={() => setDeleteTarget(null)}
-            className="rounded-xl px-4 py-2 text-[14px] font-medium text-gray-600 transition-colors hover:bg-gray-100"
-          >
-            Cancelar
-          </button>
-          <button
-            type="button"
-            onClick={() => void confirmDelete()}
-            disabled={deleteSubmitting}
-            className="rounded-xl bg-red-600 px-5 py-2 text-[14px] font-medium text-white transition-colors hover:bg-red-700 disabled:opacity-60"
-          >
-            {deleteSubmitting ? 'Eliminando…' : 'Eliminar'}
-          </button>
-        </div>
-      </Modal>
+      </ConfirmDialog>
     </div>
   )
 }

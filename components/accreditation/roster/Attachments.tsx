@@ -3,7 +3,7 @@
 import { ExternalLink, FileText, Paperclip, Trash2, Upload } from 'lucide-react'
 import { useState } from 'react'
 
-import { ErrorNote, inputClass } from '@/components/accreditation/ui'
+import { ErrorNote, inputClass, useConfirm } from '@/components/accreditation/ui'
 import { ATTACHMENT_ACCEPT, openSignedFile, type Attachment, type RosterApi } from '@/lib/accreditationRoster'
 
 import { FilePickButton } from './shared'
@@ -26,11 +26,12 @@ export function AttachmentList({
   onRemove?: (f: Attachment) => Promise<void>
   compact?: boolean
 }) {
+  const [confirm, confirmDialog] = useConfirm()
   const [error, setError] = useState('')
   if (files.length === 0) return null
   return (
     <div className="space-y-1.5">
-      <ul className={compact ? 'flex flex-wrap gap-1.5' : 'divide-y divide-black/[0.06] rounded-xl border border-black/[0.07]'}>
+      <ul className={compact ? 'flex flex-wrap gap-1.5' : 'divide-y divide-gray-100 rounded-xl border border-line'}>
         {files.map(f => (
           <li
             key={f.id}
@@ -46,24 +47,24 @@ export function AttachmentList({
                 const err = await openSignedFile(() => api.fileUrl(f.id))
                 setError(err ?? '')
               }}
-              className="inline-flex min-w-0 flex-1 items-center gap-1.5 text-left text-[#2A2A33] hover:underline"
+              className="inline-flex min-w-0 flex-1 items-center gap-1.5 text-left text-gray-700 hover:underline"
               title="Abrir para revisar"
             >
-              <FileText size={compact ? 12 : 14} className="shrink-0 text-[#8A8A96]" aria-hidden />
+              <FileText size={compact ? 12 : 14} className="shrink-0 text-gray-500" aria-hidden />
               <span className="truncate">
                 {f.label ? <span className="font-medium">{f.label}</span> : null}
-                {f.label && f.file_name ? <span className="text-[#8A8A96]"> · </span> : null}
-                <span className={f.label ? 'text-[#8A8A96]' : ''}>{f.file_name ?? 'Archivo'}</span>
+                {f.label && f.file_name ? <span className="text-gray-500"> · </span> : null}
+                <span className={f.label ? 'text-gray-500' : ''}>{f.file_name ?? 'Archivo'}</span>
               </span>
-              <ExternalLink size={11} className="shrink-0 text-[#A8A8B3]" aria-hidden />
+              <ExternalLink size={11} className="shrink-0 text-gray-400" aria-hidden />
             </button>
-            {!compact && <span className="shrink-0 text-[11px] text-[#A8A8B3]">{sizeText(f.size_bytes)}</span>}
+            {!compact && <span className="shrink-0 text-[11px] text-gray-400">{sizeText(f.size_bytes)}</span>}
             {onRemove && (
               <button
                 type="button"
                 aria-label={`Quitar ${f.file_name ?? 'archivo'}`}
-                onClick={() => {
-                  if (window.confirm(`¿Quitar ${f.file_name ?? 'el archivo'}?`)) void onRemove(f)
+                onClick={async () => {
+                  if (await confirm({ title: `¿Quitar ${f.file_name ?? 'el archivo'}?`, body: 'Se borra el archivo. No se puede deshacer.', confirmLabel: 'Quitar' })) void onRemove(f)
                 }}
                 className="shrink-0 rounded-md p-1 text-red-500 hover:bg-red-50"
               >
@@ -73,6 +74,7 @@ export function AttachmentList({
           </li>
         ))}
       </ul>
+      {confirmDialog}
       <ErrorNote>{error}</ErrorNote>
     </div>
   )
@@ -114,7 +116,7 @@ export function AttachmentsEditor({
   return (
     <div className="space-y-3">
       {files.length === 0 ? (
-        <p className="flex items-center gap-1.5 text-[13px] text-[#8A8A96]">
+        <p className="flex items-center gap-1.5 text-[13px] text-gray-500">
           <Paperclip size={13} aria-hidden /> Sin archivos adjuntos.
         </p>
       ) : (
@@ -134,7 +136,7 @@ export function AttachmentsEditor({
           <Upload size={14} aria-hidden /> Subir archivo
         </FilePickButton>
       </div>
-      <p className="text-[12px] text-[#8A8A96]">Opcional. PDF, imagen, Excel o Word, hasta 10 MB. Solo para revisar: no cambia si está habilitado.</p>
+      <p className="text-[12px] text-gray-500">PDF, imagen, Excel o Word, hasta 10 MB.</p>
       <ErrorNote>{error}</ErrorNote>
     </div>
   )

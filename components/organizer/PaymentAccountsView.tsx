@@ -1,5 +1,6 @@
 'use client'
 
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { AlertTriangle, ArrowDown, ArrowUp, ChevronRight, Pencil, Plus, Trash2, X } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
@@ -181,6 +182,7 @@ function AccountRow({
   onMove: (accountId: string, dir: -1 | 1) => void
   showError: (msg: string) => void
 }) {
+  const [confirm, confirmDialog] = useConfirm()
   const [editing, setEditing] = useState(false)
   const [label, setLabel] = useState(account.label)
   const [cap, setCap] = useState(capToInput(account.cap_amount))
@@ -229,7 +231,12 @@ function AccountRow({
   }
 
   const remove = async () => {
-    if (!window.confirm(`¿Borrar la cuenta "${account.label}"?`)) return
+    const ok = await confirm({
+      title: `¿Borrar la cuenta “${account.label}”?`,
+      body: 'Deja de usarse para cobrar. Los pagos que ya entraron por esta cuenta no cambian.',
+      confirmLabel: 'Borrar cuenta',
+    })
+    if (!ok) return
     setBusy(true)
     const res = await deletePaymentAccount(eventId, account.id)
     setBusy(false)
@@ -239,6 +246,7 @@ function AccountRow({
 
   return (
     <li className={cn('px-5 py-4', !account.is_active && 'bg-gray-50/60')}>
+      {confirmDialog}
       <div className="flex items-start gap-3">
         <span
           className={cn(

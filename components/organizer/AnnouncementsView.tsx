@@ -1,5 +1,6 @@
 'use client'
 
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Check, Mail, Megaphone, Monitor, Plus, Search, Send, Smartphone, Users, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 
@@ -8,7 +9,6 @@ import { DrawerField, fieldClass } from '@/components/organizer/catalog/CatalogD
 import { ORGANIZER_MOTION_CSS } from '@/components/organizer/motionStyles'
 import { fullDateTime } from '@/components/organizer/orders/orderUi'
 import { usePageTitleClass } from '@/components/organizer/PageTitleContext'
-import { Modal } from '@/components/ui/Modal'
 import { useToast } from '@/components/ui/Toast'
 import { organizerAccentFilledButtonStyle } from '@/lib/organizerAccentCss'
 import {
@@ -787,33 +787,22 @@ export function AnnouncementsView({ eventId }: { eventId: string }) {
         </div>
       )}
 
-      <Modal isOpen={confirmOpen} onClose={() => !submitting && setConfirmOpen(false)} title="¿Enviar el aviso?" containerClassName="z-[60]">
-        <p className="text-[14px] leading-relaxed text-gray-600">
-          Vas a enviar <span className="font-medium text-gray-900">“{content.subject.trim()}”</span> a{' '}
-          <span className="font-medium text-gray-900">{compradores(audienceCount ?? 0)}</span>. Una vez enviado no se puede deshacer.
-        </p>
-        {defaults?.ownerEmail ? <p className="mt-2 text-[12px] text-gray-500">Las respuestas te llegan a {defaults.ownerEmail}.</p> : null}
-        <div className="mt-6 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={() => setConfirmOpen(false)}
-            disabled={submitting}
-            className="h-10 rounded-xl px-4 text-[13px] font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
-          >
-            Cancelar
-          </button>
-          <button
-            type="button"
-            onClick={() => void onConfirmSend()}
-            disabled={submitting}
-            style={organizerAccentFilledButtonStyle()}
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl px-5 text-[13px] font-medium transition-[filter,opacity] hover:brightness-95 disabled:opacity-50"
-          >
-            <Send size={14} strokeWidth={1.75} aria-hidden />
-            {submitting ? 'Enviando…' : 'Enviar ahora'}
-          </button>
-        </div>
-      </Modal>
+      <ConfirmDialog
+        isOpen={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
+        onConfirm={() => void onConfirmSend()}
+        title="¿Enviar el aviso?"
+        confirmLabel="Enviar ahora"
+        busyLabel="Enviando…"
+        busy={submitting}
+        tone="primary"
+        icon="send"
+        containerClassName="z-[60]"
+      >
+        Vas a enviar <span className="font-medium text-gray-900">“{content.subject.trim()}”</span> a{' '}
+        <span className="font-medium text-gray-900">{compradores(audienceCount ?? 0)}</span>. Una vez enviado no se puede deshacer.
+        {defaults?.ownerEmail ? <span className="mt-2 block text-[12px] text-gray-400">Las respuestas te llegan a {defaults.ownerEmail}.</span> : null}
+      </ConfirmDialog>
 
       <ToastPortal />
     </div>

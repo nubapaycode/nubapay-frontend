@@ -164,6 +164,24 @@ export async function deleteAccreditationEvent(id: string): Promise<Result<{ ok:
   return request(accreditationPaths.event(id), { method: 'DELETE', headers: authHeadersJson() }, 'No se pudo eliminar el evento')
 }
 
+/** Métricas del Resumen. Las fechas y horas vienen en hora de Argentina. */
+export type AccreditationSummary = {
+  today: string
+  counts: { registered: number; checked_in: number; cancelled: number; whatsapp: number }
+  capacity: number | null
+  /** Registros (por fecha de registro) e ingresos (por fecha de ingreso) de cada día. */
+  by_day: { day: string; registered: number; checked_in: number }[]
+  /** Ingresos por hora (0 a 23) de `day`: hoy si hubo, si no el último día con ingresos. */
+  hours: { day: string | null; counts: number[] }
+  organizations: { name: string; registered: number; checked_in: number }[]
+  organizations_total: number
+  recent: { name: string; organization: string | null; at: string }[]
+}
+
+export async function fetchAccreditationSummary(id: string): Promise<Result<AccreditationSummary>> {
+  return request(accreditationPaths.summary(id), { headers: authHeadersJson() }, 'No se pudo cargar el resumen')
+}
+
 export async function fetchAttendees(id: string, query: URLSearchParams): Promise<Result<AttendeesPage>> {
   return request(accreditationPaths.attendees(id, query.toString()), { headers: authHeadersJson() }, 'No se pudo cargar la lista')
 }

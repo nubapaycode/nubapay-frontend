@@ -1,13 +1,12 @@
 'use client'
 
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { InheritedPaymentsNotice } from '@/components/organizer/InheritedPaymentsNotice'
 import { CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, ExternalLink, Trash2 } from 'lucide-react'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 
 import { ConnectionApprovedOverlay } from '@/components/organizer/ConnectionApprovedOverlay'
-import { Modal } from '@/components/ui/Modal'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { useToast } from '@/components/ui/Toast'
 import { fetchOrganizerEventDetail, patchOrganizerEvent } from '@/lib/organizerEvents'
@@ -489,19 +488,19 @@ function MpStepper({
         <div className="px-5 pb-5 flex items-center gap-2">
           {current > 0 && (
             <button type="button" onClick={() => setCurrent(v => v - 1)}
-              className="inline-flex items-center gap-1 rounded-full border border-gray-200 px-4 py-2.5 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-colors">
+              className="inline-flex items-center gap-1 rounded-xl border border-gray-200 px-4 h-9 text-[12.5px] font-medium text-gray-600 hover:bg-gray-50 transition-colors">
               <ChevronLeft size={13} aria-hidden />Anterior
             </button>
           )}
           <div className="flex-1" />
           {isLast ? (
             <button type="button" onClick={onSave} disabled={saving || !tokenDraft.trim()}
-              className="rounded-full bg-gray-900 text-white text-xs font-medium px-5 py-2.5 hover:bg-gray-800 disabled:opacity-40 disabled:pointer-events-none transition-colors">
+              className="inline-flex items-center justify-center rounded-xl bg-[var(--organizer-accent,#C6FF00)] text-[var(--organizer-accent-ink,#0A0F00)] text-[12.5px] font-medium px-5 h-9 hover:brightness-95 disabled:opacity-40 disabled:pointer-events-none transition-colors">
               {saving ? 'Guardando…' : 'Conectar cuenta'}
             </button>
           ) : (
             <button type="button" onClick={() => setCurrent(v => v + 1)}
-              className="inline-flex items-center gap-1 rounded-full bg-gray-900 text-white px-4 py-2.5 text-xs font-medium hover:bg-gray-800 transition-colors">
+              className="inline-flex items-center gap-1 rounded-xl bg-[var(--organizer-accent,#C6FF00)] text-[var(--organizer-accent-ink,#0A0F00)] px-4 h-9 text-[12.5px] font-medium hover:brightness-95 transition-colors">
               Siguiente<ChevronRight size={13} aria-hidden />
             </button>
           )}
@@ -668,15 +667,6 @@ export function MercadoPagoSetupView({
     <div className="w-full space-y-6">
       <ToastPortal />
 
-      {/* Botón volver */}
-      <Link
-        href={backHref}
-        className="inline-flex md:hidden items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900 transition-colors"
-      >
-        <ChevronLeft size={15} aria-hidden />
-        Volver a Métodos de pago
-      </Link>
-
       {/* Header */}
       <div className="flex items-center gap-3">
         <div className="w-9 h-9 rounded-xl bg-[#009EE3]/10 flex items-center justify-center shrink-0">
@@ -750,7 +740,7 @@ export function MercadoPagoSetupView({
             />
             {publicKeyError && <p className="text-xs text-red-500">{publicKeyError}</p>}
             <button type="button" onClick={() => void handleSavePublicKey()} disabled={saving || !publicKeyDraft.trim()}
-              className="w-full rounded-full bg-gray-900 text-white text-sm font-medium py-3 hover:bg-gray-800 disabled:opacity-40 disabled:pointer-events-none transition-colors">
+              className="inline-flex items-center justify-center w-full rounded-xl bg-[var(--organizer-accent,#C6FF00)] text-[var(--organizer-accent-ink,#0A0F00)] text-[13px] font-medium h-11 hover:brightness-95 disabled:opacity-40 disabled:pointer-events-none transition-colors">
               {saving ? 'Guardando…' : 'Guardar clave pública'}
             </button>
           </div>
@@ -767,7 +757,7 @@ export function MercadoPagoSetupView({
                 <TokenInput value={tokenDraft} onChange={v => { setTokenDraft(v); setTokenError('') }}
                   show={showToken} onToggleShow={() => setShowToken(v => !v)} error={tokenError} />
                 <button type="button" onClick={() => void handleSaveToken()} disabled={saving || !tokenDraft.trim()}
-                  className="w-full rounded-full bg-gray-900 text-white text-sm font-medium py-3 hover:bg-gray-800 disabled:opacity-40 disabled:pointer-events-none transition-colors">
+                  className="inline-flex items-center justify-center w-full rounded-xl bg-[var(--organizer-accent,#C6FF00)] text-[var(--organizer-accent-ink,#0A0F00)] text-[13px] font-medium h-11 hover:brightness-95 disabled:opacity-40 disabled:pointer-events-none transition-colors">
                   {saving ? 'Guardando…' : 'Reemplazar token'}
                 </button>
                 <p className="text-xs text-gray-400 leading-relaxed">El token se guarda de forma segura y nunca se muestra nuevamente.</p>
@@ -785,21 +775,16 @@ export function MercadoPagoSetupView({
       )}
 
       {/* Modal desconexión */}
-      <Modal isOpen={confirmDisconnect} onClose={() => setConfirmDisconnect(false)} title="¿Desconectar Mercado Pago?">
-        <p className="text-sm text-gray-600 leading-relaxed mb-6">
-          Si desconectás la cuenta, los pagos online del evento dejarán de procesarse hasta que conectes un nuevo token. Esta acción no afecta los pedidos ya cobrados.
-        </p>
-        <div className="flex flex-col-reverse sm:flex-row gap-3">
-          <button type="button" onClick={() => setConfirmDisconnect(false)}
-            className="flex-1 rounded-full border border-gray-200 text-sm font-medium py-3 text-gray-700 hover:bg-gray-50 transition-colors">
-            Cancelar
-          </button>
-          <button type="button" onClick={() => void handleRemoveToken()}
-            className="flex-1 rounded-full bg-red-500 text-white text-sm font-medium py-3 hover:bg-red-600 transition-colors">
-            Desconectar
-          </button>
-        </div>
-      </Modal>
+      <ConfirmDialog
+        isOpen={confirmDisconnect}
+        onClose={() => setConfirmDisconnect(false)}
+        onConfirm={() => void handleRemoveToken()}
+        title="¿Desconectar Mercado Pago?"
+        confirmLabel="Desconectar"
+        icon="disconnect"
+      >
+        Los pagos online del evento dejan de procesarse hasta que conectes un token nuevo. Los pedidos ya cobrados no cambian.
+      </ConfirmDialog>
     </div>
   )
 }

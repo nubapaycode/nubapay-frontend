@@ -1,12 +1,12 @@
 'use client'
 
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { OverlayBackdrop } from '@/components/ui/OverlayBackdrop'
 import { ArrowDown, ArrowUp, ChevronDown, ImageIcon, ImagePlus, LayoutTemplate, Pencil, Search, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { DrawerField, fieldClass } from '@/components/organizer/catalog/CatalogDrawerParts'
 import { Checkbox } from '@/components/ui/Checkbox'
-import { Modal } from '@/components/ui/Modal'
 import { Spinner } from '@/components/ui/Spinner'
 import { cn } from '@/lib/utils'
 import { ORGANIZER_ACCENT_BACKGROUND, organizerAccentFilledButtonStyle } from '@/lib/organizerAccentCss'
@@ -893,41 +893,19 @@ export function BlocksView({ eventId }: { eventId: string }) {
         })()}
       </div>
 
-      <Modal
+      <ConfirmDialog
         isOpen={deleteTarget !== null}
-        onClose={() => {
-          if (!deleteSubmitting) setDeleteTarget(null)
-        }}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
         title="Eliminar bloque"
+        confirmLabel="Eliminar"
+        busyLabel="Eliminando…"
+        busy={deleteSubmitting}
         containerClassName="z-[70]"
       >
-        {deleteTarget && (
-          <>
-            <p className="text-sm text-gray-600 mb-6 leading-relaxed">
-              ¿Eliminar «<span className="font-medium text-gray-900">{deleteTarget.title}</span>»? Los productos no se
-              eliminan del catálogo, solo dejan de mostrarse agrupados en este bloque.
-            </p>
-            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <button
-                type="button"
-                disabled={deleteSubmitting}
-                onClick={() => setDeleteTarget(null)}
-                className="rounded-full border border-gray-200 px-4 py-2.5 text-sm font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-50"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                disabled={deleteSubmitting}
-                onClick={confirmDelete}
-                className="rounded-full bg-red-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-60"
-              >
-                {deleteSubmitting ? 'Eliminando…' : 'Eliminar'}
-              </button>
-            </div>
-          </>
-        )}
-      </Modal>
+        ¿Eliminar «<span className="font-medium text-gray-900">{deleteTarget?.title}</span>»? Los productos siguen en el catálogo, solo dejan
+        de mostrarse agrupados en este bloque.
+      </ConfirmDialog>
     </div>
   )
 }

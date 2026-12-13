@@ -35,6 +35,7 @@ import {
   Users,
   ParkingSquare,
   ShieldCheck,
+  type LucideIcon,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -68,6 +69,8 @@ export type NavItem = {
   section?: WorkspaceSectionKey
   /** Rutas que marcan el ítem como activo (las pestañas de la sección). */
   matchHrefs?: string[]
+  /** Subherramientas propias (paneles sin secciones, como acreditaciones). Con 2 o más, el ítem se despliega. */
+  subItems?: { label: string; icon: LucideIcon; href: string }[]
   /** Solo visible para el dueño del evento (ej. equipo / staff). */
   ownerOnly?: boolean
   /** Solo en eventos de acreditación (ej. control de acceso por DNI / patente). */
@@ -315,12 +318,16 @@ type Props = {
   groupLabels?: Partial<Record<NavGroup, string>>
   /** Muestra el título de cada sección aunque no sea acordeón (por defecto solo lo tienen los acordeones). */
   showGroupTitles?: boolean
+  /** Grupos sin título ni plegado: sus herramientas van sueltas, separadas del grupo de arriba. */
+  flatGroups?: NavGroup[]
   /** Acceso para volver a un panel superior (ej. el del estacionamiento, desde uno de sus eventos). */
   backLink?: { href: string; label: string }
   /** Panel sin cobros (acreditaciones): no muestra el aviso "Conectar pagos". */
   hidePayments?: boolean
   /** Evento de acreditación: suma el control de acceso por DNI / patente. */
   isAccreditation?: boolean
+  /** Guía que abre el botón de documentación (por defecto, la del panel con `?evento=`). */
+  docsHref?: string
 }
 
 export function EventOrganizerSidebar({
@@ -343,8 +350,10 @@ export function EventOrganizerSidebar({
   showStoreLink = true,
   groupLabels,
   showGroupTitles = false,
+  flatGroups,
   backLink,
   hidePayments = false,
+  docsHref,
   isAccreditation = false,
 }: Props) {
   const pubTheme = useOrganizerPublicTheme()
@@ -381,7 +390,9 @@ export function EventOrganizerSidebar({
   /** Pestañas de cada ítem de escritorio; solo las secciones con 2 o más tienen submenú. */
   const tabsOf = useCallback(
     (item: NavItem) =>
-      item.section && tools && workspaceMembership
+      item.subItems
+        ? item.subItems
+        : item.section && tools && workspaceMembership
         ? visibleSectionTabs(item.section, { membership: workspaceMembership, tools, modules }).map(t => ({
             label: t.label,
             icon: t.icon,
@@ -430,7 +441,7 @@ export function EventOrganizerSidebar({
   const [avatarSeed, setAvatarSeed] = useState('')
   const [moreOpen, setMoreOpen] = useState(false)
   // La documentación vive fuera del panel (/documentacion) y se abre en otra pestaña; `evento` permite volver acá.
-  const docsUrl = `/documentacion?evento=${encodeURIComponent(basePath.split('/').filter(Boolean).pop() ?? '')}`
+  const docsUrl = docsHref ?? `/documentacion?evento=${encodeURIComponent(basePath.split('/').filter(Boolean).pop() ?? '')}`
   const [sheetDragY, setSheetDragY] = useState(0)
   const [profileOpen, setProfileOpen] = useState(false)
   const [copiedKey, setCopiedKey] = useState<'catalog' | 'tickets' | 'parking' | 'error' | null>(null)
@@ -580,8 +591,8 @@ export function EventOrganizerSidebar({
    */
   const isAccordion = useCallback(
     (key: NavGroup, count: number) =>
-      !collapsed && count > 1 && NAV_GROUPS.some(g => g.key === key && g.collapsible),
-    [collapsed],
+      !collapsed && count > 1 && !flatGroups?.includes(key) && NAV_GROUPS.some(g => g.key === key && g.collapsible),
+    [collapsed, flatGroups],
   )
 
   const activeItem = desktopItems.find(item => isItemActive(pathname, item))
@@ -999,9 +1010,9 @@ export function EventOrganizerSidebar({
                     role="group"
                     aria-label={group.label}
                     // Sin títulos, los grupos van seguidos: la misma separación (4px) que entre herramientas.
-                    className={groupIndex > 0 ? (showGroupTitles && !collapsed ? 'mt-3' : 'mt-1') : ''}
+                    className={groupIndex > 0 ? (showGroupTitles && !collapsed && !flatGroups?.includes(group.key) ? 'mt-3' : 'mt-1') : ''}
                   >
-                    {showGroupTitles && !collapsed && (
+                    {showGroupTitles && !collapsed && !flatGroups?.includes(group.key) && (
                       <p className="flex h-7 items-center pl-[10px] text-[11px] font-medium text-gray-400">{group.label}</p>
                     )}
                     {links}

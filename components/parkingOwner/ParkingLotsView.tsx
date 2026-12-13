@@ -1,5 +1,6 @@
 'use client'
 
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { Check, MapPin, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
@@ -25,6 +26,7 @@ const inputClass =
  * tiene que hacer nada. Se eligen al generar cortesías.
  */
 export function ParkingLotsView({ baseEventId }: { baseEventId: string }) {
+  const [confirm, confirmDialog] = useConfirm()
   const [lots, setLots] = useState<ParkingLot[] | null>(null)
   const [loadError, setLoadError] = useState('')
   const [newName, setNewName] = useState('')
@@ -86,7 +88,12 @@ export function ParkingLotsView({ baseEventId }: { baseEventId: string }) {
   }
 
   const remove = async (lot: ParkingLot) => {
-    if (!window.confirm(`¿Eliminar la playa "${lot.name}"? Las cortesías que ya generaste quedan, pero sin playa.`)) return
+    const ok = await confirm({
+      title: `¿Eliminar la playa “${lot.name}”?`,
+      body: 'Las cortesías que ya generaste quedan, pero sin playa.',
+      confirmLabel: 'Eliminar playa',
+    })
+    if (!ok) return
     setBusyId(lot.id)
     const r = await deleteParkingLot(baseEventId, lot.id)
     setBusyId(null)
@@ -100,6 +107,7 @@ export function ParkingLotsView({ baseEventId }: { baseEventId: string }) {
 
   return (
     <div className="max-w-2xl">
+      {confirmDialog}
       <OrganizerToolHeading
         title="Playas"
         description="Las playas de tu estacionamiento. Siempre hay una principal; si no necesitás más, no tenés que crear nada."

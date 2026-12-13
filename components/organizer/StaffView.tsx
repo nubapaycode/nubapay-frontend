@@ -1,5 +1,6 @@
 'use client'
 
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Check, ChevronRight, ClipboardList, Gift, HardHat, Plus, Search, Send, ShieldCheck, Store, Trash2, UsersRound } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
@@ -11,7 +12,6 @@ import { FilterMenu } from '@/components/organizer/orders/FilterMenu'
 import { usePageTitleClass } from '@/components/organizer/PageTitleContext'
 import { SkeletonRegion, TableSkeleton } from '@/components/organizer/skeletons'
 import { FaceAvatar } from '@/components/ui/FaceAvatar'
-import { Modal } from '@/components/ui/Modal'
 import { useToast } from '@/components/ui/Toast'
 import { eventsPaths } from '@/lib/api'
 import { authHeadersJson, type OrganizerStaffTools } from '@/lib/authSession'
@@ -675,30 +675,18 @@ function ConfirmRemoveModal({
   busy?: boolean
 }) {
   return (
-    <Modal isOpen={row != null} onClose={onClose} containerClassName="z-[60]" className="max-w-sm">
-      <div className="mb-5 flex gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600" aria-hidden>
-          <Trash2 size={16} strokeWidth={1.8} />
-        </span>
-        <div>
-          <h2 className="mb-0.5 text-[14px] font-medium text-gray-900">¿Quitar a {row?.name}?</h2>
-          <p className="text-[13px] leading-snug text-gray-500">Pierde el acceso al panel del evento en el momento. Podés volver a invitarlo cuando quieras.</p>
-        </div>
-      </div>
-      <div className="flex justify-end gap-2">
-        <button type="button" onClick={onClose} disabled={busy} className={drawerCancelClass}>
-          Cancelar
-        </button>
-        <button
-          type="button"
-          onClick={onConfirm}
-          disabled={busy}
-          className="h-10 rounded-xl bg-red-600 px-4 text-[13px] font-medium text-white transition-colors hover:bg-red-700 disabled:opacity-50"
-        >
-          {busy ? 'Quitando…' : 'Sí, quitar'}
-        </button>
-      </div>
-    </Modal>
+    <ConfirmDialog
+      isOpen={row != null}
+      onClose={onClose}
+      onConfirm={onConfirm}
+      title={`¿Quitar a ${row?.name ?? ''}?`}
+      confirmLabel="Sí, quitar"
+      busyLabel="Quitando…"
+      busy={busy}
+      containerClassName="z-[60]"
+    >
+      Pierde el acceso al panel del evento en el momento. Podés volver a invitarlo cuando quieras.
+    </ConfirmDialog>
   )
 }
 

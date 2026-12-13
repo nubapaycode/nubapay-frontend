@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 import { ORGANIZER_ACCENT_BACKGROUND, ORGANIZER_ACCENT_FOREGROUND, organizerAccentFilledButtonStyle } from '@/lib/organizerAccentCss'
 
@@ -13,19 +14,35 @@ export function DateTimeField({
   onChange,
   disabled,
   placeholder = 'Sin fecha',
+  mode = 'datetime',
+  size = 'md',
+  ariaLabel,
+  id,
 }: {
+  /** `datetime`: "YYYY-MM-DDTHH:mm" (como datetime-local). `date`: "YYYY-MM-DD" (como un input date). */
   value: string
   onChange: (v: string) => void
   disabled?: boolean
   placeholder?: string
+  /** `date` oculta la hora: tocar un día ya lo elige. */
+  mode?: 'datetime' | 'date'
+  /** `sm`: botón bajo para usar dentro de una fila (ej. "Vence"). */
+  size?: 'md' | 'sm'
+  ariaLabel?: string
+  /** Para asociarlo con un `<label htmlFor>`. */
+  id?: string
 }) {
+  const dateOnly = mode === 'date'
+  // "2026-12-20" sin hora se leería como UTC (un día antes en Argentina): se le agrega la medianoche local.
+  const parse = (v: string) => (v ? new Date(dateOnly && v.length === 10 ? `${v}T00:00` : v) : null)
   const wrapperRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const popoverRef = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   const [popoverPos, setPopoverPos] = useState<{ top: number; left: number; width: number } | null>(null)
   const today = new Date()
 
-  const parsed = value ? new Date(value) : null
+  const parsed = parse(value)
   const valid = parsed && !Number.isNaN(parsed.getTime()) ? parsed : null
 
   const [viewYear, setViewYear] = useState(valid?.getFullYear() ?? today.getFullYear())
@@ -37,12 +54,12 @@ export function DateTimeField({
   const [selMin, setSelMin] = useState(valid ? String(valid.getMinutes()).padStart(2, '0') : '00')
 
   const formatted = valid
-    ? valid.toLocaleString('es-AR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+    ? valid.toLocaleString('es-AR', dateOnly ? { day: '2-digit', month: 'short', year: 'numeric' } : { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
     : null
 
   const openPicker = () => {
     if (disabled) return
-    const v = value ? new Date(value) : null
+    const v = parse(value)
     const pv = v && !Number.isNaN(v.getTime()) ? v : null
     setViewYear(pv?.getFullYear() ?? today.getFullYear())
     setViewMonth(pv?.getMonth() ?? today.getMonth())
@@ -54,8 +71,12 @@ export function DateTimeField({
     if (triggerRef.current) {
       const rect = triggerRef.current.getBoundingClientRect()
       const popoverWidth = 272
+      // Alto real del calendario con la hora y los botones: abajo si entra, si no arriba, y siempre dentro de la pantalla.
+      const popoverHeight = dateOnly ? 360 : 480
       const spaceBelow = window.innerHeight - rect.bottom
-      const top = spaceBelow >= 320 ? rect.bottom + 6 : rect.top - 6 - 320
+      const fitsAbove = rect.top >= popoverHeight + 12
+      const preferred = spaceBelow >= popoverHeight + 12 || !fitsAbove ? rect.bottom + 6 : rect.top - 6 - popoverHeight
+      const top = Math.max(8, Math.min(preferred, window.innerHeight - popoverHeight - 8))
       const left = Math.min(rect.left, window.innerWidth - popoverWidth - 8)
       setPopoverPos({ top, left, width: popoverWidth })
     }
@@ -64,7 +85,10 @@ export function DateTimeField({
 
   useEffect(() => {
     if (!open) return
-    const onDown = (e: MouseEvent) => { if (!wrapperRef.current?.contains(e.target as Node)) setOpen(false) }
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Node
+      if (!wrapperRef.current?.contains(t) && !popoverRef.current?.contains(t)) setOpen(false)
+    }
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
     document.addEventListener('mousedown', onDown)
     document.addEventListener('keydown', onKey)
@@ -90,15 +114,21 @@ export function DateTimeField({
   ]
   while (cells.length % 7 !== 0) cells.push(null)
 
+  const dateOf = (y: number, mo: number, d: number) => `${y}-${String(mo + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+
   const handleDayClick = (day: number) => {
     setSelYear(viewYear); setSelMonth(viewMonth); setSelDay(day)
+    if (dateOnly) {
+      onChange(dateOf(viewYear, viewMonth, day))
+      setOpen(false)
+    }
   }
 
   const handleConfirm = () => {
     if (selYear === null || selMonth === null || selDay === null) return
     const h = Math.min(23, Math.max(0, Number(selHour) || 0))
     const m = Math.min(59, Math.max(0, Number(selMin) || 0))
-    const dateStr = `${selYear}-${String(selMonth + 1).padStart(2, '0')}-${String(selDay).padStart(2, '0')}`
+    const dateStr = dateOf(selYear, selMonth, selDay)
     onChange(`${dateStr}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`)
     setOpen(false)
   }
@@ -111,13 +141,17 @@ export function DateTimeField({
       {/* Trigger */}
       <button
         ref={triggerRef}
+        id={id}
         type="button"
         disabled={disabled}
         onClick={openPicker}
+        aria-label={ariaLabel}
+        aria-haspopup="dialog"
+        aria-expanded={open}
         style={{
-          width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px',
-          height: '40px', borderRadius: '12px', border: `1px solid ${open ? '#111827' : '#E5E7EB'}`,
-          background: '#FFFFFF', padding: '0 12px', fontSize: '13px',
+          width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: size === 'sm' ? '6px' : '10px',
+          height: size === 'sm' ? '32px' : '40px', borderRadius: size === 'sm' ? '10px' : '12px', border: `1px solid ${open ? '#111827' : '#E5E7EB'}`,
+          background: '#FFFFFF', padding: size === 'sm' ? '0 10px' : '0 12px', fontSize: size === 'sm' ? '12px' : '13px',
           color: formatted ? '#111827' : '#D1D5DB',
           cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.6 : 1,
           boxSizing: 'border-box', textAlign: 'left', outline: 'none',
@@ -146,21 +180,30 @@ export function DateTimeField({
         </span>
       </button>
 
-      {/* Popover — fixed para escapar del overflow:hidden del Modal */}
-      {open && popoverPos && (
+      {/* Popover en un portal: dentro de un panel con transform (drawers) un `fixed` se ubica respecto del panel. */}
+      {open && popoverPos && createPortal(
         <div
+          ref={popoverRef}
+          // Esc cierra solo el calendario, no el panel donde está.
+          onKeyDown={e => {
+            if (e.key === 'Escape') {
+              e.stopPropagation()
+              setOpen(false)
+            }
+          }}
           style={{
             position: 'fixed',
             top: popoverPos.top,
             left: popoverPos.left,
             width: popoverPos.width,
-            zIndex: 200,
+            zIndex: 1000,
             background: '#FFFFFF', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '16px',
             boxShadow: '0 12px 32px rgba(0,0,0,0.14)', padding: '16px',
             animation: 'nb-select-pop 0.15s cubic-bezier(0.16,1,0.3,1)',
             fontFamily: "var(--font-geist-sans), sans-serif",
           }}
         >
+          <style>{'@keyframes nb-select-pop { from { opacity: 0; transform: translateY(-4px) } to { opacity: 1; transform: none } }'}</style>
           {/* Month navigation */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
             <button type="button" onClick={prevMonth} style={{ width: '28px', height: '28px', borderRadius: '8px', border: 'none', background: '#F5F5F7', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6B7280' }}>
@@ -211,6 +254,7 @@ export function DateTimeField({
           </div>
 
           {/* Time */}
+          {!dateOnly && (
           <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid rgba(0,0,0,0.06)' }}>
             <p style={{ fontSize: '11px', fontWeight: 500, color: '#9A9AA8', margin: '0 0 8px 0' }}>Hora</p>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
@@ -257,26 +301,30 @@ export function DateTimeField({
               </div>
             </div>
           </div>
+          )}
 
           {/* Actions */}
           <div style={{ marginTop: '12px', display: 'flex', gap: '6px' }}>
             <button
               type="button"
               onClick={() => { onChange(''); setOpen(false) }}
-              style={{ flex: 1, borderRadius: '100px', border: '1px solid rgba(0,0,0,0.1)', background: '#FFFFFF', color: '#6B7280', fontSize: '12px', fontWeight: 500, padding: '7px 12px', cursor: 'pointer' }}
+              style={{ flex: 1, height: '34px', borderRadius: '10px', border: '1px solid #E5E7EB', background: '#FFFFFF', color: '#374151', fontSize: '12.5px', fontWeight: 500, padding: '0 12px', cursor: 'pointer' }}
             >
               Limpiar
             </button>
-            <button
-              type="button"
-              onClick={handleConfirm}
-              disabled={selDay === null}
-              style={{ flex: 2, borderRadius: '100px', border: 'none', ...organizerAccentFilledButtonStyle(), fontSize: '12px', fontWeight: 500, padding: '7px 12px', cursor: selDay === null ? 'not-allowed' : 'pointer', opacity: selDay === null ? 0.4 : 1 }}
-            >
-              Confirmar
-            </button>
+            {!dateOnly && (
+              <button
+                type="button"
+                onClick={handleConfirm}
+                disabled={selDay === null}
+                style={{ flex: 2, height: '34px', borderRadius: '10px', border: 'none', ...organizerAccentFilledButtonStyle(), fontSize: '12.5px', fontWeight: 500, padding: '0 12px', cursor: selDay === null ? 'not-allowed' : 'pointer', opacity: selDay === null ? 0.4 : 1 }}
+              >
+                Confirmar
+              </button>
+            )}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   )
