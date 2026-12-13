@@ -244,9 +244,12 @@ export function SalesChart({
               height={innerH}
               fill="#FAFAF8"
             />
-            <text x={x(pastCount - 1) + 10} y={PAD.top + 14} className="fill-gray-400 text-[11px]">
-              {futureLabel}
-            </text>
+            {/* El rótulo va solo si entra en la franja (en celular suele quedar una sola hora). */}
+            {width - PAD.right - x(pastCount - 1) >= futureLabel.length * 6 + 20 && (
+              <text x={x(pastCount - 1) + 10} y={PAD.top + 14} className="fill-gray-400 text-[11px]">
+                {futureLabel}
+              </text>
+            )}
           </g>
         )}
 

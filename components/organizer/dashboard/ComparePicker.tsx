@@ -68,17 +68,18 @@ export function ComparePicker({
   }
 
   return (
-    <div ref={rootRef} className="relative">
+    // En celular ocupa el resto de la fila (base 0) para no saltar a una segunda línea junto al período.
+    <div ref={rootRef} className="relative min-w-0 flex-[1_1_0%] sm:flex-none">
       <button
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={`Comparar con: ${label}`}
         onClick={() => setOpen(o => !o)}
-        className="inline-flex h-9 max-w-[260px] items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 text-[13px] font-medium text-gray-900 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors hover:border-gray-300 hover:bg-gray-50"
+        className="inline-flex h-9 w-full max-w-full items-center sm:w-auto sm:max-w-[360px] gap-2 rounded-xl border border-gray-200 bg-white px-3 text-[13px] font-medium text-gray-900 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors hover:border-gray-300 hover:bg-gray-50"
       >
         <GitCompareArrows size={15} strokeWidth={1.75} className="shrink-0 text-gray-400" aria-hidden />
-        <span className="truncate">{label}</span>
+        <span className="min-w-0 flex-1 truncate text-left sm:flex-none">{label}</span>
         <ChevronDown
           size={14}
           strokeWidth={2}

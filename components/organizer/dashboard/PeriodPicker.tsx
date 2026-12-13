@@ -102,14 +102,14 @@ export function PeriodPicker({
       : PRESETS.find(p => p.value === preset)?.short ?? 'Todo el evento'
 
   return (
-    <div ref={rootRef} className="relative">
+    <div ref={rootRef} className="relative shrink-0">
       <button
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={`Período: ${label}`}
         onClick={() => setOpen(o => !o)}
-        className="inline-flex h-9 items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 text-[13px] font-medium text-gray-900 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors hover:border-gray-300 hover:bg-gray-50"
+        className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl border border-gray-200 bg-white px-3 text-[13px] font-medium text-gray-900 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors hover:border-gray-300 hover:bg-gray-50"
       >
         <Calendar size={15} strokeWidth={1.75} className="text-gray-400" aria-hidden />
         <span className="tabular-nums">{label}</span>

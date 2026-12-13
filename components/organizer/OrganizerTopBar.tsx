@@ -27,7 +27,7 @@ export function OrganizerTopBar({
   const crumbs = organizerBreadcrumb(pathname, basePath)
 
   return (
-    <header className="hidden h-[60px] shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,420px)_minmax(0,1fr)] items-center gap-4 border-b border-line bg-white pl-[35px] pr-8 md:grid">
+    <header className="hidden h-[60px] shrink-0 grid-cols-[minmax(7rem,1fr)_minmax(0,420px)_auto] lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)_minmax(0,1fr)] items-center gap-4 border-b border-line bg-white pl-[35px] pr-6 md:grid lg:pr-8">
       <nav aria-label="Ubicación" className="min-w-0">
         <ol className="flex min-w-0 items-center gap-1.5 text-[13px]">
           {crumbs.map((c, i) => {
@@ -39,7 +39,7 @@ export function OrganizerTopBar({
                     /
                   </li>
                 )}
-                <li className={last ? 'min-w-0 truncate' : 'shrink-0'}>
+                <li className={last ? 'min-w-0 truncate' : 'shrink-0 whitespace-nowrap'}>
                   {last ? (
                     <span aria-current="page" className="font-medium text-gray-900">
                       {c.label}
@@ -64,7 +64,7 @@ export function OrganizerTopBar({
       >
         <Search size={15} strokeWidth={1.75} aria-hidden />
         <span className="flex-1 truncate">Buscar pedido, cliente o herramienta</span>
-        <kbd className="rounded-md bg-[#ebebe6] px-1.5 py-0.5 font-sans text-[11px] font-medium text-gray-500">⌘K</kbd>
+        <kbd className="hidden shrink-0 rounded-md bg-[#ebebe6] px-1.5 py-0.5 font-sans text-[11px] font-medium text-gray-500 lg:inline">⌘K</kbd>
       </button>
       <div className="flex justify-end">
         {storeUrl && (
@@ -73,7 +73,7 @@ export function OrganizerTopBar({
             target="_blank"
             rel="noopener"
             title={storeUrl}
-            className="flex h-9 items-center gap-1.5 rounded-[10px] px-3 text-[13px] font-medium text-gray-700 transition-colors hover:bg-gray-50 hover:text-gray-900"
+            className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-[10px] px-2.5 lg:px-3 text-[13px] font-medium text-gray-700 transition-colors hover:bg-gray-50 hover:text-gray-900"
           >
             Ver tienda
             <ArrowUpRight size={14} strokeWidth={1.75} className="text-gray-400" aria-hidden />

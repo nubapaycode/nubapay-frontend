@@ -1,7 +1,7 @@
 'use client'
 
 import { BarChart3, Eye, EyeOff, RotateCw, Table2 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { AnimatedCount, AnimatedMoney, DeltaBadge, Money, deltaPct, formatCount } from '@/components/organizer/dashboard/AnimatedNumber'
 import {
@@ -147,6 +147,19 @@ export function DashboardView({ eventId }: { eventId: string }) {
   const [chartView, setChartView] = useState<'chart' | 'table'>('chart')
   const [scrub, setScrub] = useState<number | null>(null)
   const [hidden, setHidden] = useState(false)
+  // La barra de filtros lleva borde solo cuando quedó pegada arriba (si no, flota sin separarse del contenido).
+  const [filtersStuck, setFiltersStuck] = useState(false)
+  const stuckObserver = useRef<IntersectionObserver | null>(null)
+  const filtersSentinel = useCallback((el: HTMLDivElement | null) => {
+    stuckObserver.current?.disconnect()
+    stuckObserver.current = null
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    let root: HTMLElement | null = el.parentElement
+    while (root && !/(auto|scroll)/.test(getComputedStyle(root).overflowY)) root = root.parentElement
+    const io = new IntersectionObserver(([entry]) => setFiltersStuck(!entry.isIntersecting), { root })
+    io.observe(el)
+    stuckObserver.current = io
+  }, [])
 
   // La URL y la preferencia de montos ocultos se leen al montar (no existen en el render del servidor).
   useEffect(() => {
@@ -291,7 +304,9 @@ export function DashboardView({ eventId }: { eventId: string }) {
     summary.series?.points ?? (summary.hourly ?? []).map(h => ({ label: h.hour, revenue: h.revenue }))
   const chartIsDaily = summary.series?.kind === 'daily'
   // Con período: el anterior de igual duración. Sin período: el evento anterior, a la misma hora desde que abrió.
-  const hasComparison = Boolean(summary.comparison) && points.some(p => p.prev_revenue != null)
+  // Una comparación toda en cero se dibujaría encima del eje: en vez de la línea, se avisa en el subtítulo.
+  const comparisonHasData = Boolean(summary.comparison) && points.some(p => p.prev_revenue != null)
+  const hasComparison = comparisonHasData && points.some(p => (p.prev_revenue ?? 0) > 0 || (p.prev_orders ?? 0) > 0)
   const phase = summary.range ? null : summary.timeline?.phase ?? null
   const pastPoints = points.filter(p => !p.future)
   const chartSubtitle = summary.range
@@ -333,7 +348,7 @@ export function DashboardView({ eventId }: { eventId: string }) {
   const paymentLabel = PAYMENT_CONFIG.find(p => p.key === payment)?.label
 
   return (
-    <div className={`mx-auto max-w-[1180px] transition-opacity duration-300 ${fetching ? 'opacity-70' : ''}`}>
+    <div className={`@container mx-auto max-w-[1180px] transition-opacity duration-300 ${fetching ? 'opacity-70' : ''}`}>
       <style>{`
         @keyframes nb-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
         @keyframes nb-pop { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
@@ -365,14 +380,14 @@ export function DashboardView({ eventId }: { eventId: string }) {
       `}</style>
 
       {/* Encabezado */}
-      <header className="mb-5 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      <header className="mb-5 flex flex-col gap-3 @3xl:flex-row @3xl:items-start @3xl:justify-between @3xl:gap-6">
         <div className="min-w-0">
           <p className={`mb-1.5 text-[12px] font-medium text-gray-400 ${pageTitleClass}`}>Dashboard</p>
-          <h1 className="max-w-[680px] text-[22px] font-medium leading-snug tracking-tight text-gray-900 md:text-[26px]">
+          <h1 className="max-w-[720px] text-balance text-[22px] font-medium leading-snug tracking-tight text-gray-900 md:text-[26px]">
             <Headline summary={summary} preset={preset} range={range} hidden={hidden} />
           </h1>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5 @3xl:pt-0.5">
           {lastUpdated && (
             <span className="mr-1 text-[12px] tabular-nums text-gray-400">
               Actualizado {lastUpdated.toLocaleTimeString('es-AR', { timeZone: AR_TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}
@@ -401,7 +416,12 @@ export function DashboardView({ eventId }: { eventId: string }) {
       </header>
 
       {/* Barra de filtros: queda fija arriba al hacer scroll (Dub). */}
-      <div className="sticky top-0 z-20 -mx-4 mb-4 flex flex-wrap items-center gap-2 bg-white/85 px-4 py-2.5 backdrop-blur md:-mx-2 md:px-2">
+      <div ref={filtersSentinel} aria-hidden className="h-px" />
+      <div
+        className={`sticky top-0 z-20 -mx-4 mb-4 flex flex-wrap items-center gap-2 border-b bg-white px-4 py-2.5 transition-[border-color,box-shadow] duration-200 md:-mx-6 md:px-6 ${
+          filtersStuck ? 'border-line shadow-[0_6px_16px_-12px_rgba(16,24,40,0.18)]' : 'border-transparent'
+        }`}
+      >
         <PeriodPicker
           preset={preset}
           range={range}
@@ -431,7 +451,12 @@ export function DashboardView({ eventId }: { eventId: string }) {
       </div>
 
       {/* Tarjetas de métricas con su tendencia: la elegida maneja el gráfico de abajo. */}
-      <div role="tablist" aria-label="Métrica del gráfico" className="nb-stagger mb-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+      {/* Angosto: carrusel horizontal (cada tarjeta entera, con su tendencia). Medio: 2 × 2. Ancho: 4 en fila. */}
+      <div
+        role="tablist"
+        aria-label="Métrica del gráfico"
+        className="nb-stagger -mx-4 -my-1 mb-2 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 py-1 [scrollbar-width:none] @xl:mx-0 @xl:mb-3 @xl:grid @xl:grid-cols-2 @xl:overflow-visible @xl:px-0 @5xl:grid-cols-4 [&::-webkit-scrollbar]:hidden"
+      >
         {METRIC_TABS.map((tab, i) => {
           const active = metric === tab.key
           const t = totals[tab.key]
@@ -445,7 +470,7 @@ export function DashboardView({ eventId }: { eventId: string }) {
               role="tab"
               aria-selected={active}
               onClick={() => setMetric(tab.key)}
-              className="nb-rise flex min-w-0 flex-col rounded-2xl border border-line bg-white px-5 py-4 text-left shadow-card outline-none transition-colors hover:border-gray-300 focus-visible:ring-2 focus-visible:ring-gray-900/10"
+              className="nb-rise flex w-[78%] min-w-0 max-w-[300px] shrink-0 snap-start flex-col rounded-2xl border border-line bg-white px-5 py-4 text-left shadow-card outline-none @xl:w-auto @xl:max-w-none transition-colors hover:border-gray-300 focus-visible:ring-2 focus-visible:ring-gray-900/10"
             >
               <span className="flex min-h-5 items-center justify-between gap-2">
                 <span className={`truncate text-[12.5px] ${active ? 'text-gray-900' : 'text-gray-500'}`}>{tab.label}</span>
@@ -456,16 +481,17 @@ export function DashboardView({ eventId }: { eventId: string }) {
                 )}
               </span>
               <span className="mt-2.5 flex items-end justify-between gap-3">
-                <span className="text-[26px] font-medium leading-none tracking-tight tabular-nums text-gray-900">
+                <span className="whitespace-nowrap text-[26px] font-medium leading-none tracking-tight tabular-nums text-gray-900">
                   {tab.key === 'orders' ? (
                     <AnimatedCount value={value} delay={i * 60} duration={900} />
                   ) : showScrub ? (
                     <Money value={tab.key === 'avg' ? Math.round(value) : value} hidden={hidden} />
                   ) : (
-                    <AnimatedMoney value={value} hidden={hidden} delay={i * 60} duration={900} />
+                    // El gasto por pedido va redondeado, como los otros montos de las tarjetas.
+                    <AnimatedMoney value={tab.key === 'avg' ? Math.round(value) : value} hidden={hidden} delay={i * 60} duration={900} />
                   )}
                 </span>
-                <Sparkline values={pastPoints.map(p => pointValue(p, tab.key))} delay={150 + i * 60} />
+                <Sparkline values={pastPoints.map(p => pointValue(p, tab.key))} width={80} delay={150 + i * 60} />
               </span>
               <span className="mt-2 block h-4 text-[11.5px] tabular-nums text-gray-400">
                 {t.prev != null && !showScrub && (
@@ -482,13 +508,13 @@ export function DashboardView({ eventId }: { eventId: string }) {
             </button>
           )
         })}
-        <div className="nb-rise flex min-w-0 flex-col rounded-2xl border border-line bg-white px-5 py-4 shadow-card">
+        <div className="nb-rise flex w-[78%] min-w-0 max-w-[300px] shrink-0 snap-start flex-col rounded-2xl border border-line bg-white px-5 py-4 shadow-card @xl:w-auto @xl:max-w-none">
           <span className="flex min-h-5 items-center text-[12.5px] text-gray-500">Sin retirar</span>
           <span className="mt-2.5 flex items-end justify-between gap-3">
-            <span className="text-[26px] font-medium leading-none tracking-tight tabular-nums text-gray-900">
+            <span className="whitespace-nowrap text-[26px] font-medium leading-none tracking-tight tabular-nums text-gray-900">
               <AnimatedCount value={summary.active_orders} delay={180} duration={900} />
             </span>
-            <Sparkline values={pastPoints.flatMap(p => (p.pending != null ? [p.pending] : []))} delay={330} />
+            <Sparkline values={pastPoints.flatMap(p => (p.pending != null ? [p.pending] : []))} width={80} delay={330} />
           </span>
           <span className="mt-2 block h-4 text-[11.5px] tabular-nums text-gray-400">
             {formatCount(summary.delivered_orders)} retirados
@@ -499,7 +525,7 @@ export function DashboardView({ eventId }: { eventId: string }) {
       {summary.tickets && <TicketsStrip tickets={summary.tickets} hidden={hidden} />}
 
       <section className="nb-rise mb-4 rounded-2xl border border-line bg-white px-5 pb-4 pt-4 shadow-card">
-        <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+        <div className="mb-3 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-[15px] font-medium text-gray-900">
               {METRIC_TABS.find(m => m.key === metric)?.label} {chartIsDaily ? 'por día' : 'por hora'}
@@ -507,9 +533,11 @@ export function DashboardView({ eventId }: { eventId: string }) {
             <p className="mt-0.5 text-[12.5px] text-gray-500">
               {chartSubtitle}
               {hasComparison && ` · la punteada es ${comparisonLabel}`}
+              {comparisonHasData && !hasComparison &&
+                ` · ${summary.range ? 'el período anterior' : summary.comparison?.event?.name ?? 'el evento anterior'} no vendió ${summary.range ? 'en esas fechas' : 'a esta altura'}`}
             </p>
           </div>
-          <div className="inline-flex rounded-lg bg-gray-100 p-0.5" role="group" aria-label="Vista del gráfico">
+          <div className="inline-flex shrink-0 rounded-lg bg-gray-100 p-0.5" role="group" aria-label="Vista del gráfico">
             {(
               [
                 { v: 'chart', label: 'Gráfico', Icon: BarChart3 },
@@ -550,7 +578,7 @@ export function DashboardView({ eventId }: { eventId: string }) {
           }
         />
         {hasComparison && chartView === 'chart' && (
-          <div className="mt-2 flex items-center gap-4 text-[12px] text-gray-500">
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-gray-500">
             <span className="flex items-center gap-1.5">
               <span className="h-0.5 w-3 rounded-full bg-gray-900" aria-hidden />
               {summary.range ? 'Este período' : 'Este evento'}
@@ -563,12 +591,12 @@ export function DashboardView({ eventId }: { eventId: string }) {
         )}
       </section>
 
-      <div className="nb-stagger grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+      <div className="nb-stagger grid grid-cols-1 gap-4 @4xl:grid-cols-3">
+        <div className="min-w-0 @4xl:col-span-2">
           <PaymentMethodsPanel summary={summary} hidden={hidden} selected={payment} onSelect={setPayment} />
         </div>
         <LivePanel summary={summary} hidden={hidden} />
-        <div className="lg:col-span-2">
+        <div className="min-w-0 @4xl:col-span-2">
           <TopProductsPanel summary={summary} hidden={hidden} selected={product} onSelect={setProduct} />
         </div>
         <StatusPanel summary={summary} />
@@ -591,7 +619,7 @@ function TicketsStrip({ tickets, hidden }: { tickets: DashboardTickets; hidden: 
   return (
     <section
       aria-label="Entradas"
-      className="nb-rise mb-3 grid gap-x-8 gap-y-4 rounded-2xl border border-line bg-white px-5 py-4 shadow-card sm:grid-cols-3"
+      className="nb-rise mb-3 grid gap-x-8 gap-y-4 rounded-2xl border border-line bg-white px-5 py-4 shadow-card @2xl:grid-cols-3"
     >
       <div className="min-w-0">
         <p className="text-[12.5px] text-gray-500">Entradas vendidas</p>

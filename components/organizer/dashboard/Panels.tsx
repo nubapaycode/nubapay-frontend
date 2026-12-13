@@ -42,7 +42,7 @@ export function Panel({
   return (
     <section
       className={cn(
-        'nb-rise h-full rounded-2xl border border-line bg-white p-5 shadow-card',
+        '@container nb-rise flex h-full flex-col rounded-2xl border border-line bg-white p-5 shadow-card',
         className,
       )}
     >
@@ -145,12 +145,18 @@ function PaymentDonut({
   const focused = focus ? rows.find(r => r.key === focus) : null
   const pct = focused && total ? Math.round((focused.revenue / total) * 100) : null
   const maskId = `nb-donut-${useId().replace(/:/g, '')}`
+  // La máscara solo sirve para la animación de entrada: al terminar se saca, porque el empalme del trazo
+  // deja una ranura blanca arriba (se nota con un solo método al 100%).
+  const [swept, setSwept] = useState(
+    () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+  )
 
   return (
     <div className="relative mx-auto shrink-0" style={{ width: DONUT, height: DONUT }}>
       <svg viewBox={`0 0 ${DONUT} ${DONUT}`} width={DONUT} height={DONUT} className="overflow-visible" role="img" aria-label="Recaudado por método de pago">
         <circle cx={c} cy={c} r={(R_OUT + R_IN) / 2} fill="none" stroke="#f3f4f6" strokeWidth={R_OUT - R_IN} />
         {/* Máscara que se dibuja en sentido horario desde arriba: los tramos aparecen en orden. */}
+        {!swept && (
         <mask id={maskId}>
           <circle
             cx={c}
@@ -162,9 +168,11 @@ function PaymentDonut({
             pathLength={1}
             transform={`rotate(-90 ${c} ${c})`}
             className="nb-sweep"
+            onAnimationEnd={() => setSwept(true)}
           />
         </mask>
-        <g mask={`url(#${maskId})`}>
+        )}
+        <g mask={swept ? undefined : `url(#${maskId})`}>
         {arcs.length === 1 && (
           <circle
             cx={c}
@@ -247,29 +255,32 @@ export function PaymentMethodsPanel({
     .filter(r => r.count > 0 || r.revenue > 0 || r.key === selected)
   const total = rows.reduce((a, r) => a + r.revenue, 0)
   const orders = rows.reduce((a, r) => a + r.count, 0)
+  // Sin filtro por método, la diferencia con el total del evento son pedidos que no pasaron por ningún cobro.
+  const uncharged = selected ? 0 : Math.max((summary.order_count ?? 0) - orders, 0)
   // Lo que se resalta: el que está bajo el mouse; si no, el filtro activo.
   const focus = hover ?? selected
 
   return (
     <Panel title="Métodos de pago" aside={<span className="text-[11px] text-gray-400">Tocá uno para filtrar</span>}>
       {rows.length === 0 ? (
-        <div className="flex flex-col items-center gap-4 py-2 sm:flex-row sm:gap-8">
+        <div className="flex flex-col items-center gap-4 py-2 @xl:flex-row @xl:gap-8">
           <PaymentDonut rows={[]} total={0} focus={null} selected={null} hidden={hidden} orders={0} onHover={() => {}} onSelect={() => {}} />
           <p className="text-[13px] text-gray-400">Todavía no hay cobros.</p>
         </div>
       ) : (
-        <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center sm:gap-8">
+        <div className="flex flex-1 flex-col items-center gap-5 @xl:flex-row @xl:justify-center @xl:gap-10">
           <PaymentDonut
             rows={rows}
             total={total}
             focus={focus}
             selected={selected}
             hidden={hidden}
-            orders={orders}
+            orders={summary.order_count ?? orders}
             onHover={setHover}
             onSelect={onSelect}
           />
-          <ul className="flex w-full min-w-0 flex-1 flex-col gap-0.5" onMouseLeave={() => setHover(null)}>
+          <div className="w-full min-w-0 flex-1 @xl:max-w-[460px]">
+          <ul className="flex flex-col gap-0.5" onMouseLeave={() => setHover(null)}>
             {rows.map(r => {
               const pct = total ? (r.revenue / total) * 100 : 0
               const active = selected === r.key
@@ -292,7 +303,7 @@ export function PaymentMethodsPanel({
                   >
                     <span className="size-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: r.color }} aria-hidden />
                     <span className="min-w-0 flex-1 truncate text-[13px] text-gray-700">{r.label}</span>
-                    <span className="text-[12px] tabular-nums text-gray-400">
+                    <span className="whitespace-nowrap text-[12px] tabular-nums text-gray-400">
                       <AnimatedCount value={r.count} suffix=" ped." />
                     </span>
                     <AnimatedCount value={Math.round(pct)} suffix="%" className="w-10 text-right text-[12px] tabular-nums text-gray-500" />
@@ -302,6 +313,13 @@ export function PaymentMethodsPanel({
               )
             })}
           </ul>
+          {/* Pedidos sin cobro (cortesías, montos en cero): cuentan en el total pero no tienen método. */}
+          {uncharged > 0 && (
+            <p className="mt-2 px-2.5 text-[11.5px] text-gray-400">
+              {formatCount(uncharged)} {uncharged === 1 ? 'pedido sin cobro registrado' : 'pedidos sin cobro registrado'}
+            </p>
+          )}
+          </div>
         </div>
       )}
     </Panel>
@@ -341,7 +359,7 @@ export function TopProductsPanel({
           <p className="mt-1 text-xs text-gray-400">Los más vendidos aparecerán acá</p>
         </div>
       ) : (
-        <div className="relative">
+        <div>
           <ol className="flex flex-col gap-1">
             {visible.map((p, i) => (
               <li key={p.name}>
@@ -353,23 +371,26 @@ export function TopProductsPanel({
                   title={selected === p.name ? 'Quitar filtro' : `Filtrar por ${p.name}`}
                 >
                   <span className="w-4 shrink-0 text-[11px] font-medium tabular-nums text-gray-300">{i + 1}</span>
-                  <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-gray-800">{p.name}</span>
-                  <AnimatedCount value={p.quantity} suffix=" u." className="text-[12px] tabular-nums text-gray-400" />
-                  <AnimatedMoney value={p.revenue} hidden={hidden} className="w-24 text-right text-[13px] font-medium tabular-nums text-gray-900" />
+                  {/* Angosto: las unidades van debajo del nombre, así el nombre no se corta. */}
+                  <span className="min-w-0 flex-1">
+                    <span className="block break-words text-[13px] font-medium leading-snug text-gray-800 @md:truncate">{p.name}</span>
+                    <AnimatedCount value={p.quantity} suffix=" u." className="block text-[11.5px] tabular-nums text-gray-400 @md:hidden" />
+                  </span>
+                  <AnimatedCount value={p.quantity} suffix=" u." className="hidden shrink-0 text-[12px] tabular-nums text-gray-400 @md:inline" />
+                  <AnimatedMoney value={p.revenue} hidden={hidden} className="shrink-0 text-right text-[13px] font-medium tabular-nums text-gray-900 @md:w-24" />
                 </BarRow>
               </li>
             ))}
           </ol>
-          {canExpand && !expanded && (
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-16 items-end justify-center bg-gradient-to-t from-white via-white/85 to-transparent">
-              <button
-                type="button"
-                onClick={() => setExpanded(true)}
-                className="pointer-events-auto rounded-full border border-gray-200 bg-white px-3 py-1 text-[12px] font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50"
-              >
-                Ver los {products.length}
-              </button>
-            </div>
+          {canExpand && (
+            <button
+              type="button"
+              onClick={() => setExpanded(e => !e)}
+              aria-expanded={expanded}
+              className="mt-2 w-full rounded-lg py-2 text-[12.5px] font-medium text-gray-500 transition-colors hover:bg-gray-50 hover:text-gray-900"
+            >
+              {expanded ? 'Ver menos' : `Ver los ${products.length}`}
+            </button>
           )}
         </div>
       )}
@@ -411,6 +432,7 @@ export function LivePanel({ summary, hidden }: { summary: DashboardSummary; hidd
   const perMinute = live?.per_minute ?? []
   const max = Math.max(...perMinute, 1)
   const last10 = perMinute.slice(-10).reduce((a, b) => a + b, 0)
+  const quiet = perMinute.every(n => n === 0)
 
   return (
     <Panel title="Ritmo en vivo">
@@ -424,12 +446,18 @@ export function LivePanel({ summary, hidden }: { summary: DashboardSummary; hidd
           <AnimatedMoney value={live?.revenue_last_hour ?? 0} hidden={hidden} className="block text-lg font-medium tabular-nums text-gray-900" />
         </div>
       </div>
-      <div className="flex h-14 items-end gap-[3px]" role="img" aria-label={`${last10} pedidos en los últimos 10 minutos`}>
+      {/* Las barras ocupan el alto que sobra, así el panel no queda vacío al lado de uno más alto. */}
+      <div className="relative flex min-h-14 flex-1 items-end gap-[3px]" role="img" aria-label={`${last10} pedidos en los últimos 10 minutos`}>
+        {quiet && (
+          <p className="absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-[12px] text-gray-400">
+            Sin pedidos en los últimos 30 minutos
+          </p>
+        )}
         {(perMinute.length ? perMinute : Array.from({ length: 30 }, () => 0)).map((n, i, arr) => (
           <span
             key={i}
             title={`${n} pedido${n === 1 ? '' : 's'} hace ${arr.length - 1 - i} min`}
-            className={cn('nb-col flex-1 rounded-[2px] transition-[height] duration-500', i === arr.length - 1 ? 'bg-gray-900' : n ? 'bg-gray-300' : 'bg-gray-100')}
+            className={cn('nb-col flex-1 rounded-[2px] transition-[height] duration-500', i === arr.length - 1 && !quiet ? 'bg-gray-900' : n ? 'bg-gray-300' : 'bg-gray-100')}
             style={{ height: `${Math.max((n / max) * 100, 6)}%`, animationDelay: `${120 + i * 14}ms` }}
           />
         ))}
