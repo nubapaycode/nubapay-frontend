@@ -1386,7 +1386,7 @@ export function EventOrganizerSidebar({
                       className="flex items-center justify-center rounded-full transition-all duration-150 [&_svg]:size-5"
                       style={
                         moreOverflowActive
-                          ? { background: `color-mix(in srgb, ${ORG_ACC} 18%, transparent)`, width: 48, height: 32, color: ORG_INK }
+                          ? { background: ORG_ACC, width: 48, height: 32, color: ORG_INK }
                           : { width: 48, height: 32, color: '#9CA3AF' }
                       }
                     >
@@ -1395,7 +1395,7 @@ export function EventOrganizerSidebar({
                     {moreOverflowActive && (
                       <span
                         className="absolute top-0 right-0 size-[7px] rounded-full border border-white"
-                        style={{ backgroundColor: ORG_ACC }}
+                        style={{ backgroundColor: ORG_INK }}
                         aria-hidden
                       />
                     )}
@@ -1418,7 +1418,7 @@ export function EventOrganizerSidebar({
                   className="flex items-center justify-center rounded-full transition-all duration-150 [&_svg]:size-5"
                   style={
                     active
-                      ? { background: `color-mix(in srgb, ${ORG_ACC} 18%, transparent)`, width: 48, height: 32, color: ORG_INK }
+                      ? { background: ORG_ACC, width: 48, height: 32, color: ORG_INK }
                       : { width: 48, height: 32, color: '#9CA3AF' }
                   }
                 >
