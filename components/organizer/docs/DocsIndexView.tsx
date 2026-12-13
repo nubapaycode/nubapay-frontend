@@ -4,17 +4,18 @@ import Link from 'next/link'
 import { ArrowRight, Command } from 'lucide-react'
 
 import { DocThumb } from '@/components/organizer/docs/DocThumb'
-import { DOC_GROUP_ICONS, DocsShell, docsHref } from '@/components/organizer/docs/DocsShell'
-import { DOC_ARTICLES, DOC_GROUPS, getDocArticle, type DocArticle } from '@/lib/docs/organizerDocs'
+import { DOC_GROUP_ICONS, DocsShell } from '@/components/organizer/docs/DocsShell'
+import type { DocArticle } from '@/lib/docs/organizerDocs'
+import { DOC_SPACES, type DocSpace, type DocSpaceKey, findSpaceArticle, spaceHref } from '@/lib/docs/spaces'
 
 const ACCENT = 'var(--organizer-accent, #C6FF00)'
 
 /** Fila de una guía: miniatura de la primera captura, título, resumen y cantidad de pasos. */
-function ArticleRow({ eventId, article }: { eventId?: string; article: DocArticle }) {
+function ArticleRow({ space, eventId, article }: { space: DocSpace; eventId?: string; article: DocArticle<string> }) {
   const cover = article.steps.find(s => s.image)?.image
   return (
     <Link
-      href={docsHref(article.slug, eventId)}
+      href={spaceHref(space, article.slug, eventId)}
       className="group flex items-center gap-4 px-4 py-3 transition-colors hover:bg-gray-50"
     >
       <span className="relative hidden h-[54px] w-[96px] shrink-0 overflow-hidden rounded-lg border border-gray-200 bg-gray-50 sm:block">
@@ -32,22 +33,23 @@ function ArticleRow({ eventId, article }: { eventId?: string; article: DocArticl
   )
 }
 
-export function DocsIndexView({ eventId }: { eventId?: string }) {
-  const start = getDocArticle('primeros-pasos')
+export function DocsIndexView({ spaceKey = 'panel', eventId }: { spaceKey?: DocSpaceKey; eventId?: string }) {
+  const space = DOC_SPACES[spaceKey]
+  const start = findSpaceArticle(space, space.startSlug)
   const startCover = start?.steps[0]?.image
 
   return (
-    <DocsShell eventId={eventId}>
+    <DocsShell spaceKey={spaceKey} eventId={eventId}>
       <header className="mb-8">
-        <h1 className="text-[30px] font-medium leading-tight tracking-[-0.035em] text-gray-900">Documentación</h1>
+        <h1 className="text-[30px] font-medium leading-tight tracking-[-0.035em] text-gray-900">{space.title}</h1>
         <p className="mt-2 max-w-[62ch] text-[15px] leading-relaxed text-gray-500">
-          Cómo se usa cada herramienta del panel, paso a paso y con capturas.
+          {space.intro}
         </p>
       </header>
 
       {start ? (
         <Link
-          href={docsHref(start.slug, eventId)}
+          href={spaceHref(space, start.slug, eventId)}
           className="group mb-12 grid grid-cols-1 overflow-hidden rounded-2xl border border-gray-200 bg-white transition-colors hover:border-gray-300 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]"
         >
           <span className="flex flex-col justify-center p-6 sm:p-8">
@@ -80,10 +82,10 @@ export function DocsIndexView({ eventId }: { eventId?: string }) {
       ) : null}
 
       <div className="space-y-10">
-        {DOC_GROUPS.map(g => {
-          const items = DOC_ARTICLES.filter(a => a.group === g.key && a.slug !== 'primeros-pasos')
+        {space.groups.map(g => {
+          const items = space.articles.filter(a => a.group === g.key && a.slug !== space.startSlug)
           if (items.length === 0) return null
-          const Icon = DOC_GROUP_ICONS[g.key]
+          const Icon = DOC_GROUP_ICONS[g.key] ?? ArrowRight
           return (
             <section key={g.key} aria-labelledby={`docs-group-${g.key}`}>
               <h2 id={`docs-group-${g.key}`} className="mb-3 flex items-center gap-2 text-[15px] font-medium text-gray-900">
@@ -95,7 +97,7 @@ export function DocsIndexView({ eventId }: { eventId?: string }) {
               </h2>
               <div className="divide-y divide-gray-100 overflow-hidden rounded-2xl border border-gray-200 bg-white">
                 {items.map(a => (
-                  <ArticleRow key={a.slug} eventId={eventId} article={a} />
+                  <ArticleRow key={a.slug} space={space} eventId={eventId} article={a} />
                 ))}
               </div>
             </section>
@@ -103,17 +105,19 @@ export function DocsIndexView({ eventId }: { eventId?: string }) {
         })}
       </div>
 
-      <Link
-        href={docsHref('buscador', eventId)}
-        className="mt-12 flex items-center gap-3 rounded-2xl border border-dashed border-gray-300 px-5 py-4 text-[13.5px] text-gray-600 transition-colors hover:border-gray-400 hover:text-gray-900"
-      >
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-700">
-          <Command size={15} aria-hidden />
-        </span>
-        <span>
-          <span className="font-medium text-gray-900">Atajo:</span> apretá ⌘K (o Ctrl+K) en cualquier pantalla del panel para buscar pedidos o saltar a una herramienta.
-        </span>
-      </Link>
+      {space.key === 'panel' ? (
+        <Link
+          href={spaceHref(space, 'buscador', eventId)}
+          className="mt-12 flex items-center gap-3 rounded-2xl border border-dashed border-gray-300 px-5 py-4 text-[13.5px] text-gray-600 transition-colors hover:border-gray-400 hover:text-gray-900"
+        >
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-700">
+            <Command size={15} aria-hidden />
+          </span>
+          <span>
+            <span className="font-medium text-gray-900">Atajo:</span> apretá ⌘K (o Ctrl+K) en cualquier pantalla del panel para buscar pedidos o saltar a una herramienta.
+          </span>
+        </Link>
+      ) : null}
     </DocsShell>
   )
 }

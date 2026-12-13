@@ -7,7 +7,15 @@ import { PICKUP_POINTS_ENABLED } from '@/lib/features'
  * ancho y alto de la imagen) para señalar dónde se toca.
  */
 
-export type DocGroupKey = 'inicio' | 'operacion' | 'parking' | 'catalogo' | 'clientes' | 'cobros' | 'ajustes' | 'comprador'
+export type DocGroupKey =
+  | 'inicio'
+  | 'operacion'
+  | 'parking'
+  | 'catalogo'
+  | 'clientes'
+  | 'cobros'
+  | 'ajustes'
+  | 'comprador'
 
 /** Mismo orden y nombres que la barra lateral del panel. */
 export const DOC_GROUPS: { key: DocGroupKey; label: string }[] = [
@@ -47,13 +55,13 @@ export function isIllustrated(steps: DocStep[]): steps is DocImageStep[] {
   return steps.length > 0 && steps.every(s => s.image !== undefined)
 }
 
-export type DocArticle = {
+export type DocArticle<G extends string = DocGroupKey> = {
   slug: string
-  group: DocGroupKey
+  group: G
   title: string
   /** Una línea: qué resuelve la herramienta. */
   summary: string
-  /** Segmento bajo `/eventos/:eventId/` para abrir la herramienta (sin barra inicial). */
+  /** Segmento de la herramienta dentro del panel del evento (sin barra inicial). */
   toolPath?: string
   /** Dónde encontrarla en el menú. */
   location?: string
@@ -1124,6 +1132,7 @@ const ALL_DOC_ARTICLES: DocArticle[] = [
     notes: ['Si el pedido tiene productos de distintos puntos de retiro, el mismo QR sirve en cada uno.'],
     related: ['tienda', 'escaner'],
   },
+
 ]
 
 /** Guías de herramientas apagadas en `lib/features.ts`: no se listan ni se enlazan. */

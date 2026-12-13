@@ -31,6 +31,21 @@ import {
   mockParkingReservations,
   mockRegrets,
 } from './toolsData'
+import {
+  MOCK_ACC_EVENT_ID,
+  MOCK_ACC_SLUG,
+  mockAccEvent,
+  mockAccEvents,
+  mockAccStaff,
+  mockAccSummary,
+  mockAccessLog,
+  mockAttendance,
+  mockAttendees,
+  mockCheck,
+  mockContractors,
+  mockPublicAccreditation,
+  mockRosterList,
+} from './accreditationData'
 
 /** Para responder con un error HTTP desde un handler (validaciones, 404…). */
 export class MockHttpError extends Error {
@@ -71,6 +86,106 @@ const routes: MockRoute[] = [
     method: 'GET',
     match: (s) => s[0] === 'parking-owner' && s[1] === 'account',
     handler: () => ({ account: mockParkingOwnerAccount }),
+  },
+
+  // ── Acreditaciones ────────────────────────────────────────────────────────
+  {
+    method: 'GET',
+    match: (s) => s[0] === 'accreditation' && s[1] === 'events' && !s[2],
+    handler: () => ({ events: mockAccEvents, pagination: { page: 1, page_size: 100, total: mockAccEvents.length } }),
+  },
+  {
+    method: 'GET',
+    match: (s) => s[0] === 'accreditation' && s[1] === 'events' && !!s[2] && !s[3],
+    handler: (s) => ({ event: { ...(mockAccEvents.find(e => e.id === s[2]) ?? mockAccEvent), config: mockAccEvent.config } }),
+  },
+  {
+    method: 'GET',
+    match: (s) => s[0] === 'accreditation' && s[3] === 'summary',
+    handler: () => mockAccSummary,
+  },
+  {
+    method: 'GET',
+    match: (s) => s[0] === 'accreditation' && s[3] === 'attendees' && !s[4],
+    handler: (_s, _m, _b, q) => {
+      const term = (q?.get('q') ?? '').toLowerCase()
+      const status = q?.get('status')
+      let list = mockAttendees
+      if (term) list = list.filter(a => `${a.first_name} ${a.last_name} ${a.email} ${a.organization}`.toLowerCase().includes(term))
+      if (status === 'checked_in') list = list.filter(a => a.checked_in)
+      if (status === 'pending') list = list.filter(a => !a.checked_in)
+      for (const [k, v] of q?.entries() ?? []) {
+        if (!k.startsWith('f.')) continue
+        const key = k.slice(2)
+        list = list.filter(a => {
+          const ans = (a.answers as Record<string, unknown>)[key]
+          return Array.isArray(ans) ? ans.includes(v) : String(ans) === v
+        })
+      }
+      const filtered = list.length !== mockAttendees.length
+      return {
+        attendees: list,
+        counts: mockAccEvent.counts,
+        fields: mockAccEvent.config.fields,
+        pagination: { page: 1, page_size: 50, total: filtered ? list.length : mockAccEvent.counts.registered },
+      }
+    },
+  },
+  {
+    method: 'GET',
+    match: (s) => s[0] === 'accreditation' && s[3] === 'contractors' && !s[4],
+    handler: (_s, _m, _b, q) => mockRosterList(q?.get('q') ?? ''),
+  },
+  {
+    method: 'GET',
+    match: (s) => s[0] === 'accreditation' && s[3] === 'contractors' && !!s[4] && !s[5],
+    handler: (s) => {
+      const contractor = mockContractors.find(c => c.id === s[4])
+      if (!contractor) throw new MockHttpError(404, { error: 'No existe la empresa' })
+      return { contractor }
+    },
+  },
+  {
+    method: 'GET',
+    match: (s) => s[0] === 'accreditation' && s[3] === 'attendance',
+    handler: () => mockAttendance(),
+  },
+  {
+    method: 'GET',
+    match: (s) => s[0] === 'accreditation' && s[3] === 'check' && s[4] === 'recent',
+    handler: () => ({ logs: mockAccessLog }),
+  },
+  {
+    method: 'GET',
+    match: (s) => s[0] === 'accreditation' && s[3] === 'check' && !s[4],
+    handler: (_s, _m, _b, q) => mockCheck(q?.get('q') ?? ''),
+  },
+  {
+    method: 'GET',
+    match: (s) => s[0] === 'public' && s[1] === 'accreditation' && s[2] === MOCK_ACC_SLUG && !s[3],
+    handler: () => mockPublicAccreditation,
+  },
+  {
+    method: 'POST',
+    match: (s) => s[0] === 'public' && s[1] === 'accreditation' && s[2] === MOCK_ACC_SLUG && s[3] === 'register',
+    handler: (_s, _m, body) => {
+      const answers = ((body as { answers?: Record<string, unknown> } | undefined)?.answers ?? {}) as Record<string, string>
+      return {
+        ok: true,
+        registration: { id: 'reg-new', order_id: '7f3a9c21-5b2e-4d8a-9c1f-3e6b0a4d2f18', first_name: answers.first_name ?? '', email: answers.email ?? '', whatsapp: false },
+      }
+    },
+  },
+  // El evento de acreditación visto desde el equipo (`/events/<id>`): define los permisos que se ofrecen.
+  {
+    method: 'GET',
+    match: (s) => s[0] === 'events' && s[1] === MOCK_ACC_EVENT_ID && !s[2],
+    handler: () => ({ event: { id: MOCK_ACC_EVENT_ID, title: mockAccEvent.name, is_accreditation: true, modules: [] } }),
+  },
+  {
+    method: 'GET',
+    match: (s) => s[0] === 'events' && s[1] === MOCK_ACC_EVENT_ID && s[2] === 'staff',
+    handler: () => ({ staff: mockAccStaff }),
   },
 
   // ── Events ────────────────────────────────────────────────────────────────

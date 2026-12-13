@@ -8,6 +8,7 @@ import {
   ChevronUp,
   Car,
   CreditCard,
+  HardHat,
   Package,
   Rocket,
   Search,
@@ -20,7 +21,8 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { DOC_ARTICLES, DOC_GROUPS, type DocArticle, type DocGroupKey } from '@/lib/docs/organizerDocs'
+import type { DocArticle } from '@/lib/docs/organizerDocs'
+import { DOC_SPACES, type DocSpace, type DocSpaceKey, spaceHref } from '@/lib/docs/spaces'
 import { cn } from '@/lib/utils'
 
 const ACCENT = 'var(--organizer-accent, #C6FF00)'
@@ -36,8 +38,8 @@ const DOC_STYLES = `
 }
 `
 
-/** Ícono de cada sección, los mismos que usa la barra lateral del panel. */
-export const DOC_GROUP_ICONS: Record<DocGroupKey, LucideIcon> = {
+/** Ícono de cada sección, los mismos que usa la barra lateral del panel (de venta y de acreditaciones). */
+export const DOC_GROUP_ICONS: Record<string, LucideIcon> = {
   inicio: Rocket,
   operacion: Zap,
   parking: Car,
@@ -46,6 +48,8 @@ export const DOC_GROUP_ICONS: Record<DocGroupKey, LucideIcon> = {
   cobros: CreditCard,
   ajustes: Settings,
   comprador: Smartphone,
+  personal: HardHat,
+  asistente: Smartphone,
 }
 
 function normalize(s: string) {
@@ -53,34 +57,24 @@ function normalize(s: string) {
 }
 
 /** Texto en el que busca el filtro: título, resumen y pasos. */
-function haystack(a: DocArticle) {
+function haystack(a: DocArticle<string>) {
   return normalize([a.title, a.summary, a.location ?? '', ...a.steps.map(s => `${s.title} ${s.body}`), ...(a.notes ?? [])].join(' '))
 }
 
-/** Ruta de una guía. Con `eventId`, la conserva como `?evento=` para volver al panel y abrir cada herramienta. */
-export function docsHref(slug?: string, eventId?: string) {
-  const path = slug ? `/documentacion/${slug}` : '/documentacion'
-  return eventId ? `${path}?evento=${encodeURIComponent(eventId)}` : path
-}
-
-function panelHref(eventId?: string) {
-  return eventId ? `/eventos/${encodeURIComponent(eventId)}/resumen` : '/eventos'
-}
-
-function SidebarNav({ eventId, activeSlug, query }: { eventId?: string; activeSlug?: string; query: string }) {
+function SidebarNav({ space, eventId, activeSlug, query }: { space: DocSpace; eventId?: string; activeSlug?: string; query: string }) {
   const q = normalize(query.trim())
-  const index = useMemo(() => DOC_ARTICLES.map(a => ({ a, text: haystack(a) })), [])
-  const visible = q ? index.filter(x => x.text.includes(q)).map(x => x.a) : DOC_ARTICLES
+  const index = useMemo(() => space.articles.map(a => ({ a, text: haystack(a) })), [space])
+  const visible = q ? index.filter(x => x.text.includes(q)).map(x => x.a) : space.articles
 
   if (visible.length === 0) {
     return <p className="px-3 py-2 text-[12.5px] text-gray-400">Ninguna guía coincide con “{query}”.</p>
   }
   return (
     <>
-      {DOC_GROUPS.map(g => {
+      {space.groups.map(g => {
         const items = visible.filter(a => a.group === g.key)
         if (items.length === 0) return null
-        const Icon = DOC_GROUP_ICONS[g.key]
+        const Icon = DOC_GROUP_ICONS[g.key] ?? BookOpen
         return (
           <div key={g.key} className="mb-3">
             <p className="flex items-center gap-2 px-3 pb-1 pt-2 text-[12px] text-gray-400">
@@ -93,7 +87,7 @@ function SidebarNav({ eventId, activeSlug, query }: { eventId?: string; activeSl
                 return (
                   <li key={a.slug}>
                     <Link
-                      href={docsHref(a.slug, eventId)}
+                      href={spaceHref(space, a.slug, eventId)}
                       aria-current={active ? 'page' : undefined}
                       className={cn(
                         'relative flex h-8 items-center rounded-lg pl-[33px] pr-3 text-[13.5px] transition-colors',
@@ -184,17 +178,23 @@ function ScrollFade({ children, label, resetKey }: { children: React.ReactNode; 
  * guías quedan en una fila deslizable.
  */
 export function DocsShell({
+  spaceKey = 'panel',
   eventId,
   activeSlug,
   crumbs,
   children,
 }: {
+  /** Qué documentación: la del panel de venta o la de acreditaciones. */
+  spaceKey?: DocSpaceKey
   eventId?: string
   activeSlug?: string
-  /** Ruta que se muestra en la barra superior, después de “Documentación”. */
+  /** Ruta que se muestra en la barra superior, después del título del espacio. */
   crumbs?: string[]
   children: React.ReactNode
 }) {
+  const space = DOC_SPACES[spaceKey]
+  const home = spaceHref(space, undefined, eventId)
+  const panel = space.panelHref(eventId)
   const [query, setQuery] = useState('')
   const chipsRef = useRef<HTMLElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -226,11 +226,11 @@ export function DocsShell({
       {/* Barra lateral (escritorio) */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] flex-col border-r border-gray-200 bg-white lg:flex">
         <div className="flex h-[60px] shrink-0 items-center gap-2.5 px-5">
-          <Link href={docsHref(undefined, eventId)} className="flex items-center gap-2.5" aria-label="Documentación de Nubapay">
+          <Link href={home} className="flex items-center gap-2.5" aria-label={`${space.title}: documentación de Nubapay`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo-nubapay.svg" alt="nubapay" width={75} height={26} className="h-[21px] w-auto" />
           </Link>
-          <span className="rounded-md bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-500">Docs</span>
+          <span className="rounded-md bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-500">{space.badge}</span>
         </div>
 
         <div className="px-3 pb-2">
@@ -262,7 +262,7 @@ export function DocsShell({
 
         <ScrollFade label="Guías de la documentación" resetKey={query}>
           <Link
-            href={docsHref(undefined, eventId)}
+            href={home}
             aria-current={!activeSlug ? 'page' : undefined}
             className={cn(
               'mb-1 flex h-9 items-center gap-2.5 rounded-lg px-3 text-[13.5px] transition-colors',
@@ -272,12 +272,12 @@ export function DocsShell({
             <BookOpen size={15} strokeWidth={1.75} aria-hidden />
             Inicio
           </Link>
-          <SidebarNav eventId={eventId} activeSlug={activeSlug} query={query} />
+          <SidebarNav space={space} eventId={eventId} activeSlug={activeSlug} query={query} />
         </ScrollFade>
 
         <div className="shrink-0 border-t border-gray-100 p-3">
           <Link
-            href={panelHref(eventId)}
+            href={panel}
             className="flex items-center justify-between rounded-xl border border-gray-200 px-3 py-2.5 text-[13px] text-gray-700 transition-colors hover:border-gray-300 hover:text-gray-900"
           >
             {eventId ? 'Volver al panel' : 'Ir al panel'}
@@ -290,23 +290,23 @@ export function DocsShell({
         {/* Barra superior */}
         <header className="sticky top-0 z-20 border-b border-gray-200 bg-white/90 backdrop-blur">
           <div className="flex h-[60px] items-center gap-3 px-4 md:px-8">
-            <Link href={docsHref(undefined, eventId)} className="flex items-center lg:hidden" aria-label="Documentación de Nubapay">
+            <Link href={home} className="flex items-center lg:hidden" aria-label={`${space.title}: documentación de Nubapay`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/logo-nubapay.svg" alt="nubapay" width={75} height={26} className="h-[20px] w-auto" />
             </Link>
             <nav aria-label="Ruta" className="hidden min-w-0 items-center gap-1.5 text-[13.5px] lg:flex">
-              <Link href={docsHref(undefined, eventId)} className={cn(crumbs?.length ? 'text-gray-500 hover:text-gray-900' : 'text-gray-900')}>
-                Documentación
+              <Link href={home} className={cn(crumbs?.length ? 'text-gray-500 hover:text-gray-900' : 'text-gray-900')}>
+                {space.title}
               </Link>
               {crumbs?.map((c, i) => (
-                <span key={c} className="flex min-w-0 items-center gap-1.5">
+                <span key={`${i}-${c}`} className="flex min-w-0 items-center gap-1.5">
                   <span className="text-gray-300" aria-hidden>/</span>
                   <span className={cn('truncate', i === crumbs.length - 1 ? 'text-gray-900' : 'text-gray-500')}>{c}</span>
                 </span>
               ))}
             </nav>
             <Link
-              href={panelHref(eventId)}
+              href={panel}
               className="ml-auto inline-flex items-center gap-1 text-[13.5px] text-gray-700 transition-colors hover:text-gray-900"
             >
               {eventId ? 'Volver al panel' : 'Ir al panel'}
@@ -321,7 +321,7 @@ export function DocsShell({
             aria-label="Guías de la documentación"
           >
             <Link
-              href={docsHref(undefined, eventId)}
+              href={home}
               aria-current={!activeSlug ? 'page' : undefined}
               className={cn(
                 'shrink-0 rounded-lg border px-3 py-1.5 text-[12.5px] transition-colors',
@@ -330,10 +330,10 @@ export function DocsShell({
             >
               Inicio
             </Link>
-            {DOC_ARTICLES.map(a => (
+            {space.articles.map(a => (
               <Link
                 key={a.slug}
-                href={docsHref(a.slug, eventId)}
+                href={spaceHref(space, a.slug, eventId)}
                 aria-current={a.slug === activeSlug ? 'page' : undefined}
                 className={cn(
                   'shrink-0 rounded-lg border px-3 py-1.5 text-[12.5px] transition-colors',

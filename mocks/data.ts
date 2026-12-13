@@ -17,11 +17,14 @@ export const mockUser = {
   ],
   /**
    * Con `MOCK_PARKING_OWNER=true` el usuario demo es dueño de estacionamiento (entra a /estacionamiento y
-   * /panel lo redirige ahí). Sin la variable, tiene los módulos por defecto.
+   * /panel lo redirige ahí). Con `MOCK_ACCREDITATION=true` tiene el panel de acreditaciones (`/acreditaciones`).
+   * Sin variables, tiene los módulos por defecto.
    */
   ...(process.env.MOCK_PARKING_OWNER === 'true'
     ? { modules: ['catalogo', 'tickets', 'parking', 'parking_owner'] }
-    : {}),
+    : process.env.MOCK_ACCREDITATION === 'true'
+      ? { modules: ['catalogo', 'tickets', 'parking', 'accreditation'] }
+      : {}),
 }
 
 /** Cuenta del estacionamiento (`/parking-owner/account`): el evento demo hace de evento base. */

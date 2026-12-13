@@ -7,11 +7,12 @@ import { DocText } from '@/components/organizer/docs/DocText'
 import { DocThumb } from '@/components/organizer/docs/DocThumb'
 import { DocStepList } from '@/components/organizer/docs/DocStepList'
 import { DocWalkthrough } from '@/components/organizer/docs/DocWalkthrough'
-import { DocsShell, docsHref } from '@/components/organizer/docs/DocsShell'
-import { DOC_GROUPS, getAdjacentArticles, getDocArticle, isIllustrated, type DocArticle } from '@/lib/docs/organizerDocs'
+import { DocsShell } from '@/components/organizer/docs/DocsShell'
+import { isIllustrated, type DocArticle } from '@/lib/docs/organizerDocs'
+import { DOC_SPACES, type DocSpace, type DocSpaceKey, adjacentSpaceArticles, findSpaceArticle, spaceHref } from '@/lib/docs/spaces'
 
-function groupLabel(a: DocArticle) {
-  return DOC_GROUPS.find(g => g.key === a.group)?.label ?? ''
+function groupLabel(space: DocSpace, a: DocArticle<string>) {
+  return space.groups.find(g => g.key === a.group)?.label ?? ''
 }
 
 function SectionTitle({ id, children }: { id: string; children: React.ReactNode }) {
@@ -22,13 +23,13 @@ function SectionTitle({ id, children }: { id: string; children: React.ReactNode 
   )
 }
 
-function RelatedCard({ eventId, slug }: { eventId?: string; slug: string }) {
-  const a = getDocArticle(slug)
+function RelatedCard({ space, eventId, slug }: { space: DocSpace; eventId?: string; slug: string }) {
+  const a = findSpaceArticle(space, slug)
   if (!a) return null
   const cover = a.steps[0]?.image
   return (
     <Link
-      href={docsHref(a.slug, eventId)}
+      href={spaceHref(space, a.slug, eventId)}
       className="group flex items-center gap-3 rounded-xl border border-gray-200 bg-white p-2.5 pr-3 transition-colors hover:border-gray-300"
     >
       {cover ? (
@@ -45,10 +46,11 @@ function RelatedCard({ eventId, slug }: { eventId?: string; slug: string }) {
   )
 }
 
-export function DocArticleView({ eventId, slug }: { eventId?: string; slug: string }) {
-  const article = getDocArticle(slug)
+export function DocArticleView({ spaceKey = 'panel', eventId, slug }: { spaceKey?: DocSpaceKey; eventId?: string; slug: string }) {
+  const space = DOC_SPACES[spaceKey]
+  const article = findSpaceArticle(space, slug)
   if (!article) return null
-  const { prev, next } = getAdjacentArticles(slug)
+  const { prev, next } = adjacentSpaceArticles(space, slug)
   const toc = [
     { id: 'como-funciona', label: 'Cómo funciona' },
     article.notes?.length ? { id: 'a-tener-en-cuenta', label: 'A tener en cuenta' } : null,
@@ -57,7 +59,7 @@ export function DocArticleView({ eventId, slug }: { eventId?: string; slug: stri
   ].filter((x): x is { id: string; label: string } => x !== null)
 
   return (
-    <DocsShell eventId={eventId} activeSlug={slug} crumbs={[groupLabel(article), article.title]}>
+    <DocsShell spaceKey={spaceKey} eventId={eventId} activeSlug={slug} crumbs={[groupLabel(space, article), article.title].filter((c, i, all) => c && c !== all[i - 1])}>
       <div className="grid grid-cols-1 gap-10 xl:grid-cols-[minmax(0,1fr)_180px]">
         <article className="min-w-0">
           <header className="mb-8">
@@ -86,7 +88,7 @@ export function DocArticleView({ eventId, slug }: { eventId?: string; slug: stri
                 ) : null}
                 {article.toolPath && eventId ? (
                   <Link
-                    href={`/eventos/${eventId}/${article.toolPath}`}
+                    href={space.toolHref(eventId, article.toolPath)}
                     className="inline-flex items-center gap-1.5 self-center rounded-[10px] px-3.5 py-2 text-[13px] font-medium text-gray-900 transition-[filter] hover:brightness-95"
                     style={{ backgroundColor: 'var(--organizer-accent, #C6FF00)' }}
                   >
@@ -145,7 +147,7 @@ export function DocArticleView({ eventId, slug }: { eventId?: string; slug: stri
               <SectionTitle id="relacionadas">Guías relacionadas</SectionTitle>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {article.related.map(s => (
-                  <RelatedCard key={s} eventId={eventId} slug={s} />
+                  <RelatedCard key={s} space={space} eventId={eventId} slug={s} />
                 ))}
               </div>
             </section>
@@ -153,7 +155,7 @@ export function DocArticleView({ eventId, slug }: { eventId?: string; slug: stri
 
           <nav className="grid grid-cols-1 gap-2 border-t border-gray-200 pt-6 sm:grid-cols-2" aria-label="Otras guías">
             {prev ? (
-              <Link href={docsHref(prev.slug, eventId)} className="group rounded-xl border border-gray-200 bg-white px-4 py-3 transition-colors hover:border-gray-300">
+              <Link href={spaceHref(space, prev.slug, eventId)} className="group rounded-xl border border-gray-200 bg-white px-4 py-3 transition-colors hover:border-gray-300">
                 <span className="flex items-center gap-1 text-[12px] text-gray-400">
                   <ArrowLeft size={12} aria-hidden /> Anterior
                 </span>
@@ -161,7 +163,7 @@ export function DocArticleView({ eventId, slug }: { eventId?: string; slug: stri
               </Link>
             ) : <span className="hidden sm:block" />}
             {next ? (
-              <Link href={docsHref(next.slug, eventId)} className="group rounded-xl border border-gray-200 bg-white px-4 py-3 text-right transition-colors hover:border-gray-300">
+              <Link href={spaceHref(space, next.slug, eventId)} className="group rounded-xl border border-gray-200 bg-white px-4 py-3 text-right transition-colors hover:border-gray-300">
                 <span className="flex items-center justify-end gap-1 text-[12px] text-gray-400">
                   Siguiente <ArrowRight size={12} aria-hidden />
                 </span>
