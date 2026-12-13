@@ -1,7 +1,7 @@
 'use client'
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
-import { CalendarDays, Eye, EyeOff, MoreHorizontal, Plus, Trash2 } from 'lucide-react'
+import { CalendarDays, CircleCheck, Eye, EyeOff, History, MoreHorizontal, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
@@ -30,6 +30,9 @@ const LIST_PAGE_SIZE = 8
 
 const STATUS: Record<string, { label: string; dot: string }> = {
   active: { label: 'Activo', dot: 'bg-emerald-500' },
+  paused: { label: 'Pausado', dot: 'bg-amber-400' },
+  finished: { label: 'Finalizado', dot: 'bg-gray-400' },
+  cancelled: { label: 'Cancelado', dot: 'bg-red-400' },
   closed: { label: 'Cerrado', dot: 'bg-red-400' },
   archived: { label: 'Archivado', dot: 'bg-gray-300' },
 }
@@ -65,12 +68,14 @@ function CardMenu({
   hiddenList,
   busy,
   onToggleHidden,
+  onFinish,
   onDelete,
 }: {
   event: OrganizerEventRow
   hiddenList: boolean
   busy: boolean
   onToggleHidden: () => void
+  onFinish: () => void
   onDelete: () => void
 }) {
   /** Posición del menú en la pantalla (null = cerrado). Va en un portal para quedar encima de las demás filas. */
@@ -141,8 +146,22 @@ function CardMenu({
               className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-gray-700 hover:bg-gray-50 hover:text-gray-900"
             >
               {hiddenList ? <Eye size={14} aria-hidden /> : <EyeOff size={14} aria-hidden />}
-              {hiddenList ? 'Mostrar en Mis eventos' : 'Ocultar de la lista'}
+              {hiddenList ? 'Mostrar en Mis eventos' : 'Ocultar solo de mi lista'}
             </button>
+            {event.membership !== 'staff' && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false)
+                  onFinish()
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-gray-700 hover:bg-gray-50 hover:text-gray-900"
+              >
+                {event.status === 'finished' ? <RotateCcw size={14} aria-hidden /> : <CircleCheck size={14} aria-hidden />}
+                {event.status === 'finished' ? 'Reabrir evento' : 'Marcar como finalizado'}
+              </button>
+            )}
             {event.membership !== 'staff' && (
               <button
                 type="button"
@@ -175,6 +194,7 @@ function EventRow({
   hiddenList,
   busy,
   onToggleHidden,
+  onFinish,
   onDelete,
 }: {
   event: OrganizerEventRow
@@ -184,6 +204,7 @@ function EventRow({
   hiddenList: boolean
   busy: boolean
   onToggleHidden: () => void
+  onFinish: () => void
   onDelete: () => void
 }) {
   const status = STATUS[event.status]
@@ -239,7 +260,7 @@ function EventRow({
       </Link>
       {/* El menú va fuera del link (un botón no puede estar dentro de un enlace). */}
       <div className="absolute right-4 top-1/2 -translate-y-1/2">
-        <CardMenu event={event} hiddenList={hiddenList} busy={busy} onToggleHidden={onToggleHidden} onDelete={onDelete} />
+        <CardMenu event={event} hiddenList={hiddenList} busy={busy} onToggleHidden={onToggleHidden} onFinish={onFinish} onDelete={onDelete} />
       </div>
     </li>
   )
@@ -448,20 +469,28 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
   const [eventToDelete, setEventToDelete] = useState<OrganizerEventRow | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState('')
-  /** Pestaña "Ocultos" en vez de la lista normal. */
-  const [showHidden, setShowHidden] = useState(false)
+  /** Lista visible: la principal, los finalizados (para todo el equipo) o los que ocultó este usuario. */
+  const [view, setView] = useState<'main' | 'past' | 'hidden'>('main')
+  const showHidden = view === 'hidden'
+  const showPast = view === 'past'
   const [hiddenCount, setHiddenCount] = useState(0)
+  const [pastCount, setPastCount] = useState(0)
+  /** Evento a finalizar (desde la lista principal) o a reabrir (desde los anteriores). */
+  const [eventToFinish, setEventToFinish] = useState<OrganizerEventRow | null>(null)
+  const [finishing, setFinishing] = useState(false)
+  const [finishError, setFinishError] = useState('')
   const [togglingId, setTogglingId] = useState<string | null>(null)
 
   const loadEvents = useCallback(async () => {
     try {
-      const res = await browserFetch(eventsPaths.list({ page: listPage, page_size: LIST_PAGE_SIZE, hidden: showHidden }), {
+      const res = await browserFetch(eventsPaths.list({ page: listPage, page_size: LIST_PAGE_SIZE, hidden: showHidden, past: showHidden ? undefined : showPast }), {
         headers: authHeadersJson(),
       })
       const body = (await res.json()) as {
         events?: OrganizerEventRow[]
         pagination?: { page: number; page_size: number; total: number }
         hidden_count?: number
+        past_count?: number
         error?: string
       }
       if (!res.ok) {
@@ -472,6 +501,7 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
       const rows = body.events ?? []
       setEvents(rows)
       setHiddenCount(body.hidden_count ?? 0)
+      setPastCount(body.past_count ?? 0)
       const p = body.pagination
       setListPagination(p && typeof p.total === 'number' ? p : { page: listPage, page_size: LIST_PAGE_SIZE, total: rows.length })
     } catch {
@@ -481,7 +511,7 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
     }
     // refreshNonce fuerza la recarga después de crear, ocultar o eliminar.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listPage, refreshNonce, showHidden])
+  }, [listPage, refreshNonce, showHidden, showPast])
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- la carga escribe el estado recién al responder el servidor
@@ -512,10 +542,10 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
     }
   }
 
-  const switchList = (hidden: boolean) => {
-    if (hidden === showHidden) return
+  const switchList = (next: 'main' | 'past' | 'hidden') => {
+    if (next === view) return
     setLoading(true)
-    setShowHidden(hidden)
+    setView(next)
     setListPage(1)
   }
 
@@ -541,6 +571,40 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
     }
   }
 
+  const reopening = eventToFinish?.status === 'finished'
+
+  /** Finaliza el evento (pasa a "Eventos anteriores" para todo el equipo) o lo reabre. Solo el organizador. */
+  const handleFinish = async () => {
+    if (!eventToFinish) return
+    setFinishing(true)
+    setFinishError('')
+    try {
+      const res = await browserFetch(eventsPaths.detail(eventToFinish.id), {
+        method: 'PATCH',
+        headers: authHeadersJson(),
+        body: JSON.stringify({ status: reopening ? 'active' : 'finished' }),
+      })
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string }
+        setFinishError(body.error ?? 'No se pudo guardar el cambio')
+        return
+      }
+      setEventToFinish(null)
+      if (events.length === 1 && listPage > 1) setListPage(p => p - 1)
+      else setRefreshNonce(n => n + 1)
+    } catch {
+      setFinishError('Error de red. Verificá tu conexión.')
+    } finally {
+      setFinishing(false)
+    }
+  }
+
+  const closeFinishModal = () => {
+    if (finishing) return
+    setEventToFinish(null)
+    setFinishError('')
+  }
+
   const closeDeleteModal = () => {
     if (deleting) return
     setEventToDelete(null)
@@ -554,9 +618,9 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
     return `/eventos/${event.id}/${firstAllowedWorkspaceSegment(tools)}`
   }
 
-  const visibleTotal = showHidden ? null : listPagination.total
-  const showTabs = hiddenCount > 0 || showHidden
-  const showNewButton = canCreateEvents && !showHidden && (loading || listPagination.total > 0 || hiddenCount > 0)
+  const visibleTotal = view === 'main' ? listPagination.total : null
+  const showTabs = hiddenCount > 0 || pastCount > 0 || view !== 'main'
+  const showNewButton = canCreateEvents && view === 'main' && (loading || listPagination.total > 0 || hiddenCount > 0 || pastCount > 0)
 
   const tabClass = (active: boolean) =>
     cn(
@@ -583,22 +647,33 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
             <button
               type="button"
               role="tab"
-              aria-selected={!showHidden}
-              onClick={() => switchList(false)}
-              className={tabClass(!showHidden)}
+              aria-selected={view === 'main'}
+              onClick={() => switchList('main')}
+              className={tabClass(view === 'main')}
             >
               Activos
               {visibleTotal != null && !loading && (
                 <span className="rounded-md bg-gray-100 px-1.5 py-px text-[11px] tabular-nums text-gray-500">{visibleTotal}</span>
               )}
             </button>
-            <button type="button" role="tab" aria-selected={showHidden} onClick={() => switchList(true)} className={tabClass(showHidden)}>
-              <EyeOff size={13} aria-hidden />
-              Ocultos
-              <span className="rounded-md bg-gray-100 px-1.5 py-px text-[11px] tabular-nums text-gray-500">
-                {hiddenCount || (showHidden ? listPagination.total : 0)}
-              </span>
-            </button>
+            {(pastCount > 0 || showPast) && (
+              <button type="button" role="tab" aria-selected={showPast} onClick={() => switchList('past')} className={tabClass(showPast)}>
+                <History size={13} aria-hidden />
+                Anteriores
+                <span className="rounded-md bg-gray-100 px-1.5 py-px text-[11px] tabular-nums text-gray-500">
+                  {pastCount || (showPast ? listPagination.total : 0)}
+                </span>
+              </button>
+            )}
+            {(hiddenCount > 0 || showHidden) && (
+              <button type="button" role="tab" aria-selected={showHidden} onClick={() => switchList('hidden')} className={tabClass(showHidden)}>
+                <EyeOff size={13} aria-hidden />
+                Ocultos
+                <span className="rounded-md bg-gray-100 px-1.5 py-px text-[11px] tabular-nums text-gray-500">
+                  {hiddenCount || (showHidden ? listPagination.total : 0)}
+                </span>
+              </button>
+            )}
           </div>
         ) : (
           <span />
@@ -626,6 +701,12 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
         </p>
       )}
 
+      {showPast && !loading && listPagination.total > 0 && (
+        <p className="mb-4 text-[12.5px] text-gray-500">
+          Los que el organizador marcó como finalizados. Podés entrar a ver sus pedidos y métricas.
+        </p>
+      )}
+
       {listError && (
         <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-700">
           {listError}
@@ -634,13 +715,17 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
 
       {loading ? (
         <EventsSkeleton />
-      ) : listPagination.total === 0 && (showHidden || hiddenCount > 0) ? (
+      ) : listPagination.total === 0 && (view !== 'main' || hiddenCount > 0 || pastCount > 0) ? (
         <div className="nb-rise rounded-2xl border border-dashed border-gray-200 px-6 py-12 text-center">
           <p className="text-[14px] font-medium text-gray-900">
-            {showHidden ? 'No tenés eventos ocultos' : 'Todos tus eventos están ocultos'}
+            {showHidden ? 'No tenés eventos ocultos' : showPast ? 'No hay eventos anteriores' : 'No tenés eventos en curso'}
           </p>
           <p className="mt-1 text-[13px] text-gray-500">
-            {showHidden ? 'Desde el menú ··· de un evento lo podés sacar de la lista.' : 'Los encontrás en la pestaña Ocultos.'}
+            {showHidden
+              ? 'Desde el menú ··· de un evento lo podés sacar de la lista.'
+              : showPast
+                ? 'Cuando el organizador finaliza un evento, aparece acá.'
+                : `Los encontrás en ${[pastCount > 0 && 'la pestaña Anteriores', hiddenCount > 0 && 'la pestaña Ocultos'].filter(Boolean).join(' y ')}.`}
           </p>
         </div>
       ) : listPagination.total === 0 ? (
@@ -686,6 +771,7 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
                   hiddenList={showHidden}
                   busy={togglingId === event.id}
                   onToggleHidden={() => void toggleHidden(event)}
+                  onFinish={() => setEventToFinish(event)}
                   onDelete={() => setEventToDelete(event)}
                 />
               ))}
@@ -706,11 +792,30 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         onCreated={() => {
-          setShowHidden(false)
+          setView('main')
           setListPage(1)
           setRefreshNonce(n => n + 1)
         }}
       />
+
+      <ConfirmDialog
+        isOpen={eventToFinish !== null}
+        onClose={closeFinishModal}
+        onConfirm={() => void handleFinish()}
+        title={reopening ? '¿Reabrir evento?' : '¿Marcar como finalizado?'}
+        confirmLabel={reopening ? 'Reabrir' : 'Finalizar'}
+        busyLabel="Guardando…"
+        busy={finishing}
+        error={finishError}
+        tone="primary"
+        icon={reopening ? 'reopen' : 'finish'}
+        containerClassName="z-[60]"
+      >
+        <span className="font-medium text-gray-900">{eventToFinish?.name}</span>{' '}
+        {reopening
+          ? 'vuelve a la lista principal de todo el equipo y la tienda puede vender de nuevo.'
+          : 'pasa a Anteriores para vos y todo tu equipo, y se cierra la compra en la tienda. Los pedidos, los QR y las métricas siguen disponibles. Lo podés reabrir cuando quieras.'}
+      </ConfirmDialog>
 
       <ConfirmDialog
         isOpen={eventToDelete !== null}
@@ -726,7 +831,7 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
         Vas a eliminar <span className="font-medium text-gray-900">{eventToDelete?.name}</span> con su catálogo, pedidos y cobros. No se puede
         deshacer.
         {!eventToDelete?.membership || eventToDelete.membership === 'owner' ? (
-          <span className="mt-2 block text-[12px] text-gray-400">Si solo querés sacarlo de la vista, usá “Ocultar de la lista”.</span>
+          <span className="mt-2 block text-[12px] text-gray-400">Si solo querés sacarlo de la vista, usá “Ocultar solo de mi lista”.</span>
         ) : null}
       </ConfirmDialog>
     </div>

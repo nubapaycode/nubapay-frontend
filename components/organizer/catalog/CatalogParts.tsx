@@ -3,7 +3,8 @@
 import { BadgePercent, Boxes, Camera, ChevronDown, GripVertical, Package, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-import { Money } from '@/components/organizer/dashboard/AnimatedNumber'
+import { DrawerField, fieldClass } from '@/components/organizer/catalog/CatalogDrawerParts'
+import { formatCount, Money } from '@/components/organizer/dashboard/AnimatedNumber'
 import { organizerAccentFilledButtonStyle } from '@/lib/organizerAccentCss'
 import type { WorkspaceProduct, WorkspaceProductPromotion } from '@/lib/organizerWorkspace'
 import { Checkbox } from '@/components/ui/Checkbox'
@@ -211,6 +212,14 @@ export function CatalogItemRow({
             {!item.is_active && (
               <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500">Pausado</span>
             )}
+            {item.is_active && item.paused_by && (
+              <span
+                className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700"
+                title={item.paused_by === item.name ? 'Llegó al tope. En la tienda se ve como Agotado; con el interruptor lo ocultás.' : `${item.paused_by} llegó a su tope. En la tienda este combo se ve como Agotado.`}
+              >
+                {item.paused_by === item.name ? 'Agotado' : `Agotado: falta ${item.paused_by}`}
+              </span>
+            )}
             {promoActive && (
               <span
                 className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
@@ -235,6 +244,11 @@ export function CatalogItemRow({
           ) : (
             <p className="mt-0.5 truncate text-[12px] text-gray-500">{item.category_name ?? 'Sin categoría'}</p>
           )}
+          {item.sales_limit != null && (
+            <p className="mt-0.5 text-[12px] tabular-nums text-gray-500">
+              {limitUsageText(item.limit_usage ?? null, item.sales_limit)}
+            </p>
+          )}
           {/* Celular: precio y acciones debajo del nombre, así el nombre usa todo el ancho. */}
           <div className="mt-1.5 flex items-center justify-between gap-2 md:hidden">
             <div className="flex items-baseline gap-1.5">{price}</div>
@@ -251,5 +265,60 @@ export function CatalogItemRow({
       </div>
       <div className="ml-1 shrink-0">{toggle}</div>
     </div>
+  )
+}
+
+type LimitUsage = NonNullable<WorkspaceProduct['limit_usage']>
+
+/** "43 de 100 vendidas", o el desglose si el tope también lo ocupan combos o pedidos sin cobrar. */
+export function limitUsageText(usage: LimitUsage | null, limit: number): string {
+  const { sold, pending, in_combos: inCombos } = usage ?? { sold: 0, pending: 0, in_combos: 0 }
+  if (!pending && !inCombos) return `${formatCount(sold)} de ${formatCount(limit)} vendidas`
+  const parts = [
+    `${formatCount(sold)} vendidas`,
+    inCombos ? `${formatCount(inCombos)} en combos` : '',
+    pending ? `${formatCount(pending)} sin cobrar` : '',
+  ].filter(Boolean)
+  return `${parts.join(' + ')} · ${formatCount(sold + pending + inCombos)} de ${formatCount(limit)}`
+}
+
+/** Campo "Tope de venta" de productos y combos (vacío = sin tope). */
+export function SalesLimitField({
+  value,
+  onChange,
+  usage,
+  isCombo,
+  disabled,
+}: {
+  value: string
+  onChange: (value: string) => void
+  /** Lo usado hasta ahora, si ya tenía tope. */
+  usage: LimitUsage | null
+  isCombo?: boolean
+  disabled?: boolean
+}) {
+  return (
+    <DrawerField
+      label="Tope de venta"
+      htmlFor="sales-limit"
+      optional
+      hint={
+        <>
+          {usage && Number(value) > 0 ? `${limitUsageText(usage, Number(value))}. ` : ''}Al llegar a esta cantidad se muestra como Agotado en la
+          tienda. Cuenta también{isCombo ? '' : ' lo vendido dentro de combos,'} el efectivo sin retirar y los pagos en curso.
+        </>
+      }
+    >
+      <input
+        id="sales-limit"
+        type="text"
+        inputMode="numeric"
+        value={value}
+        onChange={e => onChange(e.target.value.replace(/\D/g, '').slice(0, 7))}
+        placeholder="Sin tope"
+        disabled={disabled}
+        className={fieldClass()}
+      />
+    </DrawerField>
   )
 }

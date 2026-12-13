@@ -22,6 +22,15 @@ export type WorkspaceProduct = {
   type: 'single' | 'combo'
   is_active: boolean
   image_url: string | null
+  /** Tope de venta; `null` = sin tope. */
+  sales_limit?: number | null
+  /**
+   * Qué ocupa el tope (solo si tiene): `sold` = vendidas sueltas y cobradas, el número del dashboard;
+   * `pending` = efectivo sin retirar o pago en curso; `in_combos` = vendidas dentro de combos.
+   */
+  limit_usage?: { sold: number; pending: number; in_combos: number } | null
+  /** Producto que llegó a su tope y pausó la venta: este mismo o, en un combo, uno de los suyos. */
+  paused_by?: string | null
   combo_lines: { product_id: string; quantity: number; name: string }[]
 }
 
@@ -451,13 +460,14 @@ export async function markOrderPaid(
   }
 }
 
-/** Reenvía al comprador el mail con el QR del pedido (pago aprobado y no cancelado). */
+/** Reenvía al comprador el QR de un pedido pagado, por mail o por WhatsApp. `sentTo` es el destino al que salió. */
 export async function resendOrderQr(
   eventId: string,
   orderId: string,
+  channel: 'email' | 'whatsapp',
 ): Promise<{ ok: true; sentTo: string } | { ok: false; error: string }> {
   try {
-    const res = await browserFetch(workspacePath(eventId, `orders/${orderId}/resend-qr`), {
+    const res = await browserFetch(workspacePath(eventId, `orders/${orderId}/resend-qr-${channel}`), {
       method: 'POST',
       headers: authHeadersJson(),
     })
@@ -922,6 +932,7 @@ export async function createWorkspaceProduct(
     type?: 'single' | 'combo'
     lines?: { product_id: string; quantity: number }[]
     is_active?: boolean
+    sales_limit?: number | null
   },
 ): Promise<{ ok: true; product: WorkspaceProduct } | { ok: false; error: string }> {
   const res = await browserFetch(workspacePath(eventId, 'products'), {
@@ -943,6 +954,7 @@ export async function patchWorkspaceProduct(
     price: number
     is_active: boolean
     category_id: string | null
+    sales_limit: number | null
     lines: { product_id: string; quantity: number }[]
   }>,
 ): Promise<{ ok: true; product: WorkspaceProduct } | { ok: false; error: string }> {

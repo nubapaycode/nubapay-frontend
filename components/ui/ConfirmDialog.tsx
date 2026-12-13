@@ -1,13 +1,13 @@
 'use client'
 
-import { AlertTriangle, Send, Trash2, Unplug } from 'lucide-react'
+import { AlertTriangle, CircleCheck, RotateCcw, Send, Trash2, Unplug } from 'lucide-react'
 import { type ReactNode, useCallback, useRef, useState } from 'react'
 
 import { Modal } from '@/components/ui/Modal'
 import { organizerAccentFilledButtonStyle } from '@/lib/organizerAccentCss'
 import { cn } from '@/lib/utils'
 
-const ICONS = { delete: Trash2, warning: AlertTriangle, disconnect: Unplug, send: Send } as const
+const ICONS = { delete: Trash2, warning: AlertTriangle, disconnect: Unplug, send: Send, finish: CircleCheck, reopen: RotateCcw } as const
 
 /**
  * Confirmación del panel: ícono, título, explicación y Cancelar / acción. `tone="danger"` (por defecto)

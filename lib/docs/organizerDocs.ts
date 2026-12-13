@@ -263,7 +263,7 @@ const ALL_DOC_ARTICLES: DocArticle[] = [
     summary: 'Lo recaudado, cómo te pagan y cuántos pedidos entran en la última hora.',
     toolPath: 'resumen',
     location: 'Dashboard',
-    access: 'Permiso “Dashboard / métricas”',
+    access: 'Permiso “Dashboard”',
     steps: [
       {
         title: 'Leé las cifras principales',
@@ -415,7 +415,7 @@ const ALL_DOC_ARTICLES: DocArticle[] = [
     summary: 'Validá el QR del comprador y registrá lo que entregás, en el momento.',
     toolPath: 'escaner',
     location: 'Escáner (en el celular, botón central de la barra inferior)',
-    access: 'Permiso “Escáner QR”',
+    access: 'Permiso “Escáner”',
     steps: [
       {
         title: 'Activá la cámara',
@@ -465,7 +465,7 @@ const ALL_DOC_ARTICLES: DocArticle[] = [
     summary: 'Los tipos de vehículo que vendés, con su precio, sus lugares y cuántos ya entraron.',
     toolPath: 'parking',
     location: 'Parking → Vehículos',
-    access: 'Permiso “Catálogo y promos”',
+    access: 'Permiso “Catálogo”',
     steps: [
       {
         title: 'Mirá la ocupación',
@@ -536,7 +536,7 @@ const ALL_DOC_ARTICLES: DocArticle[] = [
     summary: 'El link donde se reservan los lugares y la ubicación del estacionamiento.',
     toolPath: 'parking-configuracion',
     location: 'Parking → Configuración',
-    access: 'Permiso “Catálogo y promos”',
+    access: 'Permiso “Catálogo”',
     steps: [
       {
         title: 'Compartí el link de venta',
@@ -569,7 +569,7 @@ const ALL_DOC_ARTICLES: DocArticle[] = [
     summary: 'Lo que se vende en la tienda: productos, combos, categorías y promociones.',
     toolPath: 'productos',
     location: 'Catálogo → Productos y combos',
-    access: 'Permiso “Catálogo y promos”',
+    access: 'Permiso “Catálogo”',
     steps: [
       {
         title: 'Creá un producto o un combo',
@@ -616,7 +616,7 @@ const ALL_DOC_ARTICLES: DocArticle[] = [
     summary: 'Secciones con banner propio arriba del catálogo, con productos elegidos a mano.',
     toolPath: 'bloques',
     location: 'Catálogo → Bloques destacados',
-    access: 'Permiso “Catálogo y promos”',
+    access: 'Permiso “Catálogo”',
     steps: [
       {
         title: 'Creá un bloque',
@@ -653,7 +653,7 @@ const ALL_DOC_ARTICLES: DocArticle[] = [
     summary: 'Las entradas del evento, cada una con su precio y su cupo.',
     toolPath: 'tickets',
     location: 'Catálogo → Tickets',
-    access: 'Permiso “Catálogo y promos”',
+    access: 'Permiso “Catálogo”',
     steps: [
       {
         title: 'Creá un ticket',

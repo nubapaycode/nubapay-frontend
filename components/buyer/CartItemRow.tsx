@@ -140,7 +140,8 @@ export function CartItemRow({ item, onUpdateQuantity }: CartItemRowProps) {
           <button
             type="button"
             onClick={() => onUpdateQuantity(item.productId, item.quantity + 1)}
-            className={`${btnBase} h-7 w-7`}
+            disabled={item.maxQuantity != null && item.quantity >= item.maxQuantity}
+            className={`${btnBase} h-7 w-7 disabled:opacity-40`}
             style={{ background: BUYER_COLORS.surface, color: BUYER_COLORS.text }}
             aria-label="Agregar uno"
           >

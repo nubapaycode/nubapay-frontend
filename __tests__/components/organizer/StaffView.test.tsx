@@ -90,8 +90,8 @@ describe('StaffView', () => {
   it('la tabla muestra qué herramientas tiene cada uno', async () => {
     await renderLoaded()
     const row = screen.getByText('Facu Oliva').closest('li') as HTMLElement
-    expect(within(row).getByText('Dashboard / métricas', { selector: '.sr-only' })).toBeInTheDocument()
-    expect(within(row).queryByText('Escáner QR', { selector: '.sr-only' })).not.toBeInTheDocument()
+    expect(within(row).getByText('Dashboard', { selector: '.sr-only' })).toBeInTheDocument()
+    expect(within(row).queryByText('Escáner', { selector: '.sr-only' })).not.toBeInTheDocument()
   })
 
   it('sin nombre ni email no invita y marca los campos', async () => {
@@ -109,7 +109,7 @@ describe('StaffView', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Facu Oliva' }))
     const save = screen.getByRole('button', { name: 'Guardar cambios' })
     expect(save).toBeDisabled()
-    await userEvent.click(screen.getByRole('checkbox', { name: /Escáner QR/ }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /Escáner/ }))
     await userEvent.click(save)
     await waitFor(() =>
       expect(patchEventStaff).toHaveBeenCalledWith(eventId, '5', {

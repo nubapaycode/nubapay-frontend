@@ -29,7 +29,7 @@ describe('relevantStaffTools', () => {
 
 describe('productsToolLabel', () => {
   it('nombra lo que vende el evento', () => {
-    expect(productsToolLabel({ modules: ['catalogo'] }).label).toBe('Catálogo y promos')
+    expect(productsToolLabel({ modules: ['catalogo'] }).label).toBe('Catálogo')
     expect(productsToolLabel({ modules: ['tickets'] }).label).toBe('Tickets')
     expect(productsToolLabel({ modules: ['tickets', 'parking'] }).label).toBe('Tickets y Parking')
   })

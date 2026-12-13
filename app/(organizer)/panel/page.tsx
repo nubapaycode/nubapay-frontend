@@ -33,7 +33,7 @@ export default function OrganizerDashboardEntryPage() {
     let cancelled = false
     ;(async () => {
       try {
-        const res = await browserFetch(eventsPaths.list({ page: 1, page_size: 1 }), {
+        const res = await browserFetch(eventsPaths.list({ page: 1, page_size: 1, past: false }), {
           headers: authHeadersJson(),
         })
         const body = (await res.json()) as { events?: OrganizerEventRow[] }

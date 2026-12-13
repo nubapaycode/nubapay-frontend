@@ -6,7 +6,7 @@ import { BadgePercent, Boxes, ListTree, Minus, Package, Pencil, Plus, Search, Tr
 
 import { DateTimeField } from '@/components/organizer/DateTimeField'
 import { ComboSavings, DrawerField, PhotoField, PriceInput, fieldClass } from '@/components/organizer/catalog/CatalogDrawerParts'
-import { CatalogItemRow, NewItemMenu } from '@/components/organizer/catalog/CatalogParts'
+import { CatalogItemRow, NewItemMenu, SalesLimitField } from '@/components/organizer/catalog/CatalogParts'
 import { Modal } from '@/components/ui/Modal'
 import { OverlayBackdrop } from '@/components/ui/OverlayBackdrop'
 import { PaginationBar } from '@/components/ui/PaginationBar'
@@ -268,6 +268,8 @@ export function ProductsView({ eventId }: { eventId: string }) {
   const [price, setPrice] = useState('')
   const [description, setDescription] = useState('')
   const [categoryId, setCategoryId] = useState<string>('')
+  /** Tope de venta del producto o combo en edición; vacío = sin tope. */
+  const [salesLimit, setSalesLimit] = useState('')
   const [nameError, setNameError] = useState(false)
   const [priceError, setPriceError] = useState(false)
 
@@ -511,6 +513,7 @@ export function ProductsView({ eventId }: { eventId: string }) {
     setPrice('')
     setDescription('')
     setCategoryId('')
+    setSalesLimit('')
     setDrawerMode('product')
   }
 
@@ -521,6 +524,7 @@ export function ProductsView({ eventId }: { eventId: string }) {
     setComboName('')
     setComboPrice('')
     setComboDesc('')
+    setSalesLimit('')
     setComboPickerItems([])
     setComboPickerQuery('')
     setDrawerMode('combo')
@@ -534,6 +538,7 @@ export function ProductsView({ eventId }: { eventId: string }) {
     setPrice(String(product.price))
     setDescription(product.description ?? '')
     setCategoryId(product.category_id ?? '')
+    setSalesLimit(product.sales_limit != null ? String(product.sales_limit) : '')
     setDrawerMode('product')
   }
 
@@ -544,6 +549,7 @@ export function ProductsView({ eventId }: { eventId: string }) {
     setComboName(combo.name)
     setComboPrice(String(combo.price))
     setComboDesc(combo.description ?? '')
+    setSalesLimit(combo.sales_limit != null ? String(combo.sales_limit) : '')
     setComboPickerItems(combo.combo_lines.map(l => ({ product_id: l.product_id, quantity: l.quantity, displayName: l.name })))
     setComboPickerQuery('')
     setDrawerMode('combo')
@@ -563,6 +569,7 @@ export function ProductsView({ eventId }: { eventId: string }) {
     setPrice('')
     setDescription('')
     setCategoryId('')
+    setSalesLimit('')
     setNameError(false)
     setPriceError(false)
     setComboName('')
@@ -643,6 +650,9 @@ export function ProductsView({ eventId }: { eventId: string }) {
     loadAll()
   }
 
+  const salesLimitValue = salesLimit ? Number(salesLimit) : null
+  const editingUsage = products.find(x => x.id === editingCatalogId)?.limit_usage ?? null
+
   const handleSaveProduct = async () => {
     if (!name.trim()) { setNameError(true); return }
     if (!price.trim()) { setPriceError(true); return }
@@ -657,6 +667,7 @@ export function ProductsView({ eventId }: { eventId: string }) {
         price: pr,
         description: description.trim() || null,
         category_id: categoryId ? categoryId : null,
+        sales_limit: salesLimitValue,
       })
       setSaving(false)
       if (!res.ok) {
@@ -672,6 +683,7 @@ export function ProductsView({ eventId }: { eventId: string }) {
       price: pr,
       description: description.trim() || undefined,
       category_id: categoryId || undefined,
+      sales_limit: salesLimitValue,
       type: 'single',
     })
     setSaving(false)
@@ -714,6 +726,7 @@ export function ProductsView({ eventId }: { eventId: string }) {
         name: comboName.trim(),
         price: pr,
         description: comboDesc.trim() || null,
+        sales_limit: salesLimitValue,
         lines,
       })
       setSaving(false)
@@ -729,6 +742,7 @@ export function ProductsView({ eventId }: { eventId: string }) {
       name: comboName.trim(),
       price: pr,
       description: comboDesc.trim() || undefined,
+      sales_limit: salesLimitValue,
       type: 'combo',
       lines,
     })
@@ -1485,6 +1499,8 @@ export function ProductsView({ eventId }: { eventId: string }) {
                   </DrawerField>
                 </div>
 
+                <SalesLimitField value={salesLimit} onChange={setSalesLimit} usage={editingUsage} disabled={busy} />
+
                 <DrawerField label="Descripción" htmlFor="product-desc" optional>
                   <textarea
                     id="product-desc"
@@ -1577,6 +1593,7 @@ export function ProductsView({ eventId }: { eventId: string }) {
                       className={cn(fieldClass(), 'h-auto resize-none py-2.5 leading-snug')}
                     />
                   </DrawerField>
+                  <SalesLimitField isCombo value={salesLimit} onChange={setSalesLimit} usage={editingUsage} disabled={busy} />
                 </div>
 
                 {/* Qué incluye */}
@@ -1797,6 +1814,7 @@ export function ProductsView({ eventId }: { eventId: string }) {
                 setComboName('')
                 setComboPrice('')
                 setComboDesc('')
+                setSalesLimit('')
                 setComboPickerItems(items)
                 setComboPickerQuery('')
                 setSelectedIds(new Set())

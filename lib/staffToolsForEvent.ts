@@ -25,14 +25,13 @@ export function relevantStaffTools(kind: StaffEventKind | null): Set<StaffToolKe
 
 /** Nombre del permiso `products` según lo que vende el evento (catálogo, tickets, parking). */
 export function productsToolLabel(kind: StaffEventKind | null): { label: string; short: string } {
-  if (!kind || kind.isAccreditation) return { label: 'Catálogo y promos', short: 'Catálogo' }
+  if (!kind || kind.isAccreditation) return { label: 'Catálogo', short: 'Catálogo' }
   const parts = [
     hasModule(kind.modules, 'catalogo') && 'Catálogo',
     hasModule(kind.modules, 'tickets') && 'Tickets',
     hasModule(kind.modules, 'parking') && 'Parking',
   ].filter((p): p is string => !!p)
-  if (parts.length === 0) return { label: 'Catálogo y promos', short: 'Catálogo' }
-  if (parts.length === 1 && parts[0] === 'Catálogo') return { label: 'Catálogo y promos', short: 'Catálogo' }
+  if (parts.length === 0) return { label: 'Catálogo', short: 'Catálogo' }
   const label = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} y ${parts[parts.length - 1]}`
   return { label, short: parts.length === 1 ? parts[0] : 'Productos' }
 }

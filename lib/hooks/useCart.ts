@@ -11,6 +11,11 @@ function getCartStorage(): Storage | null {
   return window.sessionStorage
 }
 
+/** Sin pasarse de lo que queda para vender (si el producto tiene tope). */
+function clampQuantity(quantity: number, max: number | undefined): number {
+  return max === undefined ? quantity : Math.min(quantity, max)
+}
+
 interface UseCart {
   items: CartItem[]
   addItem: (item: Product | Combo | Ticket) => void
@@ -57,6 +62,8 @@ export function useCart(): UseCart {
   }, [items, isLoaded])
 
   const addItem = (item: Product | Combo | Ticket) => {
+    const maxQuantity = item.remaining ?? undefined
+    if (maxQuantity === 0) return
     const kind = 'kind' in item && item.kind === 'ticket' ? ('ticket' as const) : undefined
     setItems(prev => {
       const existing = prev.find(i => i.productId === item.id)
@@ -65,7 +72,8 @@ export function useCart(): UseCart {
           i.productId === item.id
             ? {
                 ...i,
-                quantity: i.quantity + 1,
+                quantity: clampQuantity(i.quantity + 1, maxQuantity),
+                maxQuantity,
                 price: item.price,
                 listPrice: 'listPrice' in item ? item.listPrice : undefined,
                 name: item.name,
@@ -83,6 +91,7 @@ export function useCart(): UseCart {
           price: item.price,
           listPrice: 'listPrice' in item ? item.listPrice : undefined,
           quantity: 1,
+          maxQuantity,
           imageUrl: 'imageUrl' in item ? item.imageUrl : undefined,
         },
       ]
@@ -99,7 +108,7 @@ export function useCart(): UseCart {
       return
     }
     setItems(prev =>
-      prev.map(i => (i.productId === productId ? { ...i, quantity } : i))
+      prev.map(i => (i.productId === productId ? { ...i, quantity: clampQuantity(quantity, i.maxQuantity) } : i))
     )
   }
 

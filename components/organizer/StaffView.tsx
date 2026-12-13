@@ -111,11 +111,11 @@ type ToolOpt = {
 }
 
 const ALL_TOOL_OPTS: ToolOpt[] = [
-  { key: 'dashboard', label: 'Dashboard / métricas', short: 'Dashboard', hint: 'Ventas y métricas del evento', Icon: IcDashboard },
+  { key: 'dashboard', label: 'Dashboard', short: 'Dashboard', hint: 'Ventas y métricas del evento', Icon: IcDashboard },
   // Tienda, datos del evento, portada y cuentas de cobro (backend: can_manage_event).
   { key: 'storefront', label: 'Administración', short: 'Admin.', hint: 'Tienda y datos del evento', Icon: ({ size = 12 }) => <Store size={size} strokeWidth={2} /> },
-  { key: 'products', label: 'Catálogo y promos', short: 'Catálogo', hint: 'Productos, combos y promociones', Icon: IcProducts },
-  { key: 'scanner', label: 'Escáner QR', short: 'Escáner', hint: 'Valida los QR en la entrada o la barra', Icon: IcScanner },
+  { key: 'products', label: 'Catálogo', short: 'Catálogo', hint: 'Productos, combos y promociones', Icon: IcProducts },
+  { key: 'scanner', label: 'Escáner', short: 'Escáner', hint: 'Valida los QR en la entrada o la barra', Icon: IcScanner },
   { key: 'orders', label: 'Pedidos', short: 'Pedidos', hint: 'Ve los pedidos y los marca como entregados', Icon: IcOrders },
   { key: 'pickup_points', label: 'Puntos de retiro', short: 'Retiro', hint: 'Arma los puntos donde se retira', Icon: IcPickupPoints },
   // Ya no se ofrece: Arrepentimientos va con Pagos. Se deja para mostrar a quien ya lo tenía.
@@ -123,7 +123,7 @@ const ALL_TOOL_OPTS: ToolOpt[] = [
   { key: 'payments', label: 'Pagos', short: 'Pagos', hint: 'Cobros, compradores y arrepentimientos', Icon: IcPayments },
   { key: 'courtesies', label: 'Cortesías', short: 'Cortesías', hint: 'Regala entradas o lugares sin cargo', Icon: ({ size = 12 }) => <Gift size={size} strokeWidth={2} /> },
   // Solo en eventos de acreditación.
-  { key: 'attendees', label: 'Listado de asistentes', short: 'Asistentes', hint: 'Ve y acredita a los registrados', Icon: ({ size = 12 }) => <UsersRound size={size} strokeWidth={2} /> },
+  { key: 'attendees', label: 'Asistentes', short: 'Asistentes', hint: 'Ve y acredita a los registrados', Icon: ({ size = 12 }) => <UsersRound size={size} strokeWidth={2} /> },
   { key: 'access_control', label: 'Control de acceso', short: 'Control', hint: 'Busca por DNI o patente en la puerta', Icon: ({ size = 12 }) => <ShieldCheck size={size} strokeWidth={2} /> },
   { key: 'accreditation_admin', label: 'Administración', short: 'Admin.', hint: 'Formulario, evento y equipo', Icon: ({ size = 12 }) => <ClipboardList size={size} strokeWidth={2} /> },
   { key: 'roster', label: 'Personal y vehículos', short: 'Personal', hint: 'Nómina de empresas, personas y vehículos', Icon: ({ size = 12 }) => <HardHat size={size} strokeWidth={2} /> },
