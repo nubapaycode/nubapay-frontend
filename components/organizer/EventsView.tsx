@@ -29,6 +29,8 @@ import { cn, formatPrice } from '@/lib/utils'
 const LIST_PAGE_SIZE = 8
 
 const STATUS: Record<string, { label: string; dot: string }> = {
+  // "draft" es el estado con que se crea un evento, pero vende igual que uno activo: no se muestra como borrador.
+  draft: { label: 'Activo', dot: 'bg-emerald-500' },
   active: { label: 'Activo', dot: 'bg-emerald-500' },
   paused: { label: 'Pausado', dot: 'bg-amber-400' },
   finished: { label: 'Finalizado', dot: 'bg-gray-400' },
@@ -239,9 +241,7 @@ function EventRow({
                   <span className={cn('size-1.5 rounded-full', status.dot)} aria-hidden />
                   {status.label}
                 </span>
-              ) : (
-                <span className="text-gray-400">Borrador</span>
-              )}
+              ) : null}
               {/* En celular la fecha va debajo del nombre */}
               <span className="truncate md:hidden">· {eventWhen(event)}</span>
             </div>
