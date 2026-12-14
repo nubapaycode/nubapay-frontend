@@ -9,7 +9,7 @@ import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeadin
 import { SkeletonRegion } from '@/components/organizer/skeletons'
 import { PaginationBar } from '@/components/ui/PaginationBar'
 import { Skeleton } from '@/components/ui/Skeleton'
-import { type DoorAttendee, type DoorPage, fetchDoorList, formatDocument, fullName, setDoorCheckIn } from '@/lib/accreditation'
+import { type DoorAttendee, type DoorPage, type FormField, answerText, fetchDoorList, formatDocument, fullName, setDoorCheckIn } from '@/lib/accreditation'
 import { cn } from '@/lib/utils'
 
 const PAGE_SIZE = 50
@@ -30,7 +30,16 @@ function enteredAt(iso: string | null): string {
   return `Ingresó ${today ? 'a las ' : ''}${when}`
 }
 
-/** Lista de asistencia de la puerta (eventos sin QR): se busca por DNI o nombre y se registra el ingreso. */
+/** Nombre y DNI van en el encabezado de cada persona. */
+const HEADER_KEYS = ['first_name', 'last_name', 'dni']
+
+function fieldValue(a: DoorAttendee, f: FormField): unknown {
+  if (f.key === 'email' || f.key === 'phone' || f.key === 'organization') return a[f.key]
+  return a.answers[f.key]
+}
+
+/** Lista de asistencia de la puerta (eventos sin QR): se busca por DNI o nombre, se ven todos los datos de cada
+ * persona (los del formulario y las columnas importadas) y se registra el ingreso. */
 export function DoorListView() {
   const { event } = useAccreditationEvent()
   const [q, setQ] = useState('')
@@ -77,7 +86,11 @@ export function DoorListView() {
     return () => clearInterval(t)
   }, [load])
 
-  useEffect(() => inputRef.current?.focus(), [])
+  // En un celular no se enfoca solo: el teclado taparía la lista.
+  useEffect(() => {
+    if (window.matchMedia?.('(pointer: coarse)').matches) return
+    inputRef.current?.focus()
+  }, [])
 
   const mark = async (a: DoorAttendee, entered: boolean) => {
     setBusyId(a.id)
@@ -100,6 +113,8 @@ export function DoorListView() {
   const counts = data?.counts ?? event.counts
   const total = data?.pagination.total ?? 0
   const searching = q.trim() !== loadedQ
+  const pct = counts.registered ? Math.round((counts.checked_in / counts.registered) * 100) : 0
+  const fields = (data?.fields ?? []).filter(f => !HEADER_KEYS.includes(f.key))
   const filters = [
     ['', 'Todos', counts.registered],
     ['pending', 'Faltan', Math.max(0, counts.registered - counts.checked_in)],
@@ -107,23 +122,36 @@ export function DoorListView() {
   ] as const
 
   return (
-    <div className="mx-auto max-w-3xl pb-16">
+    <div className="mx-auto max-w-5xl pb-16">
       <OrganizerToolHeading
         title="Lista de asistencia"
+        inline
         actions={
-          <span className="inline-flex h-8 items-center rounded-full bg-gray-100 px-3 text-[12.5px] font-medium tabular-nums text-gray-700">
-            {counts.checked_in} de {counts.registered} ingresaron
+          <span className="text-[13px] tabular-nums text-gray-500">
+            <span className="font-medium text-gray-900">{counts.checked_in}</span> de {counts.registered} ingresaron
           </span>
         }
       />
+      <div
+        role="progressbar"
+        aria-label="Asistencia"
+        aria-valuenow={pct}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        className="-mt-1 mb-4 h-1.5 overflow-hidden rounded-full bg-gray-100 sm:-mt-3 sm:mb-5"
+      >
+        <div className="h-full rounded-full bg-emerald-500 transition-[width] duration-500" style={{ width: `${pct}%` }} />
+      </div>
 
+      {/* El buscador queda a mano al recorrer la lista. */}
+      <div className="sticky top-0 z-20 -mx-4 bg-white px-4 pb-3 pt-2 md:mx-0 md:px-0">
       <form
         onSubmit={e => {
           e.preventDefault()
           setDebouncedQ(q.trim())
           setPage(1)
         }}
-        className="relative mb-4"
+        className="relative"
       >
         <Search size={20} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden />
         <input
@@ -134,7 +162,7 @@ export function DoorListView() {
           aria-label="Buscar por DNI o nombre"
           autoComplete="off"
           enterKeyHint="search"
-          className="w-full rounded-2xl border border-gray-200 bg-white py-4 pl-12 pr-24 text-[20px] font-medium tracking-wide text-gray-900 shadow-card outline-none placeholder:font-normal placeholder:text-gray-400 focus:border-gray-900 focus:ring-4 focus:ring-gray-900/5"
+          className="w-full rounded-2xl border border-gray-200 bg-white py-3 pl-12 pr-24 text-[17px] sm:py-4 sm:text-[20px] font-medium tracking-wide text-gray-900 shadow-card outline-none placeholder:font-normal placeholder:text-gray-400 focus:border-gray-900 focus:ring-4 focus:ring-gray-900/5"
         />
         {q && (
           <button
@@ -151,7 +179,7 @@ export function DoorListView() {
       </form>
 
       {!q.trim() && (
-        <div className="mb-4 flex flex-wrap gap-1.5">
+        <div className="mt-3 grid grid-cols-3 gap-1.5 sm:flex">
           {filters.map(([value, label, n]) => (
             <button
               key={value || 'all'}
@@ -162,7 +190,7 @@ export function DoorListView() {
                 setPage(1)
               }}
               className={cn(
-                'inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium transition-colors',
+                'inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border px-2 text-[13px] sm:h-9 sm:px-3 font-medium transition-colors',
                 status === value ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50 hover:text-gray-900',
               )}
             >
@@ -171,6 +199,7 @@ export function DoorListView() {
           ))}
         </div>
       )}
+      </div>
 
       {error && (
         <div className="mb-4">
@@ -179,14 +208,21 @@ export function DoorListView() {
       )}
 
       {!data && !error ? (
-        <SkeletonRegion label="Cargando la lista" className="space-y-2">
+        <SkeletonRegion label="Cargando la lista" className="space-y-2.5">
           {['w-40', 'w-52', 'w-36', 'w-48'].map(w => (
-            <div key={w} className="flex items-center justify-between rounded-2xl border border-line bg-white px-4 py-4">
-              <div className="space-y-2">
-                <Skeleton className={cn('h-4', w)} />
-                <Skeleton className="h-3 w-24" />
+            <div key={w} className="rounded-2xl border border-line bg-white p-4 shadow-card">
+              <div className="flex items-center justify-between gap-3">
+                <div className="space-y-2">
+                  <Skeleton className={cn('h-4', w)} />
+                  <Skeleton className="h-3 w-24" />
+                </div>
+                <Skeleton className="h-11 w-24 rounded-xl" />
               </div>
-              <Skeleton className="h-10 w-28 rounded-xl" />
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {[0, 1, 2, 3].map(i => (
+                  <Skeleton key={i} className="h-8 w-full" />
+                ))}
+              </div>
             </div>
           ))}
         </SkeletonRegion>
@@ -209,46 +245,9 @@ export function DoorListView() {
           </p>
         )
       ) : (
-        <ul className={cn('divide-y divide-gray-100 overflow-hidden rounded-2xl border border-line bg-white shadow-card transition-opacity', searching && 'opacity-60')}>
+        <ul className={cn('space-y-2.5 transition-opacity', searching && 'opacity-60')}>
           {data?.attendees.map(a => (
-            <li key={a.id} className={cn('flex items-center gap-3 px-4 py-3.5', a.checked_in && 'bg-emerald-50/50')}>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[16px] font-medium text-gray-900">
-                  {a.last_name}, {a.first_name}
-                </p>
-                <p className="truncate text-[13px] text-gray-500">
-                  <span className="tabular-nums">{a.dni ? `DNI ${formatDocument(a.dni)}` : 'Sin DNI'}</span>
-                  {a.organization && ` · ${a.organization}`}
-                </p>
-              </div>
-              {a.checked_in ? (
-                <div className="flex shrink-0 items-center gap-1">
-                  <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-emerald-800">
-                    <Check size={16} strokeWidth={2.4} aria-hidden /> {enteredAt(a.checked_in_at)}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => void mark(a, false)}
-                    disabled={busyId !== null}
-                    aria-label={`Deshacer el ingreso de ${fullName(a)}`}
-                    title="Deshacer el ingreso"
-                    className="flex size-10 items-center justify-center rounded-xl text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:opacity-50"
-                  >
-                    <RotateCcw size={15} aria-hidden />
-                  </button>
-                </div>
-              ) : (
-                <Btn
-                  className="h-11 shrink-0 px-4 text-[14px]"
-                  onClick={() => void mark(a, true)}
-                  loading={busyId === a.id}
-                  disabled={busyId !== null}
-                  aria-label={`Acreditar a ${fullName(a)}`}
-                >
-                  Acreditar
-                </Btn>
-              )}
-            </li>
+            <AttendeeCard key={a.id} attendee={a} fields={fields} busy={busyId === a.id} disabled={busyId !== null} onMark={entered => void mark(a, entered)} />
           ))}
         </ul>
       )}
@@ -259,5 +258,68 @@ export function DoorListView() {
         </div>
       )}
     </div>
+  )
+}
+
+/** Una persona: nombre, DNI e ingreso arriba y, debajo, todos los datos que cargó. */
+function AttendeeCard({
+  attendee: a,
+  fields,
+  busy,
+  disabled,
+  onMark,
+}: {
+  attendee: DoorAttendee
+  fields: FormField[]
+  busy: boolean
+  disabled: boolean
+  onMark: (entered: boolean) => void
+}) {
+  // Los datos que no completó no ocupan lugar.
+  const details = fields.map(f => ({ field: f, value: answerText(f, fieldValue(a, f)) })).filter(d => d.value !== '—')
+  return (
+    <li className={cn('rounded-2xl border bg-white p-4 shadow-card', a.checked_in ? 'border-emerald-200 bg-emerald-50/40' : 'border-line')}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="break-words text-[16px] font-medium leading-snug text-gray-900">
+            {a.last_name}, {a.first_name}
+          </p>
+          <p className="mt-0.5 text-[14px] tabular-nums text-gray-600">{a.dni ? `DNI ${formatDocument(a.dni)}` : 'Sin DNI'}</p>
+        </div>
+        {a.checked_in ? (
+          <button
+            type="button"
+            onClick={() => onMark(false)}
+            disabled={disabled}
+            aria-label={`Deshacer el ingreso de ${fullName(a)}`}
+            title="Deshacer el ingreso"
+            className="-mr-1.5 -mt-1.5 flex size-11 shrink-0 items-center justify-center rounded-xl text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:opacity-50"
+          >
+            <RotateCcw size={16} aria-hidden />
+          </button>
+        ) : (
+          <Btn className="h-11 shrink-0 px-4 text-[14px]" onClick={() => onMark(true)} loading={busy} disabled={disabled} aria-label={`Acreditar a ${fullName(a)}`}>
+            Acreditar
+          </Btn>
+        )}
+      </div>
+      {a.checked_in && (
+        <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-emerald-100/70 px-2.5 py-1 text-[12.5px] font-medium text-emerald-800">
+          <Check size={14} strokeWidth={2.4} aria-hidden /> {enteredAt(a.checked_in_at)}
+        </p>
+      )}
+      {details.length > 0 && (
+        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-gray-100 pt-3 sm:grid-cols-[repeat(auto-fill,minmax(180px,1fr))]">
+          {details.map(({ field, value }) => (
+            <div key={field.key} className={cn('min-w-0', value.length > 60 ? 'col-span-full' : value.length > 20 && 'col-span-2 sm:col-span-1')}>
+              <dt className="truncate text-[12px] text-gray-500" title={field.label}>
+                {field.label}
+              </dt>
+              <dd className="whitespace-pre-line break-words text-[14px] leading-snug text-gray-900">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </li>
   )
 }

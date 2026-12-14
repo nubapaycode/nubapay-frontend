@@ -7,15 +7,8 @@ import { useAccreditationEvent } from '@/components/accreditation/AccreditationE
 import { formatDate } from '@/components/accreditation/ui'
 import { DetailSheet, SheetRow, SheetSection } from '@/components/organizer/DetailSheet'
 import { FaceAvatar } from '@/components/ui/FaceAvatar'
-import { type Attendee, type FormField, deleteAttendee, downloadAccreditationPdf, formatDocument, fullName, resendAttendeeQr } from '@/lib/accreditation'
+import { type Attendee, type FormField, answerText, deleteAttendee, downloadAccreditationPdf, formatDocument, fullName, resendAttendeeQr } from '@/lib/accreditation'
 import { cn } from '@/lib/utils'
-
-export function answerText(field: FormField, value: unknown): string {
-  if (value === undefined || value === null || value === '') return '—'
-  if (field.type === 'checkbox') return value ? 'Sí' : 'No'
-  if (Array.isArray(value)) return value.length ? value.join(', ') : '—'
-  return String(value)
-}
 
 /** Link de WhatsApp a partir del celular (solo dígitos). */
 function whatsappHref(raw: string | null): string | null {
@@ -206,7 +199,7 @@ export function AttendeeDetailSheet({
         </SheetSection>
 
         {custom.length > 0 && (
-          <SheetSection title="Respuestas del formulario">
+          <SheetSection title={custom.some(f => f.list_only) ? 'Otros datos' : 'Respuestas del formulario'}>
             <div className="divide-y divide-gray-100 rounded-xl border border-line">
               {custom.map(f => (
                 <SheetRow key={f.key} label={f.label} value={answerText(f, a.answers[f.key])} />

@@ -12,6 +12,8 @@ export type FormField = {
   required: boolean
   help?: string
   hidden?: boolean
+  /** Columna creada al importar un Excel: se ve en las listas, no se pregunta en el formulario. */
+  list_only?: boolean
   /** Campo fijo (nombre, apellido, DNI, organización, email, celular). */
   builtin?: boolean
   /** Solo `choice`. */
@@ -217,6 +219,8 @@ export type ImportResult = {
   totals: { rows: number; new: number; duplicates: number; errors: number; warnings: number }
   /** `errors` y `duplicates` no se importan; `warnings` se importan sin el dato que falla. */
   issues: { level: 'errors' | 'duplicates' | 'warnings'; row: number; name: string; message: string }[]
+  /** Columnas que no existían: se crean y se ven en la lista de asistencia. */
+  new_columns: string[]
   ignored_columns: string[]
 }
 
@@ -232,18 +236,21 @@ export async function importAttendees(id: string, file: File, dryRun: boolean): 
   )
 }
 
-/** Persona en la lista de asistencia de la puerta (sin email ni celular). */
+/** Persona en la lista de asistencia de la puerta, con todos los datos que cargó. */
 export type DoorAttendee = {
   id: string
   first_name: string
   last_name: string
   dni: string | null
   organization: string | null
+  email: string | null
+  phone: string | null
+  answers: Attendee['answers']
   checked_in: boolean
   checked_in_at: string | null
 }
 
-export type DoorPage = { attendees: DoorAttendee[]; counts: AccreditationCounts; pagination: AttendeesPage['pagination'] }
+export type DoorPage = { attendees: DoorAttendee[]; fields: FormField[]; counts: AccreditationCounts; pagination: AttendeesPage['pagination'] }
 
 export async function fetchDoorList(id: string, query: URLSearchParams): Promise<Result<DoorPage>> {
   return request(accreditationPaths.door(id, query.toString()), { headers: authHeadersJson() }, 'No se pudo cargar la lista')
@@ -353,6 +360,16 @@ export function socialHref(key: SocialKey, raw: string): string {
 export function formatDocument(dni: string | null): string {
   if (!dni) return ''
   return /^\d{7,8}$/.test(dni) ? dni.replace(/\B(?=(\d{3})+$)/g, '.') : dni
+}
+
+/** Respuesta de un campo como texto; `—` si no tiene. Las fechas van como `18/12/2026`. */
+export function answerText(field: FormField, value: unknown): string {
+  if (value === undefined || value === null || value === '') return '—'
+  if (field.type === 'checkbox') return value ? 'Sí' : 'No'
+  if (Array.isArray(value)) return value.length ? value.join(', ') : '—'
+  const text = String(value)
+  const date = (field.type === 'date' || field.list_only) && /^(\d{4})-(\d{2})-(\d{2})$/.exec(text)
+  return date ? `${date[3]}/${date[2]}/${date[1]}` : text
 }
 
 export function fullName(a: { first_name: string; last_name: string }): string {

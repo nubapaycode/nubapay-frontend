@@ -9,13 +9,14 @@ import { useAccreditationEvent } from '@/components/accreditation/AccreditationE
 import { Btn, ErrorNote, formatDate, inputClass } from '@/components/accreditation/ui'
 import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeading'
 import { ImportAttendeesDrawer } from '@/components/accreditation/ImportAttendeesDrawer'
-import { AttendeeDetailSheet, answerText } from '@/components/accreditation/AttendeeDetailSheet'
+import { AttendeeDetailSheet } from '@/components/accreditation/AttendeeDetailSheet'
 import { ORGANIZER_MOTION_CSS } from '@/components/organizer/motionStyles'
 import {
   type Attendee,
   type AttendeesPage,
   downloadAttendeesCsv,
   fetchAttendees,
+  answerText,
   formatDocument,
   fullName,
 } from '@/lib/accreditation'
@@ -90,7 +91,8 @@ export function AttendeesView() {
   const visibleCustom = fields.filter(f => !f.builtin && !f.hidden)
   const filterable = fields.filter(f => !f.hidden && (f.type === 'choice' || f.type === 'checkbox'))
   const showDni = fields.some(f => f.key === 'dni' && !f.hidden)
-  const tableColumns = visibleCustom.slice(0, showDni ? 2 : 3)
+  // Las columnas importadas se ven siempre; del formulario van las primeras (todas están en el detalle).
+  const tableColumns = [...visibleCustom.filter(f => !f.list_only).slice(0, showDni ? 2 : 3), ...visibleCustom.filter(f => f.list_only)]
   const counts = data?.counts ?? event.counts
   const total = data?.pagination.total ?? 0
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))

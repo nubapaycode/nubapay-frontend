@@ -256,7 +256,8 @@ export const ACC_DOC_ARTICLES: DocArticle<AccDocGroupKey>[] = [
     notes: [
       'Dar de baja a alguien desactiva su QR. Si quiere, puede volver a registrarse con el formulario.',
       'Si la persona dejó su celular, desde el detalle abrís un chat de WhatsApp con un toque.',
-      'En un evento sin QR aparece “Importar Excel”: descargás el modelo, completás una persona por fila (nombre, apellido y DNI son obligatorios) y, antes de importar, ves cuántas entran, cuáles están repetidas y qué filas tienen errores. No se les manda ningún email.',
+      'En un evento sin QR aparece “Importar Excel”: descargás el modelo, completás una persona por fila (nombre, apellido y DNI son obligatorios) y, antes de importar, ves cuántas entran, cuáles están repetidas qué filas tienen errores y qué columnas nuevas se crean. No se les manda ningún email.',
+      'Si tu Excel tiene otras columnas (mesa, sector, talle), se crean solas al importar y se ven en la Lista de asistencia. No se preguntan en el formulario: desde Formulario las podés renombrar, ocultar, borrar o empezar a preguntar.',
     ],
     related: ['resumen', 'formulario', 'escaner'],
   },
@@ -285,7 +286,7 @@ export const ACC_DOC_ARTICLES: DocArticle<AccDocGroupKey>[] = [
     notes: [
       'Es el mismo escáner que en un evento con venta, porque el QR de acreditación es un pedido sin cargo.',
       'Si el QR ya se usó o la persona se dio de baja, el escáner lo avisa en pantalla.',
-      'En un evento sin QR, esta sección es la Lista de asistencia: escribís el DNI (completo o una parte) o el nombre y tocás “Acreditar”. Queda registrada la hora de ingreso; si te equivocaste, la flecha de al lado lo deshace.',
+      'En un evento sin QR, esta sección es la Lista de asistencia: escribís el DNI (completo o una parte) o el nombre, ves todos los datos que cargó esa persona (los del formulario y las columnas importadas) y tocás “Acreditar”. Queda registrada la hora de ingreso; si te equivocaste, la flecha de al lado lo deshace.',
     ],
     tips: ['Para el personal y los vehículos de las empresas no hay QR: se controlan por DNI o patente en Control de acceso.'],
     related: ['asistentes', 'control'],

@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react'
 
 import { usePageTitleClass } from '@/components/organizer/PageTitleContext'
+import { cn } from '@/lib/utils'
 
 const titleStyle = {
   fontSize: '22px',
@@ -24,13 +25,18 @@ export type OrganizerToolHeadingProps = {
   /** Icono o marca previa al bloque de título (p. ej. escáner). */
   prefix?: ReactNode
   actions?: ReactNode
+  /** En mobile deja las acciones al lado del título (cuando son cortas) en vez de abajo. */
+  inline?: boolean
 }
 
-export function OrganizerToolHeading({ title, description, prefix, actions }: OrganizerToolHeadingProps) {
+export function OrganizerToolHeading({ title, description, prefix, actions, inline = false }: OrganizerToolHeadingProps) {
   const titleClass = usePageTitleClass()
   return (
     <div
-      className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"
+      className={cn(
+        'flex gap-4 sm:mb-8 sm:flex-row sm:items-start sm:justify-between',
+        inline ? 'mb-4 flex-row items-center justify-between' : 'mb-8 flex-col',
+      )}
       style={{ marginTop: '-20px' }}
     >
       <div className={`flex min-w-0 gap-3 ${prefix ? 'items-start' : ''}`}>

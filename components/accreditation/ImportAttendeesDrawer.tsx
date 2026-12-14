@@ -120,7 +120,7 @@ export function ImportAttendeesDrawer({ open, onClose, onImported }: { open: boo
         <div className="flex flex-col gap-6">
           <section>
             <h3 className="text-[13px] font-medium text-gray-900">1. Completá el modelo</h3>
-            <p className="mt-1 text-[12.5px] leading-relaxed text-gray-500">Una persona por fila, sin cambiar los títulos de la primera fila.</p>
+            <p className="mt-1 text-[12.5px] leading-relaxed text-gray-500">Una persona por fila, sin cambiar los títulos de la primera fila. Si necesitás otro dato (mesa, sector, talle), agregá una columna con su título.</p>
             <dl className="mt-3 space-y-1.5 rounded-xl border border-gray-200 bg-gray-50/70 px-4 py-3 text-[12.5px]">
               <div className="flex gap-3">
                 <dt className="w-20 shrink-0 text-gray-500">Obligatorias</dt>
@@ -130,7 +130,7 @@ export function ImportAttendeesDrawer({ open, onClose, onImported }: { open: boo
                 <dt className="w-20 shrink-0 text-gray-500">Opcionales</dt>
                 <dd className="text-gray-700">
                   Email, Celular, Organización
-                  {customCount > 0 && ` y ${customCount === 1 ? 'el campo' : `los ${customCount} campos`} de tu formulario`}
+                  {customCount > 0 && ` y ${customCount === 1 ? 'el campo' : `los ${customCount} campos`} de tu evento`}
                 </dd>
               </div>
             </dl>
@@ -191,7 +191,7 @@ export function ImportAttendeesDrawer({ open, onClose, onImported }: { open: boo
   )
 }
 
-function Preview({ result: { totals, issues, ignored_columns } }: { result: ImportResult }) {
+function Preview({ result: { totals, issues, new_columns, ignored_columns } }: { result: ImportResult }) {
   const skipped = issues.filter(i => i.level === 'errors')
   const warned = issues.filter(i => i.level === 'warnings')
   const repeated = issues.filter(i => i.level === 'duplicates')
@@ -202,10 +202,25 @@ function Preview({ result: { totals, issues, ignored_columns } }: { result: Impo
         {totals.new > 0 && <Check size={15} strokeWidth={2.4} aria-hidden />}
         {totals.new > 0 ? `Se ${totals.new === 1 ? 'va' : 'van'} a importar ${people(totals.new)}` : 'No hay nadie nuevo para importar'}
       </p>
+      {new_columns.length > 0 && (
+        <div className="rounded-xl border border-gray-200 px-3.5 py-2.5">
+          <p className="text-[13px] font-medium text-gray-900">
+            {new_columns.length === 1 ? 'Se crea 1 columna nueva' : `Se crean ${new_columns.length} columnas nuevas`}
+          </p>
+          <ul className="mt-2 flex flex-wrap gap-1.5">
+            {new_columns.map(c => (
+              <li key={c} className="max-w-full truncate rounded-md bg-gray-100 px-2 py-0.5 text-[12px] font-medium text-gray-700">
+                {c}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-[12px] text-gray-500">Se ven en la lista de asistencia. No se preguntan en el formulario.</p>
+        </div>
+      )}
       <IssueList title="No se importan" total={totals.errors} rows={skipped} tone="red" />
       <IssueList title="Se importan sin algún dato" total={totals.warnings} rows={warned} tone="amber" />
       <IssueList title="Repetidas, se saltean" total={totals.duplicates} rows={repeated} tone="gray" />
-      {ignored_columns.length > 0 && <p className="text-[12px] text-gray-500">Columnas que no se usan: {ignored_columns.join(', ')}.</p>}
+      {ignored_columns.length > 0 && <p className="text-[12px] text-gray-500">Columnas que no se usan (repetidas, sin nombre o de más): {ignored_columns.join(', ')}.</p>}
     </section>
   )
 }

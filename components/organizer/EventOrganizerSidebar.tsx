@@ -282,6 +282,28 @@ function isItemActive(pathname: string, item: NavItem) {
   return (item.matchHrefs ?? [item.href]).some(href => isRouteActive(pathname, href))
 }
 
+/**
+ * Barra inferior: dos accesos, el escáner en el medio, un acceso y "Ver más". Si falta alguno de los habituales
+ * (ej. un evento que solo vende estacionamiento no tiene Catálogo) ocupa su lugar la siguiente herramienta.
+ */
+export function splitMobileBar(items: NavItem[]): { left: NavItem[]; fab: NavItem | undefined; right: NavItem[] } {
+  const fab = items.find(i => i.mobileFab)
+  const tabs = items
+    .filter(i => i.mobileTabOrder !== undefined && !i.mobileFab)
+    .sort((a, b) => (a.mobileTabOrder ?? 0) - (b.mobileTabOrder ?? 0))
+  if (!fab) return { left: tabs, fab, right: [] }
+  const left = tabs.filter(t => (t.mobileTabOrder ?? 0) < 2)
+  const right = tabs.filter(t => (t.mobileTabOrder ?? 0) >= 2)
+  for (const extra of items) {
+    if (extra.mobileFab || extra.mobileTabOrder !== undefined || !extra.showDesktop) continue
+    if (left.length < 2) left.push(extra)
+    else if (right.length < 1) right.push(extra)
+  }
+  // "Ver más" ya ocupa un lugar a la derecha.
+  if (left.length === 0 && right.length > 0) left.push(right.shift()!)
+  return { left, fab, right }
+}
+
 const COLLAPSE_KEY = 'nubapay_sidebar_collapsed'
 const GROUPS_KEY = 'nubapay_sidebar_closed_groups'
 
@@ -402,36 +424,7 @@ export function EventOrganizerSidebar({
     [tools, workspaceMembership, modules, basePath],
   )
   const itemTabs = useMemo(() => desktopItems.map(tabsOf), [desktopItems, tabsOf])
-  const mobileTabs = useMemo(
-    () =>
-      items
-        .filter(i => i.mobileTabOrder !== undefined && !i.mobileFab)
-        .sort((a, b) => (a.mobileTabOrder ?? 0) - (b.mobileTabOrder ?? 0)),
-    [items],
-  )
-  const fabItem = useMemo(() => items.find(i => i.mobileFab), [items])
-  /** Tabs a la izquierda / derecha del FAB; el FAB solo si hay permiso de escáner. */
-  const tabsBeforeFab = useMemo(
-    () => mobileTabs.filter(t => (t.mobileTabOrder ?? 0) < 2),
-    [mobileTabs],
-  )
-  const tabsAfterFab = useMemo(
-    () => mobileTabs.filter(t => (t.mobileTabOrder ?? 0) >= 2),
-    [mobileTabs],
-  )
-  type MobileSlot =
-    | { kind: 'tab'; item: NavItem }
-    | { kind: 'fab'; item: NavItem }
-    | { kind: 'more' }
-  const mobileSlots = useMemo((): MobileSlot[] => {
-    const slots: MobileSlot[] = [
-      ...tabsBeforeFab.map(item => ({ kind: 'tab' as const, item })),
-    ]
-    if (fabItem) slots.push({ kind: 'fab', item: fabItem })
-    slots.push(...tabsAfterFab.map(item => ({ kind: 'tab' as const, item })))
-    slots.push({ kind: 'more' })
-    return slots
-  }, [tabsBeforeFab, tabsAfterFab, fabItem])
+  const mobileBar = useMemo(() => splitMobileBar(items), [items])
 
   const navRef = useRef<HTMLElement>(null)
   const itemRefs = useRef<(HTMLDivElement | null)[]>([])
@@ -711,8 +704,33 @@ export function EventOrganizerSidebar({
   }
 
   const moreOverflowActive = items.some(
-    i => i.mobileTabOrder === undefined && !i.mobileFab && isItemActive(pathname, i),
+    i => i !== mobileBar.fab && !mobileBar.left.includes(i) && !mobileBar.right.includes(i) && isItemActive(pathname, i),
   )
+
+  const renderMobileTab = (item: NavItem) => {
+    const active = isItemActive(pathname, item)
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        aria-label={item.label}
+        aria-current={active ? 'page' : undefined}
+        className="flex min-w-0 flex-1 flex-col items-center justify-center py-3 min-h-[64px]"
+        onClick={() => { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(8) }}
+      >
+        <span
+          className="flex items-center justify-center rounded-full transition-all duration-150 [&_svg]:size-5"
+          style={
+            active
+              ? { background: ORG_ACC, width: 48, height: 32, color: ORG_INK }
+              : { width: 48, height: 32, color: '#9CA3AF' }
+          }
+        >
+          {item.icon}
+        </span>
+      </Link>
+    )
+  }
 
   const title = eventTitle
 
@@ -1329,104 +1347,74 @@ export function EventOrganizerSidebar({
           }
         }}
       >
-        <div className="flex w-full items-end justify-center min-h-[68px] overflow-visible px-1 pt-1">
-          {mobileSlots.map(slot => {
-            if (slot.kind === 'fab') {
-              const fabActive = isItemActive(pathname, slot.item)
-              return (
-                <div
-                  key={`fab-${slot.item.href}`}
-                  className="relative z-10 flex min-w-0 flex-1 max-w-[5.5rem] flex-col items-center justify-end overflow-visible pb-1"
-                  style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) * 0.5 + 4px)' }}
-                >
-                  <Link
-                    href={slot.item.href}
-                    data-tour={slot.item.tourId}
-                    className="flex flex-col items-center gap-1 -mt-7 transition-colors"
-                    style={{ color: ORG_INK }}
-                    aria-label={slot.item.label}
-                    onClick={() => { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(8) }}
-                  >
-                    <span className="relative">
-                      <span
-                        className="relative flex size-[60px] shrink-0 items-center justify-center rounded-full [&_svg]:size-6 border-4 shadow-lg transition-transform active:scale-95"
-                        style={{
-                          backgroundColor: ORG_ACC,
-                          color: ORG_INK,
-                          borderColor: '#fff',
-                          boxShadow: fabActive
-                            ? `0 0 0 3px color-mix(in srgb, ${ORG_ACC} 40%, transparent), 0 4px 12px rgba(0,0,0,0.18)`
-                            : undefined,
-                        }}
-                      >
-                        {slot.item.icon}
-                      </span>
-                    </span>
-                  </Link>
-                </div>
-              )
-            }
-
-            if (slot.kind === 'more') {
-              return (
-                <button
-                  key="more"
-                  type="button"
-                  onClick={() => {
-                    if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(8)
-                    setMoreOpen(true)
-                  }}
-                  className="flex min-w-0 flex-1 max-w-[5.5rem] flex-col items-center justify-center py-3 min-h-[64px]"
-                  aria-expanded={moreOpen}
-                  aria-haspopup="dialog"
-                  aria-label="Ver más herramientas"
-                >
-                  <span className="relative flex items-center justify-center">
-                    <span
-                      className="flex items-center justify-center rounded-full transition-all duration-150 [&_svg]:size-5"
-                      style={
-                        moreOverflowActive
-                          ? { background: ORG_ACC, width: 48, height: 32, color: ORG_INK }
-                          : { width: 48, height: 32, color: '#9CA3AF' }
-                      }
-                    >
-                      {moreIcon}
-                    </span>
-                    {moreOverflowActive && (
-                      <span
-                        className="absolute top-0 right-0 size-[7px] rounded-full border border-white"
-                        style={{ backgroundColor: ORG_INK }}
-                        aria-hidden
-                      />
-                    )}
-                  </span>
-                </button>
-              )
-            }
-
-            const active = isItemActive(pathname, slot.item)
-            return (
+        {/* Dos mitades iguales: el escáner queda siempre en el centro, tenga cada lado los accesos que tenga. */}
+        <div className="mx-auto flex min-h-[68px] w-full max-w-[30rem] items-end overflow-visible px-1 pt-1">
+          <div className={mobileBar.fab ? 'flex min-w-0 flex-1' : 'contents'}>{mobileBar.left.map(renderMobileTab)}</div>
+          {mobileBar.fab && (
+            <div
+              className="relative z-10 flex w-[4.75rem] shrink-0 flex-col items-center justify-end overflow-visible pb-1"
+              style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) * 0.5 + 4px)' }}
+            >
               <Link
-                key={slot.item.href}
-                href={slot.item.href}
-                aria-label={slot.item.label}
-                aria-current={active ? 'page' : undefined}
-                className="flex min-w-0 flex-1 max-w-[5.5rem] flex-col items-center justify-center py-3 min-h-[64px]"
+                href={mobileBar.fab.href}
+                data-tour={mobileBar.fab.tourId}
+                className="flex flex-col items-center gap-1 -mt-7 transition-colors"
+                style={{ color: ORG_INK }}
+                aria-label={mobileBar.fab.label}
                 onClick={() => { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(8) }}
               >
+                <span className="relative">
+                  <span
+                    className="relative flex size-[60px] shrink-0 items-center justify-center rounded-full [&_svg]:size-6 border-4 shadow-lg transition-transform active:scale-95"
+                    style={{
+                      backgroundColor: ORG_ACC,
+                      color: ORG_INK,
+                      borderColor: '#fff',
+                      boxShadow: isItemActive(pathname, mobileBar.fab)
+                        ? `0 0 0 3px color-mix(in srgb, ${ORG_ACC} 40%, transparent), 0 4px 12px rgba(0,0,0,0.18)`
+                        : undefined,
+                    }}
+                  >
+                    {mobileBar.fab.icon}
+                  </span>
+                </span>
+              </Link>
+            </div>
+          )}
+          <div className={mobileBar.fab ? 'flex min-w-0 flex-1' : 'contents'}>
+            {mobileBar.right.map(renderMobileTab)}
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(8)
+                setMoreOpen(true)
+              }}
+              className="flex min-w-0 flex-1 flex-col items-center justify-center py-3 min-h-[64px]"
+              aria-expanded={moreOpen}
+              aria-haspopup="dialog"
+              aria-label="Ver más herramientas"
+            >
+              <span className="relative flex items-center justify-center">
                 <span
                   className="flex items-center justify-center rounded-full transition-all duration-150 [&_svg]:size-5"
                   style={
-                    active
+                    moreOverflowActive
                       ? { background: ORG_ACC, width: 48, height: 32, color: ORG_INK }
                       : { width: 48, height: 32, color: '#9CA3AF' }
                   }
                 >
-                  {slot.item.icon}
+                  {moreIcon}
                 </span>
-              </Link>
-            )
-          })}
+                {moreOverflowActive && (
+                  <span
+                    className="absolute top-0 right-0 size-[7px] rounded-full border border-white"
+                    style={{ backgroundColor: ORG_INK }}
+                    aria-hidden
+                  />
+                )}
+              </span>
+            </button>
+          </div>
         </div>
       </nav>
 

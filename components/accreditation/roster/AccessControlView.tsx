@@ -92,7 +92,8 @@ export function AccessControlView({ eventId }: { eventId: string }) {
     void api.recent().then(r => {
       if (!cancelled && r.ok) setRecent(r.data.logs)
     })
-    inputRef.current?.focus()
+    // En un celular no se enfoca solo: el teclado taparía la pantalla.
+    if (!window.matchMedia?.('(pointer: coarse)').matches) inputRef.current?.focus()
     return () => {
       cancelled = true
     }
@@ -117,6 +118,7 @@ export function AccessControlView({ eventId }: { eventId: string }) {
     <div className="mx-auto max-w-3xl">
       <OrganizerToolHeading
         title="Control de acceso"
+        inline
         actions={
           data?.today ? (
             <span className="inline-flex h-8 items-center rounded-full bg-gray-100 px-3 text-[12.5px] font-medium text-gray-600">Hoy: {formatDay(data.today)}</span>
@@ -129,18 +131,19 @@ export function AccessControlView({ eventId }: { eventId: string }) {
           e.preventDefault()
           if (q.trim().length >= 3) void search(q)
         }}
-        className="relative mb-5"
+        className="sticky top-0 z-20 -mx-4 mb-2 bg-white px-4 py-2 md:static md:mx-0 md:mb-5 md:p-0"
       >
+        <div className="relative">
         <Search size={20} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden />
         <input
           ref={inputRef}
           value={q}
           onChange={e => setQ(e.target.value)}
-          placeholder="DNI de la persona o patente del vehículo"
+          placeholder="DNI o patente"
           aria-label="DNI o patente"
           autoComplete="off"
           autoCapitalize="characters"
-          className="w-full rounded-2xl border border-gray-200 bg-white py-4 pl-12 pr-24 text-[20px] font-medium tracking-wide text-gray-900 shadow-card outline-none placeholder:font-normal placeholder:text-gray-400 focus:border-gray-900 focus:ring-4 focus:ring-gray-900/5"
+          className="w-full rounded-2xl border border-gray-200 bg-white py-3 pl-12 pr-24 text-[17px] sm:py-4 sm:text-[20px] font-medium tracking-wide text-gray-900 shadow-card outline-none placeholder:font-normal placeholder:text-gray-400 focus:border-gray-900 focus:ring-4 focus:ring-gray-900/5"
         />
         {q && (
           <button
@@ -151,6 +154,7 @@ export function AccessControlView({ eventId }: { eventId: string }) {
             Limpiar
           </button>
         )}
+        </div>
       </form>
 
       <ErrorNote>{error}</ErrorNote>
@@ -177,11 +181,13 @@ export function AccessControlView({ eventId }: { eventId: string }) {
             </div>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-3 sm:space-y-4">
+            {shown.length > 1 && <p className="text-[13px] text-gray-500 sm:hidden">{shown.length} coincidencias. Tocá una para ver sus datos.</p>}
             {shown.map(r => (
               <ResultCard
                 key={r.type === 'person' ? r.person.id : r.vehicle.id}
                 result={r}
+                collapsible={shown.length > 1}
                 today={data?.today}
                 onLogged={async () => {
                   await search(q)
@@ -204,9 +210,10 @@ export function AccessControlView({ eventId }: { eventId: string }) {
                 ) : (
                   <Ban size={16} className="shrink-0 text-red-600" aria-label="Rechazado" />
                 )}
-                <span className="min-w-0 flex-1 truncate">
-                  <span className="font-medium text-gray-900">{l.label}</span>
-                  <span className="text-gray-500"> · {[l.detail, l.contractor].filter(Boolean).join(' · ')}</span>
+                <span className="min-w-0 flex-1 sm:truncate">
+                  <span className="block truncate font-medium text-gray-900 sm:inline">{l.label}</span>
+                  <span className="hidden text-gray-500 sm:inline"> · </span>
+                  <span className="block truncate text-[12px] text-gray-500 sm:inline sm:text-[13px]">{[l.detail, l.contractor].filter(Boolean).join(' · ')}</span>
                 </span>
                 <span className="shrink-0 text-[12px] text-gray-500">{timeAgo(l.at)}</span>
               </li>
@@ -220,11 +227,14 @@ export function AccessControlView({ eventId }: { eventId: string }) {
 
 function ResultCard({
   result: r,
+  collapsible,
   today,
   onLogged,
   api,
 }: {
   result: CheckResult
+  /** Hay varios resultados: en el celular cada uno arranca plegado. */
+  collapsible: boolean
   today?: string
   onLogged: () => Promise<void>
   api: ReturnType<typeof rosterApi>
@@ -232,6 +242,8 @@ function ResultCard({
   const [busy, setBusy] = useState<'allowed' | 'denied' | null>(null)
   const [error, setError] = useState('')
   const [showDocs, setShowDocs] = useState(false)
+  const [expanded, setExpanded] = useState(false)
+  const folded = collapsible && !expanded
   const openFile = async (get: Parameters<typeof openSignedFile>[0]) => {
     const err = await openSignedFile(get)
     if (err) setError(err)
@@ -256,10 +268,32 @@ function ResultCard({
 
   return (
     <article className="overflow-hidden rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-      <div className={cn('flex items-center gap-3 border-b px-5 py-4', v.box)}>
-        {v.icon}
-        <div>
-          <p className="text-[18px] font-medium leading-tight">{v.label}</p>
+      {collapsible && (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(x => !x)}
+          className="flex w-full items-center gap-3 px-4 py-3 text-left sm:hidden"
+        >
+          <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-full border [&_svg]:size-[18px]', v.box)}>{v.icon}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[15px] font-medium text-gray-900">{r.type === 'person' ? r.person.full_name : r.vehicle.plate}</span>
+            <span className="block truncate text-[12.5px] text-gray-500">
+              {[r.type === 'person' ? `DNI ${formatDni(r.person.dni)}` : r.vehicle.brand_model, c.business_name].filter(Boolean).join(' · ')}
+            </span>
+          </span>
+          <ChevronDown size={16} className={cn('shrink-0 text-gray-400 transition-transform', expanded && 'rotate-180')} aria-hidden />
+        </button>
+      )}
+      <div className={cn('flex items-center gap-3 border-b px-4 py-3.5 sm:px-5 sm:py-4', v.box, folded && 'max-sm:hidden', collapsible && 'max-sm:border-t')}>
+        <span className="shrink-0">{v.icon}</span>
+        <div className="min-w-0">
+          <p className="text-[17px] font-medium leading-tight sm:text-[18px]">{v.label}</p>
+          {r.issues.length > 0 && (
+            <p className="mt-0.5 text-[12.5px] opacity-80 sm:hidden">
+              {r.issues.length === 1 ? '1 motivo para revisar' : `${r.issues.length} motivos para revisar`}
+            </p>
+          )}
           {r.last_access && (
             <p className="mt-0.5 flex items-center gap-1 text-[12px] opacity-80">
               <Clock size={12} aria-hidden />
@@ -270,7 +304,8 @@ function ResultCard({
         </div>
       </div>
 
-      <div className="space-y-4 p-5">
+      {/* En el celular los motivos y los botones van arriba de los datos: es lo que se usa en la puerta. */}
+      <div className={cn('flex flex-col gap-4 p-4 sm:p-5', folded && 'max-sm:hidden')}>
         {r.type === 'person' ? (
           <div className="flex items-start gap-3">
             <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-500">
@@ -294,7 +329,7 @@ function ResultCard({
           </div>
         )}
 
-        <dl className="grid gap-x-6 gap-y-3 text-[13px] sm:grid-cols-2">
+        <dl className="order-4 grid gap-x-6 gap-y-3 border-t border-gray-100 pt-4 text-[14px] sm:order-none sm:grid-cols-2 sm:border-0 sm:pt-0 sm:text-[13px]">
           <div>
             <dt className="text-gray-500">Empresa</dt>
             <dd className="font-medium text-gray-900">
@@ -344,35 +379,21 @@ function ResultCard({
         </dl>
 
         {(r.type === 'person' ? r.person.notes : r.vehicle.notes) && (
-          <p className="rounded-xl bg-gray-50 px-3.5 py-2.5 text-[13px] text-gray-700">
+          <p className="order-1 rounded-xl bg-gray-50 px-3.5 py-2.5 text-[13px] text-gray-700 sm:order-none">
             <span className="font-medium">Nota: </span>
             {r.type === 'person' ? r.person.notes : r.vehicle.notes}
           </p>
         )}
 
-        {r.issues.length > 0 && (
-          <ul className="space-y-1.5">
-            {r.issues.map(i => (
-              <li
-                key={i.text}
-                className={cn(
-                  'flex items-start gap-2 rounded-xl px-3 py-2 text-[13px]',
-                  i.level === 'block' ? 'bg-red-50 text-red-800' : 'bg-amber-50 text-amber-800',
-                )}
-              >
-                {i.level === 'block' ? <XCircle size={15} className="mt-0.5 shrink-0" aria-hidden /> : <AlertTriangle size={15} className="mt-0.5 shrink-0" aria-hidden />}
-                {i.text}
-              </li>
-            ))}
-          </ul>
-        )}
+        <IssueList issues={r.issues.filter(i => i.level === 'block')} className="order-1" />
+        <IssueList issues={r.issues.filter(i => i.level !== 'block')} className="order-3" />
 
         {r.type === 'person' && docs.length > 0 && (
-          <div>
+          <div className="order-5 sm:order-none">
             <button
               type="button"
               onClick={() => setShowDocs(s => !s)}
-              className="flex items-center gap-1 text-[13px] font-medium text-gray-500 hover:text-gray-900"
+              className="flex w-full items-center gap-1 py-1.5 text-[13px] font-medium text-gray-500 hover:text-gray-900 sm:w-auto sm:py-0"
             >
               <ChevronDown size={14} className={cn('transition-transform', showDocs && 'rotate-180')} aria-hidden />
               Documentación ({docs.filter(d => d.state === 'loaded').length}/{docs.length})
@@ -406,7 +427,7 @@ function ResultCard({
         )}
 
         {(r.files.length > 0 || r.contractor_files.length > 0) && (
-          <div className="space-y-2">
+          <div className="order-6 space-y-2 sm:order-none">
             <p className="text-[13px] font-medium text-gray-500">Archivos para revisar</p>
             <AttachmentList files={r.files} api={api} compact />
             {r.contractor_files.length > 0 && (
@@ -418,10 +439,14 @@ function ResultCard({
           </div>
         )}
 
-        <ErrorNote>{error}</ErrorNote>
-        <div className="flex flex-col gap-2 pt-1 sm:flex-row">
+        {error && (
+          <div className="order-2 sm:order-none">
+            <ErrorNote>{error}</ErrorNote>
+          </div>
+        )}
+        <div className="order-2 flex flex-col gap-2 sm:order-none sm:flex-row sm:pt-1">
           <Btn
-            className="flex-1 py-3 text-[15px]"
+            className="h-12 text-[15px] sm:h-9 sm:flex-1"
             onClick={() => void log('allowed')}
             loading={busy === 'allowed'}
             disabled={busy !== null}
@@ -429,11 +454,35 @@ function ResultCard({
           >
             <CheckCircle2 size={16} aria-hidden /> {r.verdict === 'denied' ? 'Dejar pasar igual' : 'Registrar ingreso'}
           </Btn>
-          <Btn className="flex-1 py-3 text-[15px]" variant="danger" onClick={() => void log('denied')} loading={busy === 'denied'} disabled={busy !== null}>
+          <Btn className="h-12 text-[15px] sm:h-9 sm:flex-1" variant="danger" onClick={() => void log('denied')} loading={busy === 'denied'} disabled={busy !== null}>
             <Ban size={16} aria-hidden /> No permitir ingreso
           </Btn>
         </div>
       </div>
     </article>
+  )
+}
+
+type Issue = CheckResult['issues'][number]
+
+/** Motivos de rechazo u observaciones. En el celular van juntos en un solo recuadro para que ocupen menos. */
+function IssueList({ issues, className }: { issues: Issue[]; className: string }) {
+  if (issues.length === 0) return null
+  const block = issues[0].level === 'block'
+  return (
+    <ul
+      className={cn(
+        'rounded-xl py-1.5 text-[13px] sm:order-none sm:space-y-1.5 sm:bg-transparent sm:py-0',
+        block ? 'bg-red-50 text-red-800' : 'bg-amber-50 text-amber-800',
+        className,
+      )}
+    >
+      {issues.map(i => (
+        <li key={i.text} className={cn('flex items-start gap-2 px-3 py-1 sm:rounded-xl sm:py-2', block ? 'sm:bg-red-50' : 'sm:bg-amber-50')}>
+          {block ? <XCircle size={15} className="mt-0.5 shrink-0" aria-hidden /> : <AlertTriangle size={15} className="mt-0.5 shrink-0" aria-hidden />}
+          {i.text}
+        </li>
+      ))}
+    </ul>
   )
 }

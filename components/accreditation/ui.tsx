@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 /** Piezas chicas del panel de acreditaciones (mismo lenguaje visual que el resto del panel). */
 
 export const inputClass =
-  'h-10 w-full min-w-0 rounded-xl border border-gray-200 bg-white px-3 text-[13px] text-gray-900 outline-none transition-[border-color,box-shadow] placeholder:text-gray-300 hover:border-gray-300 focus:border-gray-900 focus:ring-4 focus:ring-gray-900/5 disabled:bg-gray-50 disabled:text-gray-500'
+  'h-11 w-full min-w-0 rounded-xl border border-gray-200 bg-white px-3 text-[16px] sm:h-10 sm:text-[13px] text-gray-900 outline-none transition-[border-color,box-shadow] placeholder:text-gray-300 hover:border-gray-300 focus:border-gray-900 focus:ring-4 focus:ring-gray-900/5 disabled:bg-gray-50 disabled:text-gray-500'
 
 export function FieldLabel({ htmlFor, children, optional }: { htmlFor?: string; children: ReactNode; optional?: boolean }) {
   return (

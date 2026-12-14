@@ -126,7 +126,7 @@ export function FormBuilderView() {
       <h1 className={cn('mb-6 text-[26px] font-medium tracking-tight text-gray-900', pageTitleClass)}>Formulario</h1>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <p className="text-[13px] text-gray-500">
-          {fields.filter(f => !f.hidden).length} campos visibles · nombre, apellido{event.no_qr ? ', DNI' : ''} y email siempre se piden
+          {fields.filter(f => !f.hidden && !f.list_only).length} campos visibles · nombre, apellido{event.no_qr ? ', DNI' : ''} y email siempre se piden
         </p>
         <a
           href={`/acreditacion/${event.slug}`}
@@ -171,6 +171,7 @@ export function FormBuilderView() {
                     {meta.label}
                     {f.type === 'choice' && f.options?.length ? ` · ${f.options.length} opciones` : ''}
                     {f.builtin ? ' · campo fijo' : ''}
+                    {f.list_only ? ' · importado de Excel, solo en la lista' : ''}
                     {f.hidden ? ' · oculto' : ''}
                   </p>
                 </button>
@@ -184,8 +185,8 @@ export function FormBuilderView() {
                       type="button"
                       onClick={() => update(f.key, { hidden: !f.hidden })}
                       className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100"
-                      title={f.hidden ? 'Mostrar en el formulario' : 'Ocultar del formulario'}
-                      aria-label={f.hidden ? 'Mostrar en el formulario' : 'Ocultar del formulario'}
+                      title={visibilityLabel(f)}
+                      aria-label={visibilityLabel(f)}
                     >
                       {f.hidden ? <EyeOff size={15} aria-hidden /> : <Eye size={15} aria-hidden />}
                     </button>
@@ -261,6 +262,11 @@ export function FormBuilderView() {
   )
 }
 
+function visibilityLabel(f: FormField): string {
+  if (f.list_only) return f.hidden ? 'Mostrar en la lista' : 'Ocultar de la lista'
+  return f.hidden ? 'Mostrar en el formulario' : 'Ocultar del formulario'
+}
+
 function FieldEditor({ field, locked, onChange }: { field: FormField; locked: boolean; onChange: (p: Partial<FormField>) => void }) {
   const options = field.options ?? []
   const setOption = (i: number, value: string) => onChange({ options: options.map((o, j) => (j === i ? value : o)) })
@@ -307,7 +313,13 @@ function FieldEditor({ field, locked, onChange }: { field: FormField; locked: bo
           </label>
         </div>
       )}
-      {!locked && (
+      {field.list_only && (
+        <label className="flex items-center justify-between gap-3 rounded-xl bg-gray-50 px-3.5 py-2.5">
+          <span className="text-[13px] text-gray-700">Preguntar también en el formulario</span>
+          <Switch label="Preguntar también en el formulario" checked={false} onChange={() => onChange({ list_only: false })} />
+        </label>
+      )}
+      {!locked && !field.list_only && (
         <label className="flex items-center justify-between gap-3 rounded-xl bg-gray-50 px-3.5 py-2.5">
           <span className="text-[13px] text-gray-700">{field.type === 'checkbox' ? 'Hay que marcarla para registrarse' : 'Obligatorio'}</span>
           <Switch label="Obligatorio" checked={field.required} onChange={v => onChange({ required: v })} />

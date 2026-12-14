@@ -3,6 +3,7 @@
 import {
   Ban,
   Car,
+  ChevronLeft,
   ChevronRight,
   FileText,
   MoreHorizontal,
@@ -17,6 +18,7 @@ import {
   Paperclip,
   Info,
 } from 'lucide-react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -69,6 +71,16 @@ const card = 'rounded-2xl border border-line bg-white shadow-card'
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
   return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || '·'
+}
+
+/** Mismos días y etapas (sin importar el orden). */
+function sameDays(a: DayPhases, b: DayPhases): boolean {
+  const key = (v: DayPhases) =>
+    Object.keys(v)
+      .sort()
+      .map(d => `${d}:${[...v[d]].sort().join()}`)
+      .join('|')
+  return key(a) === key(b)
 }
 
 function docsOf(docs: { state: string }[]) {
@@ -167,6 +179,11 @@ export function ContractorDetailView({ contractorId }: { contractorId: string })
     <div className="mx-auto max-w-5xl pb-16">
       <style>{ORGANIZER_MOTION_CSS}</style>
 
+      {/* En escritorio se vuelve desde la barra superior. */}
+      <Link href={back} className="-ml-1 -mt-5 mb-3 inline-flex h-9 items-center gap-1 pr-3 text-[13px] font-medium text-gray-500 md:hidden">
+        <ChevronLeft size={16} aria-hidden /> Empresas
+      </Link>
+
       <header className="nb-rise flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 items-start gap-3.5">
           <span
@@ -176,7 +193,7 @@ export function ContractorDetailView({ contractorId }: { contractorId: string })
             {initials(c.business_name)}
           </span>
           <div className="min-w-0">
-            <h1 className={cn('truncate text-[22px] font-medium tracking-tight text-gray-900', pageTitleClass)}>{c.business_name}</h1>
+            <h1 className={cn('break-words text-[20px] font-medium leading-tight tracking-tight text-gray-900 sm:truncate sm:text-[22px] sm:leading-normal', pageTitleClass)}>{c.business_name}</h1>
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-gray-500">
               {meta.map((m, i) => (
                 <span key={m} className="inline-flex items-center gap-2">
@@ -190,7 +207,7 @@ export function ContractorDetailView({ contractorId }: { contractorId: string })
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <Btn variant="secondary" onClick={openEdit}>
+          <Btn variant="secondary" onClick={openEdit} className="max-sm:h-10 max-sm:flex-1">
             <Pencil size={14} strokeWidth={1.75} aria-hidden /> Editar datos
           </Btn>
           <MoreMenu label={`Más acciones de ${c.business_name}`}>
@@ -215,7 +232,7 @@ export function ContractorDetailView({ contractorId }: { contractorId: string })
         <ErrorNote>{error}</ErrorNote>
       </div>
 
-      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mt-5 grid grid-cols-3 gap-2 sm:gap-3 lg:grid-cols-4">
         <Stat
           icon={Users}
           label="Personal"
@@ -246,7 +263,7 @@ export function ContractorDetailView({ contractorId }: { contractorId: string })
           onClick={() => setTab('docs')}
           index={2}
         />
-        <div className={cn(card, 'nb-rise p-4')} style={{ animationDelay: '180ms' }}>
+        <div className={cn(card, 'nb-rise col-span-3 p-3.5 sm:p-4 lg:col-span-1')} style={{ animationDelay: '180ms' }}>
           <p className="text-[12px] text-gray-500">Entrada válida</p>
           <div className="mt-2">
             <DayChips value={c.day_phases} />
@@ -259,7 +276,7 @@ export function ContractorDetailView({ contractorId }: { contractorId: string })
         </div>
       </div>
 
-      <div role="tablist" aria-label="Secciones de la empresa" className="mt-8 flex gap-1 overflow-x-auto border-b border-gray-200">
+      <div role="tablist" aria-label="Secciones de la empresa" className="-mx-4 mt-6 flex gap-1 overflow-x-auto border-b border-gray-200 px-4 [scrollbar-width:none] sm:mx-0 sm:mt-8 sm:px-0 [&::-webkit-scrollbar]:hidden">
         {tabs.map(t => {
           const active = tab === t.key
           return (
@@ -270,7 +287,7 @@ export function ContractorDetailView({ contractorId }: { contractorId: string })
               aria-selected={active}
               onClick={() => setTab(t.key)}
               className={cn(
-                '-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 pb-2.5 pt-1 text-[13px] transition-colors',
+                '-mb-px flex shrink-0 items-center gap-2 border-b-2 px-2.5 pb-3 pt-1 text-[14px] sm:px-3 sm:pb-2.5 sm:text-[13px] transition-colors',
                 active ? 'border-gray-900 font-medium text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-900',
               )}
             >
@@ -352,14 +369,14 @@ function Stat({
     <button
       type="button"
       onClick={onClick}
-      className={cn(card, 'nb-rise group p-4 text-left transition-colors hover:border-gray-300')}
+      className={cn(card, 'nb-rise group min-w-0 px-2.5 py-3 text-left sm:p-4 transition-colors hover:border-gray-300')}
       style={{ animationDelay: `${index * 60}ms` }}
     >
-      <span className="flex items-center justify-between text-[12px] text-gray-500">
-        {label}
-        <Icon size={15} strokeWidth={1.75} className="text-gray-400 transition-colors group-hover:text-gray-900" aria-hidden />
+      <span className="flex items-center justify-between gap-1 text-[11px] text-gray-500 sm:text-[12px]">
+        <span className="truncate">{label}</span>
+        <Icon size={15} strokeWidth={1.75} className="hidden shrink-0 text-gray-400 sm:block transition-colors group-hover:text-gray-900" aria-hidden />
       </span>
-      <span className="mt-1.5 block text-[22px] font-medium tabular-nums tracking-tight text-gray-900">{value}</span>
+      <span className="mt-1 block text-[20px] font-medium tabular-nums sm:mt-1.5 sm:text-[22px] tracking-tight text-gray-900">{value}</span>
       {progress !== undefined && (
         <span className="mt-2 block h-1 overflow-hidden rounded-full bg-gray-100">
           <span
@@ -370,7 +387,7 @@ function Stat({
       )}
       <span
         className={cn(
-          'mt-1.5 block text-[12px]',
+          'mt-1.5 hidden text-[12px] sm:block',
           tone === 'green' ? 'text-green-700' : 'text-gray-500',
         )}
       >
@@ -464,11 +481,11 @@ function Toolbar({
           onChange={e => onSearch(e.target.value)}
           placeholder={placeholder}
           aria-label={placeholder}
-          className="h-9 w-full rounded-xl border border-gray-200 bg-white pl-9 pr-3 text-[13px] text-gray-900 outline-none placeholder:text-gray-400 focus:border-gray-900 focus:ring-4 focus:ring-gray-900/5"
+          className="h-11 w-full rounded-xl border border-gray-200 bg-white pl-9 pr-3 text-[16px] sm:h-9 sm:text-[13px] text-gray-900 outline-none placeholder:text-gray-400 focus:border-gray-900 focus:ring-4 focus:ring-gray-900/5"
         />
       </label>
-      <div className="flex flex-1 flex-wrap items-center gap-1.5">{children}</div>
-      {action}
+      {children && <div className="flex flex-wrap items-center gap-1.5 sm:flex-1">{children}</div>}
+      <div className="sm:ml-auto max-sm:[&>button]:h-11 max-sm:[&>button]:w-full">{action}</div>
     </div>
   )
 }
@@ -480,7 +497,7 @@ function Pill({ active, onClick, children }: { active: boolean; onClick: () => v
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        'inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-[12.5px] font-medium transition-colors',
+        'inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-[12.5px] sm:h-8 font-medium transition-colors',
         active ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50 hover:text-gray-900',
       )}
     >
@@ -540,12 +557,12 @@ function DetailSkeleton() {
           <Skeleton className="h-3.5 w-80" />
         </div>
       </div>
-      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mt-5 grid grid-cols-3 gap-2 sm:gap-3 lg:grid-cols-4">
         {[0, 1, 2, 3].map(i => (
-          <div key={i} className={cn(card, 'space-y-2.5 p-4')}>
-            <Skeleton className="h-3 w-20" />
+          <div key={i} className={cn(card, 'space-y-2.5 p-3 sm:p-4', i === 3 && 'col-span-3 lg:col-span-1')}>
+            <Skeleton className="h-3 w-full max-w-20" />
             <Skeleton className="h-6 w-12" />
-            <Skeleton className="h-3 w-32" />
+            <Skeleton className="hidden h-3 w-full max-w-32 sm:block" />
           </div>
         ))}
       </div>
@@ -591,7 +608,7 @@ function InfoPanel({ contractor: c, onEdit }: { contractor: Contractor; onEdit: 
   const list = (items: { label: string; value: ReactNode }[]) => (
     <dl className="divide-y divide-gray-100">
       {items.map(r => (
-        <div key={r.label} className="grid gap-1 px-5 py-3 sm:grid-cols-[200px_1fr] sm:gap-4">
+        <div key={r.label} className="grid gap-0.5 px-4 py-3 sm:gap-1 sm:px-5 sm:grid-cols-[200px_1fr] sm:gap-4">
           <dt className="text-[13px] text-gray-500">{r.label}</dt>
           <dd className="min-w-0 break-words text-[13px] text-gray-900">{r.value || <span className="text-gray-400">—</span>}</dd>
         </div>
@@ -1004,7 +1021,7 @@ function PeoplePanel({ contractor, onChanged }: { contractor: Contractor; onChan
                         <span className="min-w-0">
                           <button
                             type="button"
-                            className="block max-w-full truncate text-left text-[13px] font-medium text-gray-900 hover:underline"
+                            className="block max-w-full break-words text-left text-[15px] font-medium leading-snug text-gray-900 hover:underline md:truncate md:text-[13px]"
                             onClick={e => {
                               e.stopPropagation()
                               open(p)
@@ -1018,10 +1035,16 @@ function PeoplePanel({ contractor, onChanged }: { contractor: Contractor; onChan
                                 <Ban size={11} aria-hidden /> Bloqueado
                               </span>
                             )}
-                            <span className="truncate md:hidden">{formatDni(p.dni)}</span>
+                            <span className="truncate tabular-nums md:hidden">DNI {formatDni(p.dni)}</span>
                             {p.role && <span className="hidden truncate md:inline">{p.role}</span>}
                           </span>
                         </span>
+                      </span>
+                      {/* Celular: puesto y seguro debajo del nombre, y los días solo si no son los de la empresa. */}
+                      <span className="order-last col-span-2 space-y-1.5 pl-11 text-[12.5px] text-gray-600 md:hidden">
+                        {p.role && <span className="block break-words">{p.role}</span>}
+                        <span className="block">Seguro: {insurance || <span className="text-amber-700">sin datos</span>}</span>
+                        {!sameDays(p.day_phases, contractor.day_phases) && <DayChips value={p.day_phases} />}
                       </span>
                       <span className="hidden text-[13px] tabular-nums text-gray-700 md:block">{formatDni(p.dni)}</span>
                       <span className="hidden truncate text-[13px] md:block">
@@ -1411,7 +1434,7 @@ function VehiclesPanel({ contractor, onChanged }: { contractor: Contractor; onCh
                       </button>
                     </span>
                     <span className="min-w-0">
-                      <span className="block truncate text-[13px] text-gray-900">
+                      <span className="block break-words text-[14px] text-gray-900 md:truncate md:text-[13px]">
                         {[v.brand_model, v.color].filter(Boolean).join(' · ') || <span className="text-gray-400">Sin datos</span>}
                       </span>
                       {(v.blocked || (v.files?.length ?? 0) > 0) && (
@@ -1428,6 +1451,10 @@ function VehiclesPanel({ contractor, onChanged }: { contractor: Contractor; onCh
                           )}
                         </span>
                       )}
+                    </span>
+                    <span className="order-last col-span-3 space-y-1.5 text-[12.5px] text-gray-600 md:hidden">
+                      <span className="block">Seguro: {v.insurer || <span className="text-amber-700">sin datos</span>}</span>
+                      {!sameDays(v.day_phases, contractor.day_phases) && <DayChips value={v.day_phases} />}
                     </span>
                     <span className="flex min-w-0 items-center gap-2 justify-self-end md:justify-self-start">
                       <DocStatePill state={v.insurance_doc.state} />

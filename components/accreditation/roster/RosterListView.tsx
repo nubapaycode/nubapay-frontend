@@ -77,6 +77,7 @@ export function RosterListView() {
       <style>{ORGANIZER_MOTION_CSS}</style>
       <OrganizerToolHeading
         title="Empresas"
+        inline
         actions={
           <Btn onClick={openCreate}>
             <Plus size={15} strokeWidth={2} aria-hidden /> Nueva empresa
@@ -91,21 +92,21 @@ export function RosterListView() {
           <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden />
           <input
             type="search"
-            className="h-9 w-full rounded-xl border border-gray-200 bg-white pl-9 pr-3 text-[13px] text-gray-900 outline-none placeholder:text-gray-400 focus:border-gray-900 focus:ring-4 focus:ring-gray-900/5"
-            placeholder="Buscar por empresa, CUIT, nombre, DNI o patente"
+            className="h-11 w-full rounded-xl border border-gray-200 bg-white pl-9 pr-3 text-[16px] sm:h-9 sm:text-[13px] text-gray-900 outline-none placeholder:text-gray-400 focus:border-gray-900 focus:ring-4 focus:ring-gray-900/5"
+            placeholder="Empresa, CUIT, nombre, DNI o patente"
             aria-label="Buscar empresas"
             value={q}
             onChange={e => setQ(e.target.value)}
           />
         </label>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="grid grid-cols-[auto_1fr_auto] gap-1.5 sm:flex sm:flex-wrap">
           {(
             [
-              ['all', 'Todas'],
-              ['pending', 'Documentación pendiente'],
-              ['complete', 'Completas'],
+              ['all', 'Todas', 'Todas'],
+              ['pending', 'Documentación pendiente', 'Pendientes'],
+              ['complete', 'Completas', 'Completas'],
             ] as const
-          ).map(([key, label]) => {
+          ).map(([key, label, short]) => {
             const n = key === 'all' ? rows?.length : rows?.filter(c => (key === 'complete') === c.docs_summary.complete).length
             return (
               <button
@@ -114,13 +115,14 @@ export function RosterListView() {
                 aria-pressed={filter === key}
                 onClick={() => setFilter(key)}
                 className={cn(
-                  'inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-[12.5px] font-medium transition-colors',
+                  'inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium transition-colors sm:h-8 sm:rounded-lg sm:text-[12.5px]',
                   filter === key
                     ? 'border-gray-900 bg-gray-900 text-white'
                     : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50 hover:text-gray-900',
                 )}
               >
-                {label}
+                <span className="sm:hidden">{short}</span>
+                <span className="hidden sm:inline">{label}</span>
                 {n !== undefined && <span className="tabular-nums opacity-60">{n}</span>}
               </button>
             )
@@ -184,35 +186,36 @@ export function RosterListView() {
                 <li key={c.id} className="nb-row" style={{ animationDelay: `${Math.min(i, 12) * 25}ms` }}>
                   <Link
                     href={`${ACCREDITATION_HOME}/${event.id}/personal/${c.id}`}
-                    className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3.5 transition-colors hover:bg-gray-50 sm:px-5 md:grid-cols-[minmax(0,1fr)_150px_80px_80px_20px]"
+                    className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2.5 px-4 py-3.5 transition-colors hover:bg-gray-50 sm:px-5 md:grid-cols-[minmax(0,1fr)_150px_80px_80px_20px]"
                   >
-                    <span className="flex min-w-0 items-center gap-3">
+                    <span className="col-span-2 flex min-w-0 items-center gap-3 md:col-span-1">
                       <span
                         className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gray-100 text-[12px] font-medium text-gray-600"
                         aria-hidden
                       >
                         {initials(c.business_name)}
                       </span>
-                      <span className="min-w-0">
+                      <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-2">
-                          <span className="truncate text-[13.5px] font-medium text-gray-900">{c.business_name}</span>
+                          <span className="line-clamp-2 break-words text-[15px] font-medium leading-snug text-gray-900 md:block md:truncate md:text-[13.5px]">{c.business_name}</span>
                           {c.risk_work && (
                             <span className="shrink-0 rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700">
                               Riesgo
                             </span>
                           )}
                         </span>
-                        <span className="block truncate text-[12px] text-gray-500">
+                        <span className="mt-0.5 line-clamp-2 text-[12.5px] text-gray-500 md:mt-0 md:block md:truncate md:text-[12px]">
                           {[c.cuit && `CUIT ${c.cuit}`, c.task, KIND_LABEL[c.kind], c.gastronomic && 'Gastronomía']
                             .filter(Boolean)
                             .join(' · ')}
                         </span>
                       </span>
+                      <ChevronRight size={16} className="shrink-0 text-gray-300 md:hidden" aria-hidden />
                     </span>
-                    <span className="justify-self-end md:justify-self-start">
+                    <span className="order-last justify-self-end md:order-none md:justify-self-start">
                       <DocsMeter loaded={c.docs_summary.loaded} total={c.docs_summary.total} />
                     </span>
-                    <span className="col-span-2 flex gap-4 pl-12 text-[12px] text-gray-500 md:contents md:pl-0">
+                    <span className="flex gap-3 pl-12 text-[12.5px] text-gray-500 md:contents md:pl-0">
                       <span className="tabular-nums md:text-right md:text-[13px] md:text-gray-900">
                         {c.counts.people}
                         <span className="text-gray-500 md:hidden"> {c.counts.people === 1 ? 'persona' : 'personas'}</span>
@@ -277,7 +280,7 @@ function DocsMeter({ loaded, total }: { loaded: number; total: number }) {
   )
 }
 
-const statCard = 'nb-rise flex min-h-[124px] flex-col rounded-2xl border border-line bg-white p-4 shadow-card'
+const statCard = 'nb-rise flex flex-col rounded-2xl border border-line bg-white p-3.5 shadow-card sm:min-h-[124px] sm:p-4'
 
 /** Totales del evento. `rows` (sin búsqueda) suma los detalles que salen de la lista. */
 function RosterStats({ totals, rows }: { totals: RosterTotals; rows: Contractor[] | null }) {
@@ -286,7 +289,7 @@ function RosterStats({ totals, rows }: { totals: RosterTotals; rows: Contractor[
   const empty = rows?.filter(c => c.counts.people === 0).length
   const withPeople = rows?.filter(c => c.counts.people > 0).length
   return (
-    <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="mb-6 grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
       <style>
         {
           '@keyframes nb-ring { from { stroke-dashoffset: var(--nb-c) } } .nb-ring { animation: nb-ring 900ms cubic-bezier(0.16,1,0.3,1) 120ms both } @media (prefers-reduced-motion: reduce) { .nb-ring { animation: none } }'
@@ -294,8 +297,8 @@ function RosterStats({ totals, rows }: { totals: RosterTotals; rows: Contractor[
       </style>
       <div className={statCard}>
         <p className="text-[12px] text-gray-500">Empresas</p>
-        <AnimatedCount value={totals.contractors} className="mt-1 text-[26px] font-medium tabular-nums tracking-tight text-gray-900" />
-        <p className="mt-auto pt-3 text-[12px] text-gray-500">
+        <AnimatedCount value={totals.contractors} className="mt-1 text-[22px] font-medium sm:text-[26px] tabular-nums tracking-tight text-gray-900" />
+        <p className="mt-auto pt-1 text-[12px] sm:pt-3 text-gray-500">
           {totals.contractors === 0
             ? 'Todavía no cargaste ninguna'
             : empty
@@ -306,13 +309,15 @@ function RosterStats({ totals, rows }: { totals: RosterTotals; rows: Contractor[
 
       <div className={cn(statCard, 'flex-row items-center gap-3')} style={{ animationDelay: '60ms' }}>
         <div className="flex min-w-0 flex-1 flex-col self-stretch">
-          <p className="text-[12px] text-gray-500">Documentación completa</p>
-          <p className="mt-1 text-[26px] font-medium tabular-nums tracking-tight text-gray-900">
+          <p className="text-[12px] text-gray-500">
+            Documentación<span className="hidden sm:inline"> completa</span>
+          </p>
+          <p className="mt-1 text-[22px] font-medium sm:text-[26px] tabular-nums tracking-tight text-gray-900">
             <AnimatedCount value={totals.complete} delay={60} />
             <span className="text-gray-400"> de </span>
             <AnimatedCount value={totals.contractors} delay={60} />
           </p>
-          <p className="mt-auto pt-3 text-[12px] text-gray-500">
+          <p className="mt-auto pt-1 text-[12px] sm:pt-3 text-gray-500">
             {totals.contractors === 0
               ? '—'
               : pending
@@ -320,7 +325,9 @@ function RosterStats({ totals, rows }: { totals: RosterTotals; rows: Contractor[
                 : 'Todas al día'}
           </p>
         </div>
-        <Ring value={pct} />
+        <span className="hidden sm:block">
+          <Ring value={pct} />
+        </span>
       </div>
 
       <div className={statCard} style={{ animationDelay: '120ms' }}>
@@ -328,9 +335,9 @@ function RosterStats({ totals, rows }: { totals: RosterTotals; rows: Contractor[
         <AnimatedCount
           value={totals.people}
           delay={120}
-          className="mt-1 text-[26px] font-medium tabular-nums tracking-tight text-gray-900"
+          className="mt-1 text-[22px] font-medium sm:text-[26px] tabular-nums tracking-tight text-gray-900"
         />
-        <p className="mt-auto pt-3 text-[12px] text-gray-500">
+        <p className="mt-auto pt-1 text-[12px] sm:pt-3 text-gray-500">
           {withPeople ? `En ${fmt.format(withPeople)} ${withPeople === 1 ? 'empresa' : 'empresas'}` : 'Personas autorizadas a entrar'}
         </p>
       </div>
@@ -340,9 +347,9 @@ function RosterStats({ totals, rows }: { totals: RosterTotals; rows: Contractor[
         <AnimatedCount
           value={totals.vehicles}
           delay={180}
-          className="mt-1 text-[26px] font-medium tabular-nums tracking-tight text-gray-900"
+          className="mt-1 text-[22px] font-medium sm:text-[26px] tabular-nums tracking-tight text-gray-900"
         />
-        <p className="mt-auto pt-3 text-[12px] text-gray-500">Autorizados a entrar al predio</p>
+        <p className="mt-auto pt-1 text-[12px] sm:pt-3 text-gray-500">Autorizados a entrar al predio</p>
       </div>
     </div>
   )
