@@ -1,6 +1,7 @@
 import { PICKUP_POINTS_ENABLED } from '@/lib/features'
 import type { OrganizerStaffTools, StaffMembership } from '@/lib/authSession'
-import { hasModule, type ModuleKey } from '@/lib/modules'
+import { ACCREDITATION_HOME, hasModule, type ModuleKey } from '@/lib/modules'
+import type { OrganizerEventRow } from '@/lib/types/organizer'
 
 export const ORGANIZER_FULL_TOOLS: OrganizerStaffTools = {
   dashboard: true,
@@ -91,4 +92,14 @@ export function firstAllowedWorkspaceSegment(
     return segment
   }
   return 'mis-eventos'
+}
+
+/** Adónde se entra a un evento de "Mis eventos": la primera sección permitida o, si es de acreditación, su panel. */
+export function eventPanelHref(event: OrganizerEventRow, staffMemberships: StaffMembership[] | undefined): string {
+  // Ese panel lleva a cada integrante a la primera sección que tiene habilitada.
+  if (event.is_accreditation) return `${ACCREDITATION_HOME}/${event.id}`
+  const membership = event.membership === 'staff' ? 'staff' : 'owner'
+  // `event.tools` trae el rol efectivo: el del evento o, en un evento de estacionamiento, el heredado del base.
+  const tools = workspaceToolsForEvent(membership, event.id, staffMemberships, event.tools)
+  return `/eventos/${event.id}/${firstAllowedWorkspaceSegment(tools, event.modules)}`
 }

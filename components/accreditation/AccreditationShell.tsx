@@ -9,8 +9,8 @@ import { publicUrl } from '@/components/accreditation/ui'
 import { TopBarShowsPageProvider } from '@/components/organizer/PageTitleContext'
 
 import { EventOrganizerSidebar, type NavItem } from '@/components/organizer/EventOrganizerSidebar'
-import { clearAuthSession, type OrganizerStaffTools } from '@/lib/authSession'
-import { ACCREDITATION_HOME } from '@/lib/modules'
+import { clearAuthSession, getAuthUser, type OrganizerStaffTools } from '@/lib/authSession'
+import { ACCREDITATION_HOME, hasEventsOutsidePanel } from '@/lib/modules'
 import { ORGANIZER_FULL_TOOLS } from '@/lib/organizerStaffTools'
 
 const icon = (Icon: typeof CalendarDays, size = 16) => <Icon size={size} strokeWidth={1.75} aria-hidden />
@@ -202,8 +202,19 @@ export function AccreditationShell({
         workspaceMembership="owner"
         tools={ORGANIZER_FULL_TOOLS}
         navItemsOverride={nav}
-        switcher={isStaff ? { href: '/panel', caption: 'Acreditación', hint: 'Ver mis eventos' } : { href: ACCREDITATION_HOME, caption: 'Acreditaciones', hint: 'Ver todos los eventos' }}
-        backLink={isStaff ? { href: '/panel', label: 'Mis eventos' } : undefined}
+        // A la lista y no a `/panel`: ese abre el primer evento, que puede ser este mismo.
+        switcher={
+          isStaff
+            ? { href: '/eventos', caption: 'Acreditación', hint: 'Ver mis eventos' }
+            : { href: ACCREDITATION_HOME, caption: 'Acreditaciones', hint: 'Ver todos los eventos', mobileLabel: eventId ? 'Acreditaciones' : undefined }
+        }
+        backLink={
+          isStaff
+            ? { href: '/eventos', label: 'Mis eventos' }
+            : hasEventsOutsidePanel(getAuthUser(), 'accreditation')
+              ? { href: '/eventos', label: 'Otros eventos' }
+              : undefined
+        }
         accountHref={null}
         showSearch={false}
         groupLabels={{ principal: 'Operación', ajustes: 'Configuración' }}

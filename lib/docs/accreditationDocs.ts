@@ -256,6 +256,9 @@ export const ACC_DOC_ARTICLES: DocArticle<AccDocGroupKey>[] = [
     notes: [
       'Dar de baja a alguien desactiva su QR. Si quiere, puede volver a registrarse con el formulario.',
       'Si la persona dejó su celular, desde el detalle abrís un chat de WhatsApp con un toque.',
+      'Con “Agregar asistente” cargás a una persona a mano, con los campos de tu evento. Solo el nombre y el apellido son obligatorios y, si le ponés un email, elegís si le llega el QR o la confirmación.',
+      '¿Te falta un dato, como mesa o sector? Al agregar a la persona tocá “Agregar dato”: queda como campo del evento y no se pregunta en el formulario.',
+      'En la tabla solo ves las columnas que alguien tiene cargadas.',
       'En un evento sin QR aparece “Importar Excel”: descargás el modelo, completás una persona por fila (solo nombre y apellido son obligatorios) y, antes de importar, ves cuántas entran, cuáles están repetidas, qué filas tienen errores y qué columnas nuevas se crean. No se les manda ningún email.',
       'Si tu Excel tiene otras columnas (mesa, sector, talle), se crean solas al importar y se ven en la Lista de asistencia. No se preguntan en el formulario: desde Formulario las podés renombrar, ocultar, borrar o empezar a preguntar.',
     ],

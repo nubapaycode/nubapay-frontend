@@ -1,6 +1,6 @@
 'use client'
 
-import { Check, ChevronRight, Download, FileUp, Search, X } from 'lucide-react'
+import { Check, ChevronRight, Download, FileUp, Search, UserPlus, X } from 'lucide-react'
 import { type CSSProperties, useEffect, useMemo, useState } from 'react'
 
 import { AnimatedCount } from '@/components/organizer/dashboard/AnimatedNumber'
@@ -8,6 +8,7 @@ import { AnimatedCount } from '@/components/organizer/dashboard/AnimatedNumber'
 import { useAccreditationEvent } from '@/components/accreditation/AccreditationEventContext'
 import { Btn, ErrorNote, formatDate, inputClass } from '@/components/accreditation/ui'
 import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeading'
+import { AddAttendeeDrawer } from '@/components/accreditation/AddAttendeeDrawer'
 import { ImportAttendeesDrawer } from '@/components/accreditation/ImportAttendeesDrawer'
 import { AttendeeDetailSheet } from '@/components/accreditation/AttendeeDetailSheet'
 import { ORGANIZER_MOTION_CSS } from '@/components/organizer/motionStyles'
@@ -43,6 +44,7 @@ export function AttendeesView() {
   const [selected, setSelected] = useState<Attendee | null>(null)
   const [exporting, setExporting] = useState(false)
   const [importing, setImporting] = useState(false)
+  const [adding, setAdding] = useState(false)
   const [reloadTick, setReloadTick] = useState(0)
 
   useEffect(() => {
@@ -88,11 +90,16 @@ export function AttendeesView() {
   }
 
   const fields = data?.fields ?? event.config?.fields ?? []
-  const visibleCustom = fields.filter(f => !f.builtin && !f.hidden)
+  // Una columna que nadie tiene cargada no se muestra.
+  const filled = data?.filled_fields
+  const hasData = (key: string) => !filled || filled.includes(key)
+  const visibleCustom = fields.filter(f => !f.builtin && !f.hidden && hasData(f.key))
   const filterable = fields.filter(f => !f.hidden && (f.type === 'choice' || f.type === 'checkbox'))
   const showDni = event.no_qr || fields.some(f => f.key === 'dni' && !f.hidden)
+  const showDniColumn = showDni && hasData('dni')
+  const showOrganization = hasData('organization')
   // Las columnas importadas se ven siempre; del formulario van las primeras (todas están en el detalle).
-  const tableColumns = [...visibleCustom.filter(f => !f.list_only).slice(0, showDni ? 2 : 3), ...visibleCustom.filter(f => f.list_only)]
+  const tableColumns = [...visibleCustom.filter(f => !f.list_only).slice(0, showDniColumn ? 2 : 3), ...visibleCustom.filter(f => f.list_only)]
   const counts = data?.counts ?? event.counts
   const total = data?.pagination.total ?? 0
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
@@ -116,10 +123,13 @@ export function AttendeesView() {
               <Download size={14} strokeWidth={1.75} aria-hidden /> Exportar CSV
             </Btn>
             {event.no_qr && (
-              <Btn onClick={() => setImporting(true)}>
+              <Btn variant="secondary" onClick={() => setImporting(true)}>
                 <FileUp size={14} strokeWidth={1.75} aria-hidden /> Importar Excel
               </Btn>
             )}
+            <Btn onClick={() => setAdding(true)}>
+              <UserPlus size={14} strokeWidth={1.75} aria-hidden /> Agregar asistente
+            </Btn>
           </div>
         }
       />
@@ -201,8 +211,8 @@ export function AttendeesView() {
             <thead className="border-b border-gray-100 text-[12px] font-medium text-gray-500">
               <tr>
                 <th className="px-4 py-3">Asistente</th>
-                {showDni && <th className="px-4 py-3">DNI</th>}
-                <th className="px-4 py-3">Organización</th>
+                {showDniColumn && <th className="px-4 py-3">DNI</th>}
+                {showOrganization && <th className="px-4 py-3">Organización</th>}
                 {tableColumns.map(f => (
                   <th key={f.key} className="max-w-[180px] truncate px-4 py-3">{f.label}</th>
                 ))}
@@ -233,8 +243,8 @@ export function AttendeesView() {
                       </div>
                     </div>
                   </td>
-                  {showDni && <td className="whitespace-nowrap px-4 py-3 tabular-nums text-gray-700">{formatDocument(a.dni) || '—'}</td>}
-                  <td className="px-4 py-3 text-gray-700">{a.organization || '—'}</td>
+                  {showDniColumn && <td className="whitespace-nowrap px-4 py-3 tabular-nums text-gray-700">{formatDocument(a.dni) || '—'}</td>}
+                  {showOrganization && <td className="px-4 py-3 text-gray-700">{a.organization || '—'}</td>}
                   {tableColumns.map(f => (
                     <td key={f.key} className="max-w-[180px] truncate px-4 py-3 text-gray-700">{answerText(f, a.answers[f.key])}</td>
                   ))}
@@ -274,7 +284,7 @@ export function AttendeesView() {
         )}
         {data && data.attendees.length === 0 && (
           <p className="px-4 py-12 text-center text-[13px] text-gray-500">
-            {debouncedQ || activeFilters ? 'Nadie coincide con la búsqueda.' : event.no_qr ? 'Todavía no hay nadie. Compartí el link del formulario o importá tu lista desde un Excel.' : 'Todavía no se registró nadie. Compartí el link del formulario.'}
+            {debouncedQ || activeFilters ? 'Nadie coincide con la búsqueda.' : event.no_qr ? 'Todavía no hay nadie. Compartí el link del formulario, importá tu lista desde un Excel o agregá a alguien a mano.' : 'Todavía no se registró nadie. Compartí el link del formulario o agregá a alguien a mano.'}
           </p>
         )}
       </div>
@@ -285,6 +295,16 @@ export function AttendeesView() {
           <PaginationBar page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
         </div>
       )}
+
+      <AddAttendeeDrawer
+        open={adding}
+        onClose={() => setAdding(false)}
+        onAdded={() => {
+          setPage(1)
+          setReloadTick(t => t + 1)
+          void reload()
+        }}
+      />
 
       <ImportAttendeesDrawer
         open={importing}

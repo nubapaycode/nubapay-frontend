@@ -101,6 +101,8 @@ export type AttendeesPage = {
   attendees: Attendee[]
   counts: AccreditationCounts
   fields: FormField[]
+  /** Campos con algún dato en todo el evento: las columnas vacías no se muestran. */
+  filled_fields?: string[]
   pagination: { page: number; page_size: number; total: number; total_pages?: number }
 }
 
@@ -191,6 +193,19 @@ export async function fetchAccreditationSummary(id: string): Promise<Result<Accr
 
 export async function fetchAttendees(id: string, query: URLSearchParams): Promise<Result<AttendeesPage>> {
   return request(accreditationPaths.attendees(id, query.toString()), { headers: authHeadersJson() }, 'No se pudo cargar la lista')
+}
+
+/** Agrega una persona a mano. `extra` son datos que el evento no tenía. `code: 'same_name'` pide repetir con `confirm`. */
+export async function createAttendee(
+  id: string,
+  body: { answers: Record<string, AnswerValue>; extra: { label: string; value: string }[]; send_email: boolean; confirm: boolean },
+): Promise<Result<Attendee>> {
+  const r = await request<{ attendee: Attendee }>(
+    accreditationPaths.attendees(id),
+    { method: 'POST', headers: authHeadersJson(), body: JSON.stringify(body) },
+    'No se pudo agregar a la persona',
+  )
+  return r.ok ? { ok: true, data: r.data.attendee } : r
 }
 
 export async function resendAttendeeQr(id: string, registrationId: string): Promise<Result<{ ok: true }>> {

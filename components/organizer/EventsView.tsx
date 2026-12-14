@@ -1,7 +1,7 @@
 'use client'
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
-import { CalendarDays, CircleCheck, Eye, EyeOff, History, MoreHorizontal, Plus, RotateCcw, Trash2 } from 'lucide-react'
+import { ArrowRight, CalendarDays, CircleCheck, Eye, EyeOff, History, MoreHorizontal, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
@@ -22,7 +22,8 @@ import { authHeadersJson, getAuthUser } from '@/lib/authSession'
 import { browserFetch } from '@/lib/browserFetch'
 import { parseApiDate } from '@/lib/dateTime'
 import { organizerAccentFilledButtonStyle } from '@/lib/organizerAccentCss'
-import { firstAllowedWorkspaceSegment, workspaceToolsForEvent } from '@/lib/organizerStaffTools'
+import { accountPanels } from '@/lib/modules'
+import { eventPanelHref } from '@/lib/organizerStaffTools'
 import type { OrganizerEventRow } from '@/lib/types/organizer'
 import { cn, formatPrice } from '@/lib/utils'
 
@@ -230,6 +231,9 @@ function EventRow({
               <span className="truncate text-[13.5px] font-medium text-gray-900">{event.name}</span>
               {current && (
                 <span className="shrink-0 rounded-md bg-gray-900 px-1.5 py-px text-[10.5px] font-medium text-white">Estás acá</span>
+              )}
+              {event.is_accreditation && (
+                <span className="shrink-0 rounded-md bg-gray-100 px-1.5 py-px text-[10.5px] font-medium text-gray-600">Acreditación</span>
               )}
               {event.membership === 'staff' && (
                 <span className="shrink-0 rounded-md bg-gray-100 px-1.5 py-px text-[10.5px] font-medium text-gray-600">Equipo</span>
@@ -466,6 +470,8 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [listError, setListError] = useState('')
   const [canCreateEvents, setCanCreateEvents] = useState(true)
+  /** Paneles propios de la cuenta (estacionamiento, acreditaciones): sus eventos no están en esta lista. */
+  const [panels, setPanels] = useState<{ href: string; label: string }[]>([])
   const [eventToDelete, setEventToDelete] = useState<OrganizerEventRow | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState('')
@@ -521,6 +527,7 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- el rol se lee del almacenamiento local recién en el cliente
     setCanCreateEvents(getAuthUser()?.role !== 'ORGANIZER_STAFF')
+    setPanels(accountPanels(getAuthUser()))
   }, [])
 
   const handleDelete = async (id: string) => {
@@ -611,13 +618,6 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
     setDeleteError('')
   }
 
-  const eventPanelHref = (event: OrganizerEventRow) => {
-    const membership = event.membership === 'staff' ? 'staff' : 'owner'
-    // `event.tools` trae el rol efectivo: el del evento o, en un evento de estacionamiento, el heredado del base.
-    const tools = workspaceToolsForEvent(membership, event.id, getAuthUser()?.staff_memberships, event.tools)
-    return `/eventos/${event.id}/${firstAllowedWorkspaceSegment(tools)}`
-  }
-
   const visibleTotal = view === 'main' ? listPagination.total : null
   const showTabs = hiddenCount > 0 || pastCount > 0 || view !== 'main'
   const showNewButton = canCreateEvents && view === 'main' && (loading || listPagination.total > 0 || hiddenCount > 0 || pastCount > 0)
@@ -639,6 +639,21 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
       )}
 
       <h1 className={cn('mb-5 text-[26px] font-medium tracking-tight text-gray-900', embedded && pageTitleClass)}>Mis eventos</h1>
+
+      {panels.length > 0 && (
+        <nav aria-label="Otros paneles" className="-mt-2 mb-5 flex flex-wrap gap-2">
+          {panels.map(p => (
+            <Link
+              key={p.href}
+              href={p.href}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 text-[13px] font-medium text-gray-700 transition-colors hover:bg-gray-50 hover:text-gray-900"
+            >
+              {p.label}
+              <ArrowRight size={14} strokeWidth={1.75} className="text-gray-400" aria-hidden />
+            </Link>
+          ))}
+        </nav>
+      )}
 
       {/* Pestañas (solo si hay ocultos) y el botón de nuevo evento */}
       <div className={cn('mb-5 flex items-end justify-between gap-3', showTabs && 'border-b border-gray-200')}>
@@ -766,7 +781,7 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
                   key={event.id}
                   event={event}
                   index={i}
-                  href={eventPanelHref(event)}
+                  href={eventPanelHref(event, getAuthUser()?.staff_memberships)}
                   current={event.id === currentEventId}
                   hiddenList={showHidden}
                   busy={togglingId === event.id}

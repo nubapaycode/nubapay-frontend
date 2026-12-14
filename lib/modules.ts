@@ -53,6 +53,28 @@ export function hasAccreditation(user: { modules?: readonly string[] | null } | 
   return !!user && hasModule(user.modules, 'accreditation')
 }
 
+type PanelUser = { modules?: readonly string[] | null; staff_memberships?: readonly unknown[] | null }
+
+/**
+ * Los paneles globales (estacionamiento, acreditaciones) solo listan sus propios eventos. Quien además está en el
+ * equipo de otro evento, o puede tener eventos comunes, necesita llegar a "Mis eventos" desde ahí.
+ */
+export function hasEventsOutsidePanel(user: PanelUser | null | undefined, panel: 'parking' | 'accreditation'): boolean {
+  if (!user) return false
+  if ((user.staff_memberships?.length ?? 0) > 0) return true
+  // Los eventos del estacionamiento ya están en su panel: solo le falta el otro.
+  if (panel === 'parking') return hasAccreditation(user)
+  return isParkingOwner(user) || EVENT_MODULES.some(m => hasModule(user.modules, m.key))
+}
+
+/** Paneles globales de la cuenta, para volver a ellos desde "Mis eventos". */
+export function accountPanels(user: PanelUser | null | undefined): { href: string; label: string }[] {
+  return [
+    ...(isParkingOwner(user) ? [{ href: PARKING_OWNER_HOME, label: 'Estacionamiento' }] : []),
+    ...(hasAccreditation(user) ? [{ href: ACCREDITATION_HOME, label: 'Acreditaciones' }] : []),
+  ]
+}
+
 /** Adónde va la cuenta al entrar: el panel global que tenga (estacionamiento primero) o `/panel`. */
 export function accountHome(user: { modules?: readonly string[] | null } | null | undefined): string {
   if (isParkingOwner(user)) return PARKING_OWNER_HOME

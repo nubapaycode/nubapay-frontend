@@ -8,7 +8,7 @@ import { EventOrganizerSidebar, type NavItem } from '@/components/organizer/Even
 import { KeyboardShortcutsDialog } from '@/components/organizer/KeyboardShortcutsDialog'
 import { useParkingOwnerAccount } from '@/components/parkingOwner/ParkingOwnerAccountContext'
 import { clearAuthSession, getAuthUser } from '@/lib/authSession'
-import { PARKING_OWNER_HOME, hasModule } from '@/lib/modules'
+import { PARKING_OWNER_HOME, hasEventsOutsidePanel, hasModule } from '@/lib/modules'
 import { ORGANIZER_FULL_TOOLS } from '@/lib/organizerStaffTools'
 
 const icon = (Icon: typeof CalendarDays, size = 16) => <Icon size={size} strokeWidth={1.75} aria-hidden />
@@ -55,6 +55,7 @@ export function ParkingOwnerShell({ children }: { children: React.ReactNode }) {
         tools={ORGANIZER_FULL_TOOLS}
         navItemsOverride={nav}
         switcher={{ href: `${PARKING_OWNER_HOME}/configuracion`, caption: 'Estacionamiento', hint: 'Configurar el estacionamiento' }}
+        backLink={hasEventsOutsidePanel(getAuthUser(), 'parking') ? { href: '/eventos', label: 'Otros eventos' } : undefined}
         paymentsHref={`${PARKING_OWNER_HOME}/cobros/metodos-pago`}
         accountHref={null}
         showSearch={false}

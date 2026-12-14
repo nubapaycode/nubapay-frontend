@@ -327,7 +327,7 @@ type Props = {
    */
   navItemsOverride?: NavItem[]
   /** Tarjeta de arriba (por defecto "Evento · Cambiar de evento" → `mis-eventos`). */
-  switcher?: { href: string; caption: string; hint: string }
+  switcher?: { href: string; caption: string; hint: string; /** Cómo se llama en el menú del celular (sin esto no va). */ mobileLabel?: string }
   /** Destino de "Conectar pagos" (por defecto, los métodos de pago del evento). */
   paymentsHref?: string
   /** Destino de "Mi cuenta"; `null` lo oculta. */
@@ -1479,6 +1479,19 @@ export function EventOrganizerSidebar({
                     >
                       <span className="text-gray-400"><ArrowLeft size={16} strokeWidth={2} aria-hidden /></span>
                       {backLink.label}
+                    </Link>
+                  </li>
+                )}
+                {/* La tarjeta para cambiar de evento solo está en la barra de escritorio. */}
+                {(!switcher || switcher.mobileLabel) && (
+                  <li className="mb-1 border-b border-gray-100 pb-1">
+                    <Link
+                      href={switcher?.href ?? `${basePath}/mis-eventos`}
+                      onClick={() => { setMoreOpen(false); setSheetDragY(0) }}
+                      className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                    >
+                      <span className="text-gray-400"><LayoutGrid size={16} strokeWidth={1.75} aria-hidden /></span>
+                      {switcher?.mobileLabel ?? 'Mis eventos'}
                     </Link>
                   </li>
                 )}
