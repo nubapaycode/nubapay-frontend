@@ -5,14 +5,17 @@ import { SelectField } from '@/components/ui/SelectField'
 import { Check, Gift, Minus, Plus } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 
+import { CourtesyProductPicker } from '@/components/organizer/courtesies/CourtesyProductPicker'
 import { DrawerField, fieldClass } from '@/components/organizer/catalog/CatalogDrawerParts'
 import { FormDrawer, drawerCancelClass, drawerPrimaryClass } from '@/components/organizer/FormDrawer'
 import {
   type Courtesy,
   type CourtesyBatch,
   type CourtesyKind,
+  type CourtesyProduct,
   createCourtesy,
   createCourtesyBatch,
+  fetchCourtesyProducts,
 } from '@/lib/courtesies'
 import { organizerAccentFilledButtonStyle } from '@/lib/organizerAccentCss'
 import { fetchTickets, type WorkspaceTicket } from '@/lib/organizerWorkspace'
@@ -109,6 +112,11 @@ export function CourtesyFormDrawer({
   const [targetEventId, setTargetEventId] = useState(events ? '' : eventId)
   const [types, setTypes] = useState<WorkspaceTicket[] | null>(null)
   const [ticketId, setTicketId] = useState('')
+  /** Catálogo (solo si se regalan productos): en un lote se elige uno; a nombre, varios con su cantidad. */
+  const [products, setProducts] = useState<CourtesyProduct[] | null>(null)
+  const [productId, setProductId] = useState('')
+  const [productQty, setProductQty] = useState<Record<string, number>>({})
+  const [productsToken, setProductsToken] = useState(0)
   const [lots, setLots] = useState<ParkingLot[]>([])
   const [lotId, setLotId] = useState('')
   const [person, setPerson] = useState(EMPTY_PERSON)
@@ -132,7 +140,7 @@ export function CourtesyFormDrawer({
 
   // Tipos del evento elegido (en parking incluye los heredados del estacionamiento).
   useEffect(() => {
-    if (!kind || !targetEventId) return
+    if (!kind || kind === 'product' || !targetEventId) return
     let cancelled = false
     void fetchTickets(targetEventId, kind).then(r => {
       if (cancelled) return
@@ -144,6 +152,21 @@ export function CourtesyFormDrawer({
       cancelled = true
     }
   }, [kind, targetEventId])
+
+  // Productos del evento elegido (con los heredados del estacionamiento). Se recargan después de generar: cambia
+  // lo que queda de los que tienen tope de venta.
+  useEffect(() => {
+    if (kind !== 'product' || !targetEventId) return
+    let cancelled = false
+    void fetchCourtesyProducts(targetEventId).then(r => {
+      if (cancelled) return
+      setProducts(r.ok ? r.data : [])
+      if (!r.ok) setError({ message: r.error })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [kind, targetEventId, productsToken])
 
   // Playas del estacionamiento del evento (vacío si el evento no es de un estacionamiento).
   useEffect(() => {
@@ -162,6 +185,9 @@ export function CourtesyFormDrawer({
   }, [targetEventId, eventId, events])
 
   const isParking = kind === 'parking'
+  const isProduct = kind === 'product'
+  const chosenProducts = Object.entries(productQty).map(([product_id, quantity]) => ({ product_id, quantity }))
+  const ready = !isProduct ? Boolean(ticketId) : mode === 'batch' ? Boolean(productId) : chosenProducts.length > 0
   const showLots = isParking && lots.length > 0
   const clearFeedback = () => {
     setError(null)
@@ -174,19 +200,21 @@ export function CourtesyFormDrawer({
   }
 
   const submitPerson = async () => {
-    if (!kind || !targetEventId || !ticketId || saving) return
+    if (!kind || !targetEventId || !ready || saving) return
     setSaving(true)
     clearFeedback()
     const r = await createCourtesy(targetEventId, {
       kind,
-      ticket_id: ticketId,
+      ...(isProduct ? { items: chosenProducts } : { ticket_id: ticketId }),
       customer_name: person.name.trim(),
       customer_email: person.email.trim(),
       customer_phone: person.phone.trim() || undefined,
       ...(showLots && lotId ? { parking_lot_id: lotId } : {}),
       ...(isParking
         ? { vehicle_plate: person.plate.trim(), customer_dni: person.dni.trim() }
-        : { quantity: Number(person.quantity) || 1 }),
+        : isProduct
+          ? {}
+          : { quantity: Number(person.quantity) || 1 }),
     })
     setSaving(false)
     if (!r.ok) {
@@ -195,12 +223,14 @@ export function CourtesyFormDrawer({
     }
     setSent(r.data)
     setPerson(EMPTY_PERSON)
+    setProductQty({})
+    setProductsToken(n => n + 1)
     onCreated({ courtesy: r.data })
   }
 
   const submitBatch = async () => {
     const quantity = Math.floor(Number(batchQty))
-    if (!kind || !targetEventId || !ticketId || saving) return
+    if (!kind || !targetEventId || !ready || saving) return
     if (!(quantity >= 1 && quantity <= MAX_BATCH)) {
       setError({ message: `La cantidad va de 1 a ${MAX_BATCH}`, field: 'quantity' })
       return
@@ -219,7 +249,7 @@ export function CourtesyFormDrawer({
     clearFeedback()
     const r = await createCourtesyBatch(targetEventId, {
       kind,
-      ticket_id: ticketId,
+      ...(isProduct ? { product_id: productId } : { ticket_id: ticketId }),
       quantity,
       label: batchLabel.trim() || undefined,
       ...(validFrom ? { valid_from: validFrom } : {}),
@@ -233,6 +263,7 @@ export function CourtesyFormDrawer({
     }
     setSentBatch(r.data)
     setBatchLabel('')
+    setProductsToken(n => n + 1)
     onCreated({ batch: r.data })
   }
 
@@ -242,7 +273,7 @@ export function CourtesyFormDrawer({
     mode === 'batch'
       ? ['quantity', 'label', 'valid_from', 'valid_until', ...(showLots ? ['parking_lot_id'] : [])]
       : [
-          'quantity',
+          isProduct ? 'items' : 'quantity',
           'customer_name',
           'customer_email',
           'customer_phone',
@@ -285,7 +316,7 @@ export function CourtesyFormDrawer({
           <button
             type="submit"
             form="courtesy-form"
-            disabled={saving || !targetEventId || !ticketId}
+            disabled={saving || !targetEventId || !ready}
             style={organizerAccentFilledButtonStyle()}
             className={drawerPrimaryClass}
           >
@@ -303,8 +334,8 @@ export function CourtesyFormDrawer({
         }}
         className="space-y-6"
       >
-        {/* Qué se regala */}
-        <fieldset className="space-y-4">
+        {/* Qué se regala. `min-w-0`: un fieldset no se achica solo y un nombre largo ensancharía el drawer. */}
+        <fieldset className="min-w-0 space-y-4">
           <legend className="sr-only">Qué se regala</legend>
           <p className="text-[12px] font-medium text-gray-500" aria-hidden>Qué se regala</p>
 
@@ -318,6 +349,9 @@ export function CourtesyFormDrawer({
                 onChange={v => {
                   setTargetEventId(v)
                   setTypes(null)
+                  setProducts(null)
+                  setProductId('')
+                  setProductQty({})
                   clearFeedback()
                 }}
               />
@@ -325,7 +359,7 @@ export function CourtesyFormDrawer({
           )}
 
           {kinds.length > 1 && (
-            <div className="grid grid-cols-2 gap-1 rounded-xl bg-gray-100 p-1" role="radiogroup" aria-label="Tipo de cortesía">
+            <div className="grid auto-cols-fr grid-flow-col gap-1 rounded-xl bg-gray-100 p-1" role="radiogroup" aria-label="Tipo de cortesía">
               {kinds.map(k => (
                 <button
                   key={k.key}
@@ -365,16 +399,43 @@ export function CourtesyFormDrawer({
 
           <div>
             <p id="courtesy-type-label" className="mb-1.5 text-[12px] font-medium text-gray-700">
-              {isParking ? 'Tipo de vehículo' : 'Tipo de entrada'}
+              {isProduct ? (mode === 'batch' ? 'Producto (uno por QR)' : 'Productos') : isParking ? 'Tipo de vehículo' : 'Tipo de entrada'}
             </p>
             {!targetEventId ? (
               <p className="text-[13px] text-gray-400">Primero elegí el evento.</p>
-            ) : !types ? (
+            ) : !(isProduct ? products : types) ? (
               <div className="flex gap-2" aria-busy="true">
                 <div className="h-9 w-20 animate-pulse rounded-lg bg-gray-100" />
                 <div className="h-9 w-24 animate-pulse rounded-lg bg-gray-100" />
               </div>
-            ) : types.length === 0 ? (
+            ) : isProduct && products ? (
+              products.length === 0 ? (
+                <p className="text-[13px] text-gray-500">Este evento no tiene productos en el catálogo.</p>
+              ) : mode === 'batch' ? (
+                <CourtesyProductPicker
+                  mode="single"
+                  products={products}
+                  labelledBy="courtesy-type-label"
+                  value={productId}
+                  onChange={id => {
+                    setProductId(id)
+                    clearFeedback()
+                  }}
+                />
+              ) : (
+                <CourtesyProductPicker
+                  mode="many"
+                  products={products}
+                  labelledBy="courtesy-type-label"
+                  invalid={invalid('items')}
+                  value={productQty}
+                  onChange={next => {
+                    setProductQty(next)
+                    clearFeedback()
+                  }}
+                />
+              )
+            ) : !types || types.length === 0 ? (
               <p className="text-[13px] text-gray-500">
                 {isParking ? 'Este evento no tiene tipos de vehículo.' : 'Este evento no tiene entradas.'}
               </p>
@@ -393,6 +454,11 @@ export function CourtesyFormDrawer({
                   ),
                 }))}
               />
+            )}
+            {isProduct && mode === 'person' && fieldError('items') && (
+              <p role="alert" className="mt-1.5 text-[11.5px] text-red-600">
+                {fieldError('items')}
+              </p>
             )}
           </div>
 
@@ -458,7 +524,7 @@ export function CourtesyFormDrawer({
                 autoComplete="off"
               />
             </DrawerField>
-          ) : (
+          ) : isProduct ? null : (
             <DrawerField label="Cantidad" htmlFor="courtesy-person-qty" error={fieldError('quantity')}>
               <input
                 id="courtesy-person-qty"

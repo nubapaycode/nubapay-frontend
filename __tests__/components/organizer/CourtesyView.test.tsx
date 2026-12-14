@@ -8,6 +8,8 @@ import {
   fetchCourtesies,
   fetchCourtesyBatchCodes,
   fetchCourtesyBatches,
+  fetchCourtesyProducts,
+  type CourtesyProduct,
 } from '@/lib/courtesies'
 import { courtesyPdf, downloadBlob, zipFiles } from '@/lib/courtesyQrPdf'
 import { fetchTickets, type WorkspaceTicket } from '@/lib/organizerWorkspace'
@@ -21,6 +23,8 @@ jest.mock('@/components/organizer/DateTimeField', () => ({
 }))
 
 jest.mock('@/lib/courtesies', () => ({
+  ...jest.requireActual('@/lib/courtesies'),
+  fetchCourtesyProducts: jest.fn(),
   createCourtesy: jest.fn(),
   fetchCourtesies: jest.fn(),
   createCourtesyBatch: jest.fn(),
@@ -321,8 +325,110 @@ describe('CourtesyView', () => {
     })
   })
 
-  it('sin parking ni entradas lo avisa', () => {
-    render(<CourtesyView eventId="ev" modules={['catalogo']} />)
-    expect(screen.getByText('Tu cuenta no tiene parking ni entradas habilitados.')).toBeInTheDocument()
+  it('sin parking, entradas ni catálogo lo avisa', () => {
+    render(<CourtesyView eventId="ev" modules={[]} />)
+    expect(screen.getByText('Tu cuenta no tiene parking, entradas ni catálogo habilitados.')).toBeInTheDocument()
+  })
+
+  describe('productos del catálogo', () => {
+    const p = (id: string, name: string, over: Partial<CourtesyProduct> = {}): CourtesyProduct => ({
+      id, name, type: 'single', category_name: null, image_url: null, is_active: true, remaining: null, ...over,
+    })
+    const sent = {
+      id: 'o9', order_number: 9, event_id: 'ev', event_name: null, parking_lot_id: null, parking_lot_name: null,
+      customer_name: 'Ana', customer_email: 'ana@x.com', vehicle_plate: null, whatsapp: false, item: 'Cerveza', quantity: 3,
+      items: [{ name: 'Cerveza', quantity: 1 }, { name: 'Hamburguesa', quantity: 2 }], status: 'paid', created_at: null,
+    }
+
+    beforeEach(() => {
+      jest.mocked(fetchCourtesyProducts).mockResolvedValue({
+        ok: true,
+        data: [
+          p('hb', 'Hamburguesa'),
+          p('ce', 'Cerveza', { remaining: 1 }),
+          p('re', 'Remera', { remaining: 0 }),
+          p('co', 'Combo Amigos', { type: 'combo', is_active: false }),
+        ],
+      })
+    })
+
+    it('a nombre: varios productos con su cantidad en una sola cortesía', async () => {
+      jest.mocked(createCourtesy).mockResolvedValue({ ok: true, data: sent })
+      const user = userEvent.setup()
+      render(<CourtesyView eventId="ev" modules={['catalogo']} />)
+      await user.click(screen.getByRole('button', { name: /A nombre de alguien/ }))
+      const add = await screen.findByRole('button', { name: 'Agregar Hamburguesa' })
+      const submit = screen.getByRole('button', { name: 'Generar cortesía' })
+      expect(submit).toBeDisabled()
+      expect(screen.queryByLabelText('Cantidad')).not.toBeInTheDocument()
+      await user.click(add)
+      await user.click(add)
+      await user.click(screen.getByRole('button', { name: 'Agregar Cerveza' }))
+      // Queda una sola por el tope de venta, y la remera ya llegó al suyo.
+      expect(screen.getByRole('button', { name: 'Agregar Cerveza' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Agregar Remera' })).toBeDisabled()
+      expect(screen.getByText('Combo · Pausado')).toBeInTheDocument()
+      expect(screen.getByText('Incluye 2 × Hamburguesa, Cerveza.')).toBeInTheDocument()
+      await user.type(screen.getByLabelText('Nombre y apellido'), 'Ana')
+      await user.type(screen.getByLabelText('Email'), 'ana@x.com')
+      await user.click(submit)
+      await waitFor(() => expect(createCourtesy).toHaveBeenCalled())
+      const payload = jest.mocked(createCourtesy).mock.calls[0][1]
+      expect(payload).toMatchObject({
+        kind: 'product',
+        items: [{ product_id: 'hb', quantity: 2 }, { product_id: 'ce', quantity: 1 }],
+      })
+      expect(payload).not.toHaveProperty('ticket_id')
+      expect(payload).not.toHaveProperty('quantity')
+      // Queda listo para la siguiente y vuelve a pedir lo que queda.
+      await waitFor(() => expect(screen.getByRole('group', { name: 'Cantidad de Hamburguesa' })).toHaveTextContent('0'))
+      expect(fetchCourtesyProducts).toHaveBeenCalledTimes(2)
+      expect(fetchTickets).not.toHaveBeenCalled()
+    })
+
+    it('muestra el error del tope debajo de los productos', async () => {
+      jest.mocked(createCourtesy).mockResolvedValue({ ok: false, error: 'Queda 1 de Cerveza por el tope de venta en este evento', field: 'items' })
+      const user = userEvent.setup()
+      render(<CourtesyView eventId="ev" modules={['catalogo']} />)
+      await user.click(screen.getByRole('button', { name: /A nombre de alguien/ }))
+      await user.click(await screen.findByRole('button', { name: 'Agregar Cerveza' }))
+      await user.click(screen.getByRole('button', { name: 'Generar cortesía' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('Queda 1 de Cerveza')
+    })
+
+    it('por cantidad: un producto por lote y el PDF dice que es para retirar', async () => {
+      const batch = {
+        id: 'b9', event_id: 'ev', event_name: 'Festival', parking_lot_id: null, parking_lot_name: null,
+        kind: 'product' as const, item: 'Hamburguesa', quantity: 10, label: null, used: 0, valid_from: null, valid_until: null, created_at: null,
+      }
+      jest.mocked(createCourtesyBatch).mockResolvedValue({ ok: true, data: batch })
+      jest.mocked(fetchCourtesyBatchCodes).mockResolvedValue({
+        ok: true,
+        data: { batch, eventStartsAt: null, codes: [{ qr: 'o1', order_number: 1, status: 'paid' }] },
+      })
+      jest.mocked(courtesyPdf).mockResolvedValue(new ArrayBuffer(1))
+      jest.mocked(zipFiles).mockResolvedValue(new Blob(['zip']))
+      const user = userEvent.setup()
+      render(<CourtesyView eventId="ev" modules={['tickets', 'catalogo']} />)
+      await user.click(await screen.findByRole('button', { name: 'Generar cortesías' }))
+      await user.click(screen.getByRole('radio', { name: 'Producto' }))
+      expect(await screen.findByRole('radio', { name: 'Remera' })).toBeDisabled()
+      await user.click(screen.getByRole('radio', { name: 'Hamburguesa' }))
+      await user.click(screen.getByRole('button', { name: /Generar 10 cortesías/ }))
+      await waitFor(() => expect(createCourtesyBatch).toHaveBeenCalledWith('ev', { kind: 'product', product_id: 'hb', quantity: 10, label: undefined }))
+      await waitFor(() => expect(courtesyPdf).toHaveBeenCalled())
+      expect(jest.mocked(courtesyPdf).mock.calls[0][0]).toMatchObject({
+        item: 'Producto · Hamburguesa', note: 'Presentá este QR para retirarlo. Vale por una unidad.',
+      })
+    })
+
+    it('la lista a nombre muestra todo lo que incluye', async () => {
+      jest.mocked(fetchCourtesies).mockResolvedValue({
+        ok: true,
+        data: { whatsappEnabled: false, pagination: { page: 1, page_size: 10, total: 1 }, courtesies: [sent] },
+      })
+      render(<CourtesyView eventId="ev" modules={['catalogo']} />)
+      expect(await screen.findByText('Cerveza, 2 × Hamburguesa')).toBeInTheDocument()
+    })
   })
 })

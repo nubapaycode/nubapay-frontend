@@ -9,9 +9,11 @@ import { usePageTitleClass } from '@/components/organizer/PageTitleContext'
 import { FaceAvatar } from '@/components/ui/FaceAvatar'
 import { PaginationBar } from '@/components/ui/PaginationBar'
 import {
+  COURTESY_KIND_LABEL,
   type Courtesy,
   type CourtesyBatch,
   type CourtesyKind,
+  courtesyContents,
   fetchCourtesies,
   fetchCourtesyBatchCodes,
   fetchCourtesyBatches,
@@ -80,7 +82,6 @@ async function downloadBatchZip(eventId: string, batchId: string): Promise<strin
   if (!r.ok) return r.error
   const { batch, codes, eventStartsAt } = r.data
   if (codes.length === 0) return 'El lote no tiene cortesías'
-  const kindLabel = batch.kind === 'parking' ? 'Parking' : 'Entrada'
   const starts = eventStartsAt ? new Date(eventStartsAt) : null
   const dateLine =
     starts && !Number.isNaN(starts.getTime())
@@ -95,7 +96,8 @@ async function downloadBatchZip(eventId: string, batchId: string): Promise<strin
         data: await courtesyPdf({
           qr: c.qr,
           eventName: batch.event_name ?? 'Evento',
-          item: `${kindLabel} · ${batch.item}`,
+          item: `${COURTESY_KIND_LABEL[batch.kind]} · ${batch.item}`,
+          ...(batch.kind === 'product' ? { note: 'Presentá este QR para retirarlo. Vale por una unidad.' } : {}),
           lotName: batch.parking_lot_name,
           label: batch.label,
           dateLine: dateLine ? dateLine.charAt(0).toUpperCase() + dateLine.slice(1) : null,
@@ -130,7 +132,7 @@ const BATCH_GRID = 'md:grid-cols-[minmax(180px,1.4fr)_minmax(120px,1fr)_120px_11
 const PERSON_GRID = 'md:grid-cols-[minmax(200px,1.4fr)_minmax(140px,1fr)_120px_112px] md:gap-x-5'
 
 /**
- * Cortesías: entradas o lugares de parking sin cargo.
+ * Cortesías: entradas, lugares de parking o productos del catálogo sin cargo.
  * Lista los lotes (QR sin nombre, se reparten como PDF) y las cortesías a nombre de alguien;
  * las dos se generan desde un drawer lateral.
  * - En un evento: `eventId` es el evento.
@@ -164,7 +166,7 @@ export function CourtesyView({
   events,
 }: {
   eventId: string
-  /** Módulos habilitados: parking y/o entradas (tickets). */
+  /** Módulos habilitados: parking, entradas (tickets) y/o catálogo. */
   modules: readonly string[] | null | undefined
   events?: { id: string; name: string }[]
 }) {
@@ -174,6 +176,7 @@ export function CourtesyView({
       [
         hasModule(modules, 'parking') ? ({ key: 'parking', label: 'Parking' } as const) : null,
         hasModule(modules, 'tickets') ? ({ key: 'ticket', label: 'Entrada' } as const) : null,
+        hasModule(modules, 'catalogo') ? ({ key: 'product', label: 'Producto' } as const) : null,
       ].filter(Boolean) as { key: CourtesyKind; label: string }[],
     [modules],
   )
@@ -257,7 +260,7 @@ export function CourtesyView({
       <div className="max-w-2xl">
         <h1 className={cn('mb-4 text-[26px] font-medium tracking-tight text-gray-900', pageTitleClass)}>Cortesías</h1>
         <p className="rounded-2xl border border-dashed border-gray-300 bg-white px-5 py-10 text-center text-[13px] text-gray-500">
-          Tu cuenta no tiene parking ni entradas habilitados.
+          Tu cuenta no tiene parking, entradas ni catálogo habilitados.
         </p>
       </div>
     )
@@ -343,7 +346,7 @@ export function CourtesyView({
           </div>
           <p className="text-center text-[15px] font-medium text-gray-900">Todavía no regalaste cortesías</p>
           <p className="mx-auto mt-1 max-w-[420px] text-center text-[13px] text-gray-400">
-            Entradas o lugares de parking sin cargo. Elegí cómo querés repartirlas.
+            Entradas, lugares de parking o productos sin cargo. Elegí cómo querés repartirlos.
           </p>
           <div className="mx-auto mt-6 grid max-w-[560px] gap-3 sm:grid-cols-2">
             <button
@@ -394,7 +397,7 @@ export function CourtesyView({
                       {b.quantity} × {b.item}
                     </p>
                     <p className="truncate text-[12px] text-gray-500">
-                      {[b.label ?? 'Sin destinatario', b.kind === 'parking' ? 'Parking' : 'Entrada'].join(' · ')}
+                      {[b.label ?? 'Sin destinatario', COURTESY_KIND_LABEL[b.kind]].join(' · ')}
                     </p>
                     {validity && (
                       <p className={cn('truncate text-[12px]', validity.expired ? 'text-red-600' : 'text-gray-500')}>{validity.text}</p>
@@ -428,7 +431,7 @@ export function CourtesyView({
       ) : recent.length === 0 ? (
         <div className="rounded-2xl border border-line bg-white px-6 py-12 text-center shadow-card">
           <p className="text-[14px] font-medium text-gray-900">Todavía no hay cortesías a nombre</p>
-          <p className="mt-1 text-[13px] text-gray-400">Regalá una entrada o lugar a una persona y le llega el QR por mail.</p>
+          <p className="mt-1 text-[13px] text-gray-400">Regalale algo a una persona y le llega el QR por mail.</p>
         </div>
       ) : (
         <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-card">
@@ -462,8 +465,8 @@ export function CourtesyView({
                     )}
                   </span>
                   <div className="col-span-2 min-w-0 md:col-span-1">
-                    <p className="truncate text-[13px] text-gray-700">
-                      {c.item ? (c.quantity > 1 ? `${c.quantity} × ${c.item}` : c.item) : '—'}
+                    <p className="truncate text-[13px] text-gray-700" title={courtesyContents(c) || undefined}>
+                      {courtesyContents(c) || '—'}
                       {c.vehicle_plate && (
                         <span className="ml-1.5 font-medium uppercase tracking-wide text-gray-500">{c.vehicle_plate}</span>
                       )}

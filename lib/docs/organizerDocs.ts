@@ -771,10 +771,10 @@ const ALL_DOC_ARTICLES: DocArticle[] = [
     slug: 'cortesias',
     group: 'clientes',
     title: 'Cortesías',
-    summary: 'Regalá entradas o lugares de parking, en lote o a nombre de alguien.',
+    summary: 'Regalá entradas, lugares de parking o productos del catálogo, en lote o a nombre de alguien.',
     toolPath: 'cortesias',
     location: 'Clientes → Cortesías',
-    access: 'Permiso “Pedidos”',
+    access: 'Permiso “Cortesías”',
     steps: [
       {
         title: 'Generá un lote',
@@ -784,13 +784,13 @@ const ALL_DOC_ARTICLES: DocArticle[] = [
       },
       {
         title: 'Elegí qué y cuántas',
-        body: 'Parking o Entrada, el tipo y la cantidad (con atajos de 10, 25, 50 y 100). “Para quién” sale impreso en cada PDF.',
+        body: 'Parking, Entrada o Producto, el tipo y la cantidad (con atajos de 10, 25, 50 y 100). En un lote de productos, cada QR vale por una unidad. “Para quién” sale impreso en cada PDF.',
         image: img.cortesiasGenerar,
         spot: at(1088, 341),
       },
       {
         title: 'O regalá a nombre de alguien',
-        body: '“A nombre de alguien” crea una cortesía con nombre y email: a esa persona le llega el QR por mail.',
+        body: '“A nombre de alguien” crea una cortesía con nombre y email: a esa persona le llega el QR por mail. Si son productos, podés sumar varios con su cantidad en el mismo QR.',
         image: img.cortesias,
         spot: at(1159, 118),
       },
@@ -801,7 +801,11 @@ const ALL_DOC_ARTICLES: DocArticle[] = [
         spot: at(430, 113),
       },
     ],
-    related: ['tickets', 'parking'],
+    notes: [
+      'Los productos regalados cuentan para su tope de venta, igual que los vendidos. También podés regalar uno pausado.',
+      'Los combos se regalan como cualquier producto y se entregan enteros con un solo escaneo.',
+    ],
+    related: ['tickets', 'parking', 'catalogo'],
   },
   {
     slug: 'avisos',

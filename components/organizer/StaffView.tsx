@@ -121,7 +121,7 @@ const ALL_TOOL_OPTS: ToolOpt[] = [
   // Ya no se ofrece: Arrepentimientos va con Pagos. Se deja para mostrar a quien ya lo tenía.
   { key: 'regrets', label: 'Arrepentimientos', short: 'Arrepent.', hint: 'Gestiona las solicitudes de devolución', Icon: IcOrders },
   { key: 'payments', label: 'Pagos', short: 'Pagos', hint: 'Cobros, compradores y arrepentimientos', Icon: IcPayments },
-  { key: 'courtesies', label: 'Cortesías', short: 'Cortesías', hint: 'Regala entradas o lugares sin cargo', Icon: ({ size = 12 }) => <Gift size={size} strokeWidth={2} /> },
+  { key: 'courtesies', label: 'Cortesías', short: 'Cortesías', hint: 'Regala entradas, lugares o productos sin cargo', Icon: ({ size = 12 }) => <Gift size={size} strokeWidth={2} /> },
   // Solo en eventos de acreditación.
   { key: 'attendees', label: 'Asistentes', short: 'Asistentes', hint: 'Ve y acredita a los registrados', Icon: ({ size = 12 }) => <UsersRound size={size} strokeWidth={2} /> },
   { key: 'access_control', label: 'Control de acceso', short: 'Control', hint: 'Busca por DNI o patente en la puerta', Icon: ({ size = 12 }) => <ShieldCheck size={size} strokeWidth={2} /> },

@@ -3,7 +3,10 @@ import { eventsPaths } from '@/lib/api'
 import { browserFetch } from '@/lib/browserFetch'
 import type { PaginationMeta } from '@/lib/organizerWorkspace'
 
-export type CourtesyKind = 'parking' | 'ticket'
+export type CourtesyKind = 'parking' | 'ticket' | 'product'
+
+/** Cómo se nombra cada tipo en las listas y en el PDF. */
+export const COURTESY_KIND_LABEL: Record<CourtesyKind, string> = { parking: 'Parking', ticket: 'Entrada', product: 'Producto' }
 
 export type Courtesy = {
   id: string
@@ -20,13 +23,36 @@ export type Courtesy = {
   whatsapp: boolean
   item: string | null
   quantity: number
+  /** Todo lo que incluye (una cortesía de productos puede llevar varios). */
+  items?: { name: string; quantity: number }[]
   status: string
   created_at: string | null
 }
 
+/** Producto o combo que se puede regalar en el evento (los suyos y los heredados del estacionamiento). */
+export type CourtesyProduct = {
+  id: string
+  name: string
+  type: 'single' | 'combo'
+  category_name: string | null
+  image_url: string | null
+  is_active: boolean
+  /** Unidades que quedan por el tope de venta; null = sin tope. */
+  remaining: number | null
+}
+
+/** "2 × Hamburguesa, Cerveza": qué incluye una cortesía a nombre. */
+export function courtesyContents(c: Pick<Courtesy, 'item' | 'quantity' | 'items'>): string {
+  const items = c.items?.length ? c.items : c.item ? [{ name: c.item, quantity: c.quantity }] : []
+  return items.map(i => (i.quantity > 1 ? `${i.quantity} × ${i.name}` : i.name)).join(', ')
+}
+
 export type CourtesyPayload = {
   kind: CourtesyKind
-  ticket_id: string
+  /** Tipo de entrada o de vehículo (parking y entradas). */
+  ticket_id?: string
+  /** Productos del catálogo con su cantidad (solo `product`). */
+  items?: { product_id: string; quantity: number }[]
   customer_name: string
   customer_email: string
   customer_phone?: string
@@ -55,6 +81,18 @@ function readPagination(p: Partial<PaginationMeta> | undefined, itemCount: numbe
     return { page: p.page, page_size: p.page_size, total: p.total }
   }
   return { page: 1, page_size: Math.max(itemCount, 1), total: itemCount }
+}
+
+/** Productos y combos que se pueden regalar en el evento. Alcanza con el permiso de Cortesías. */
+export async function fetchCourtesyProducts(eventId: string): Promise<Result<CourtesyProduct[]>> {
+  try {
+    const res = await browserFetch(eventsPaths.workspace(eventId, 'courtesies/products'), { headers: authHeadersJson() })
+    const body = (await res.json().catch(() => ({}))) as { products?: CourtesyProduct[]; error?: string }
+    if (!res.ok) return { ok: false, error: body.error ?? 'No se pudieron cargar los productos' }
+    return { ok: true, data: body.products ?? [] }
+  } catch {
+    return { ok: false, error: OFFLINE }
+  }
 }
 
 /** Genera una cortesía: pedido pagado a $0 a nombre de esa persona, con el QR por mail. */
@@ -123,7 +161,9 @@ export type CourtesyBatch = {
 
 export type CourtesyBatchPayload = {
   kind: CourtesyKind
-  ticket_id: string
+  ticket_id?: string
+  /** Solo `product`: cada QR vale por una unidad. */
+  product_id?: string
   quantity: number
   parking_lot_id?: string
   label?: string

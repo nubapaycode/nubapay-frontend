@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { CourtesyTableSkeleton, CourtesyView } from '@/components/organizer/CourtesyView'
 import { fetchOrganizerEventDetail } from '@/lib/organizerEvents'
 
-/** Cortesías de un evento: espera los módulos del evento para ofrecer solo parking y/o entradas. */
+/** Cortesías de un evento: espera los módulos del evento para ofrecer solo lo que tiene (parking, entradas, catálogo). */
 export function EventCourtesies({ eventId }: { eventId: string }) {
   const [modules, setModules] = useState<string[] | null>(null)
 

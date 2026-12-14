@@ -4,7 +4,7 @@ import { EventCourtesies } from '@/components/organizer/EventCourtesies'
 import { organizerEventSectionMeta } from '@/lib/seo'
 
 export async function generateMetadata(): Promise<Metadata> {
-  return organizerEventSectionMeta('Cortesías', 'Entradas o lugares de parking sin cargo, a nombre de alguien.')
+  return organizerEventSectionMeta('Cortesías', 'Entradas, lugares de parking o productos sin cargo.')
 }
 
 export default async function EventCourtesiesPage({ params }: { params: Promise<{ eventId: string }> }) {
