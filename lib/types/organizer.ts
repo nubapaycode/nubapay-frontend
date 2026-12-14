@@ -27,6 +27,8 @@ export type OrganizerEventRow = {
   is_parking_base?: boolean
   /** Evento de acreditación (módulo `accreditation`): su panel es /acreditaciones/<id>. */
   is_accreditation?: boolean
+  /** Solo en eventos de acreditación: si el formulario recibe registros. */
+  accepting?: boolean
   /** true si los cobros (credenciales y medios) son los del estacionamiento y no se editan en el evento. */
   inherits_payments?: boolean
   /** Módulos que ofrece el evento = los habilitados a su dueño. Ausente en respuestas viejas. */

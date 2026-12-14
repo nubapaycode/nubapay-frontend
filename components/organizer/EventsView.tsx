@@ -40,6 +40,15 @@ const STATUS: Record<string, { label: string; dot: string }> = {
   archived: { label: 'Archivado', dot: 'bg-gray-300' },
 }
 
+/** Estado a mostrar. Además del estado del evento, cuenta si se pausó en Configuración o se cerró el registro. */
+function eventStatus(row: OrganizerEventRow) {
+  if (row.status === 'draft' || row.status === 'active') {
+    if (row.is_active === false) return STATUS.paused
+    if (row.accepting === false) return { label: 'Registro cerrado', dot: 'bg-gray-400' }
+  }
+  return STATUS[row.status]
+}
+
 const WHEN_FMT = new Intl.DateTimeFormat('es-AR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
 
 function eventWhen(row: OrganizerEventRow): string {
@@ -210,7 +219,7 @@ function EventRow({
   onFinish: () => void
   onDelete: () => void
 }) {
-  const status = STATUS[event.status]
+  const status = eventStatus(event)
   const venue = eventVenue(event)
   return (
     <li className={cn('nb-row relative', busy && 'opacity-60')} style={{ animationDelay: `${Math.min(index, 12) * 25}ms` }}>

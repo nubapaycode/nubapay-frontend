@@ -164,3 +164,18 @@ describe('EventsView', () => {
     expect(screen.queryByText('Evento Ajeno')).not.toBeInTheDocument()
   })
 })
+
+it('muestra como pausado el evento que se desactivó en Configuración', async () => {
+  eventsList = [
+    { ...row, name: 'Abierto' },
+    { ...row, id: '2', name: 'Desactivado', is_active: false },
+    { ...row, id: '3', name: 'Gala', is_accreditation: true, accepting: false } as typeof row,
+    { ...row, id: '4', name: 'Viejo', status: 'finished', is_active: false },
+  ]
+  render(<EventsView />)
+  const stateOf = async (name: string) => within((await screen.findByText(name)).closest('li')!)
+  expect((await stateOf('Abierto')).getByText('Activo')).toBeInTheDocument()
+  expect((await stateOf('Desactivado')).getByText('Pausado')).toBeInTheDocument()
+  expect((await stateOf('Gala')).getByText('Registro cerrado')).toBeInTheDocument()
+  expect((await stateOf('Viejo')).getByText('Finalizado')).toBeInTheDocument()
+})
