@@ -36,6 +36,9 @@ it('busca por DNI y por nombre, sin tildes ni orden', async () => {
   expect(names(r, 'gomez an')).toEqual(['Ana'])
   expect(names(r, 'ÑAÑ')).toEqual(['Leo'])
   expect(names(r, 'ana bruno')).toEqual([])
+  // Nombre y DNI a la vez, y gente sin DNI.
+  expect(names(r, 'gomez 30123')).toEqual(['Ana'])
+  expect(names(await loaded([person('s', 'Sol', 'Paz', ''), { ...ANA, dni: null }]), 'paz')).toEqual(['Sol'])
 })
 
 it('baja la lista por tandas y recién al final está completa', async () => {

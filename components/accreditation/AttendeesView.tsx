@@ -90,7 +90,7 @@ export function AttendeesView() {
   const fields = data?.fields ?? event.config?.fields ?? []
   const visibleCustom = fields.filter(f => !f.builtin && !f.hidden)
   const filterable = fields.filter(f => !f.hidden && (f.type === 'choice' || f.type === 'checkbox'))
-  const showDni = fields.some(f => f.key === 'dni' && !f.hidden)
+  const showDni = event.no_qr || fields.some(f => f.key === 'dni' && !f.hidden)
   // Las columnas importadas se ven siempre; del formulario van las primeras (todas están en el detalle).
   const tableColumns = [...visibleCustom.filter(f => !f.list_only).slice(0, showDni ? 2 : 3), ...visibleCustom.filter(f => f.list_only)]
   const counts = data?.counts ?? event.counts
@@ -129,7 +129,7 @@ export function AttendeesView() {
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
         <div className="relative min-w-0 flex-1">
           <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden />
-          <input className={cn(inputClass, 'pl-10')} value={q} onChange={e => setQ(e.target.value)} placeholder={showDni ? 'Buscar por DNI, nombre, email, organización o Nº' : 'Buscar por nombre, email, organización, celular o Nº'} aria-label="Buscar asistentes" />
+          <input className={cn(inputClass, 'pl-10')} value={q} onChange={e => setQ(e.target.value)} placeholder={showDni ? 'Buscar por nombre, DNI, email, organización o Nº' : 'Buscar por nombre, email, organización, celular o Nº'} aria-label="Buscar asistentes" />
         </div>
         <div className="flex shrink-0 flex-wrap gap-1.5">
           {(

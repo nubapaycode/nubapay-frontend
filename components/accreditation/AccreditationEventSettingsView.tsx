@@ -230,7 +230,7 @@ export function AccreditationEventSettingsView() {
             <p className="text-[13px] font-medium text-gray-900">Acreditar sin QR</p>
             <p className="mt-0.5 text-[12px] text-gray-500">
               {event.no_qr
-                ? 'Al registrarse reciben un email de confirmación, sin QR. En la puerta los buscás por DNI en Lista de asistencia.'
+                ? 'Al registrarse reciben un email de confirmación, sin QR. En la puerta los buscás por nombre o DNI en Lista de asistencia.'
                 : 'Cada persona recibe un QR por email y lo escaneás en la entrada.'}
             </p>
           </div>
@@ -238,8 +238,8 @@ export function AccreditationEventSettingsView() {
         </div>
         <Hint>
           {event.no_qr
-            ? 'El formulario siempre pide el DNI. También podés importar la lista desde un Excel, en Asistentes. Si volvés a usar QR, reenviáselo a quienes ya estaban.'
-            : 'Si lo activás, el formulario pasa a pedir el DNI y el escáner se reemplaza por la lista de asistencia.'}
+            ? 'El DNI es opcional: en Formulario lo podés hacer obligatorio u ocultar. También podés importar la lista desde un Excel, en Asistentes. Si volvés a usar QR, reenviáselo a quienes ya estaban.'
+            : 'Si lo activás, el formulario suma el DNI (opcional) y el escáner se reemplaza por la lista de asistencia.'}
         </Hint>
       </Panel>
 

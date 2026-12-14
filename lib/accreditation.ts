@@ -22,10 +22,8 @@ export type FormField = {
   multiple?: boolean
 }
 
-/** Nombre, apellido y email siempre se piden (ahí llega el mail); sin QR también el DNI, porque con él se busca en la puerta. */
-export function lockedFieldKeys(noQr: boolean): string[] {
-  return noQr ? ['first_name', 'last_name', 'dni', 'email'] : ['first_name', 'last_name', 'email']
-}
+/** Nombre, apellido y email siempre se piden (ahí llega el mail). */
+export const LOCKED_FIELD_KEYS = ['first_name', 'last_name', 'email']
 
 export const SOCIAL_NETWORKS = [
   { key: 'website', label: 'Sitio web', placeholder: 'https://tusitio.com' },
@@ -66,7 +64,7 @@ export type AccreditationEvent = {
   status: 'draft' | 'active' | 'paused' | 'finished' | 'cancelled'
   is_active: boolean
   accepting: boolean
-  /** Sin QR: el mail solo confirma el registro y en la puerta se busca por DNI en la lista de asistencia. */
+  /** Sin QR: el mail solo confirma el registro y en la puerta se busca por nombre o DNI en la lista de asistencia. */
   no_qr: boolean
   venue: string | null
   counts: AccreditationCounts
@@ -178,14 +176,12 @@ export async function deleteAccreditationEvent(id: string): Promise<Result<{ ok:
 /** Métricas del Resumen. Las fechas y horas vienen en hora de Argentina. */
 export type AccreditationSummary = {
   today: string
-  counts: { registered: number; checked_in: number; cancelled: number; whatsapp: number }
+  counts: { registered: number; checked_in: number; cancelled: number }
   capacity: number | null
   /** Registros (por fecha de registro) e ingresos (por fecha de ingreso) de cada día. */
   by_day: { day: string; registered: number; checked_in: number }[]
   /** Ingresos por hora (0 a 23) de `day`: hoy si hubo, si no el último día con ingresos. */
   hours: { day: string | null; counts: number[] }
-  organizations: { name: string; registered: number; checked_in: number }[]
-  organizations_total: number
   recent: { name: string; organization: string | null; at: string }[]
 }
 
@@ -328,7 +324,7 @@ export type PublicAccreditation = {
     success_message: string | null
   }
   fields: FormField[]
-  /** Sin QR: al registrarse solo se confirma; en la entrada se busca por DNI. */
+  /** Sin QR: al registrarse solo se confirma; en la entrada se busca por nombre o DNI. */
   no_qr?: boolean
   accepting: boolean
   full: boolean

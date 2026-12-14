@@ -155,7 +155,7 @@ export function AccreditationEventsView() {
           </span>
           <h2 className="mt-4 text-[16px] font-medium text-gray-900">Todavía no creaste eventos</h2>
           <p className="mx-auto mt-1 max-w-sm text-[13px] text-gray-500">
-            Creá un evento, armá el formulario y compartí el link. Cada asistente recibe su QR, o los buscás por DNI en una lista.
+            Creá un evento, armá el formulario y compartí el link. Cada asistente recibe su QR, o los buscás por nombre o DNI en una lista.
           </p>
           <Btn className="mt-5" onClick={() => setCreating(true)}>
             <Plus size={15} aria-hidden /> Crear evento
@@ -380,7 +380,7 @@ function CreateEventDrawer({ open, onClose, onCreated }: { open: boolean; onClos
           <div className="grid gap-2 sm:grid-cols-2">
             {[
               { value: false, Icon: QrCode, label: 'Con QR', text: 'Les llega por email y lo escaneás en la entrada.' },
-              { value: true, Icon: ListChecks, label: 'Sin QR', text: 'Los buscás por DNI en una lista. Podés importarla de un Excel.' },
+              { value: true, Icon: ListChecks, label: 'Sin QR', text: 'Los buscás por nombre o DNI en una lista. Podés importarla de un Excel.' },
             ].map(({ value, Icon, label, text }) => (
               <label
                 key={label}

@@ -37,7 +37,7 @@ it('busca por DNI y registra el ingreso', async () => {
   })
   const user = userEvent.setup()
   render(<DoorListView />)
-  const input = screen.getByLabelText('Buscar por DNI o nombre')
+  const input = screen.getByLabelText('Buscar por nombre, apellido o DNI')
   await screen.findByText('Gómez, Ana')
   await user.type(input, '999')
   expect(await screen.findByText('No está en la lista')).toBeInTheDocument()

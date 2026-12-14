@@ -114,7 +114,7 @@ export function ImportAttendeesDrawer({ open, onClose, onImported }: { open: boo
           <p role="status" className="mt-4 text-[17px] font-medium text-gray-900">
             {done.imported === 1 ? 'Se importó 1 persona' : `Se importaron ${people(done.imported)}`}
           </p>
-          <p className="mt-1 text-[13px] text-gray-500">Ya las podés buscar por DNI en Lista de asistencia.</p>
+          <p className="mt-1 text-[13px] text-gray-500">Ya las podés buscar por nombre o DNI en Lista de asistencia.</p>
         </div>
       ) : (
         <div className="flex flex-col gap-6">
@@ -124,12 +124,12 @@ export function ImportAttendeesDrawer({ open, onClose, onImported }: { open: boo
             <dl className="mt-3 space-y-1.5 rounded-xl border border-gray-200 bg-gray-50/70 px-4 py-3 text-[12.5px]">
               <div className="flex gap-3">
                 <dt className="w-20 shrink-0 text-gray-500">Obligatorias</dt>
-                <dd className="font-medium text-gray-900">Nombre, Apellido, DNI</dd>
+                <dd className="font-medium text-gray-900">Nombre, Apellido</dd>
               </div>
               <div className="flex gap-3">
                 <dt className="w-20 shrink-0 text-gray-500">Opcionales</dt>
                 <dd className="text-gray-700">
-                  Email, Celular, Organización
+                  DNI, Email, Celular, Organización
                   {customCount > 0 && ` y ${customCount === 1 ? 'el campo' : `los ${customCount} campos`} de tu evento`}
                 </dd>
               </div>

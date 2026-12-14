@@ -38,7 +38,7 @@ function fieldValue(a: DoorAttendee, f: FormField): unknown {
   return a.answers[f.key]
 }
 
-/** Lista de asistencia de la puerta (eventos sin QR): se busca por DNI o nombre, se ven todos los datos de cada
+/** Lista de asistencia de la puerta (eventos sin QR): se busca por nombre, apellido o DNI, se ven todos los datos de cada
  * persona (los del formulario y las columnas importadas) y se registra el ingreso. La lista vive en memoria
  * (`lib/doorRoster`): buscar no usa la red y el ingreso se ve al instante. */
 export function DoorListView() {
@@ -122,8 +122,8 @@ export function DoorListView() {
             setQ(e.target.value)
             setPage(1)
           }}
-          placeholder="DNI o nombre"
-          aria-label="Buscar por DNI o nombre"
+          placeholder="Nombre, apellido o DNI"
+          aria-label="Buscar por nombre, apellido o DNI"
           autoComplete="off"
           enterKeyHint="search"
           className="w-full rounded-2xl border border-gray-200 bg-white py-3 pl-12 pr-24 text-[17px] sm:py-4 sm:text-[20px] font-medium tracking-wide text-gray-900 shadow-card outline-none placeholder:font-normal placeholder:text-gray-400 focus:border-gray-900 focus:ring-4 focus:ring-gray-900/5"
@@ -232,7 +232,7 @@ export function DoorListView() {
             <UserX size={26} className="shrink-0" aria-hidden />
             <div>
               <p className="text-[17px] font-medium">No está en la lista</p>
-              <p className="text-[13px]">No hay nadie con “{query}”. Revisá el número o probá con el apellido.</p>
+              <p className="text-[13px]">No hay nadie con “{query}”. Probá solo con el apellido o con el DNI.</p>
             </div>
           </div>
         ) : (
@@ -283,7 +283,7 @@ const AttendeeCard = memo(function AttendeeCard({
           <p className="break-words text-[16px] font-medium leading-snug text-gray-900">
             {a.last_name}, {a.first_name}
           </p>
-          <p className="mt-0.5 text-[14px] tabular-nums text-gray-600">{a.dni ? `DNI ${formatDocument(a.dni)}` : 'Sin DNI'}</p>
+          {a.dni && <p className="mt-0.5 text-[14px] tabular-nums text-gray-600">DNI {formatDocument(a.dni)}</p>}
         </div>
         {a.checked_in ? (
           <button

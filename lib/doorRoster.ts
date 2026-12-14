@@ -27,21 +27,20 @@ const collator = new Intl.Collator('es', { sensitivity: 'base' })
 const byName = (a: DoorPerson, b: DoorPerson) =>
   collator.compare(a.last_name, b.last_name) || collator.compare(a.first_name, b.first_name) || (a.id < b.id ? -1 : 1)
 
-const toPerson = (a: DoorAttendee): DoorPerson => ({ ...a, search: fold(`${a.first_name} ${a.last_name}`) })
+const toPerson = (a: DoorAttendee): DoorPerson => ({ ...a, search: fold(`${a.first_name} ${a.last_name} ${a.dni ?? ''}`) })
 
-/** Busca por DNI (cualquier parte) o por nombre (cada palabra por separado, sin tildes ni orden). */
+/** Busca por DNI (cualquier parte, con o sin puntos) o por nombre y apellido (cada palabra por separado, sin tildes ni orden). */
 export function searchPeople(people: DoorPerson[], q: string, status: DoorStatus): DoorPerson[] {
   const text = q.trim()
-  if (text && /\d/.test(text)) {
+  const words = fold(text).split(/[\s,]+/).filter(Boolean)
+  const matchesWords = (p: DoorPerson) => words.every(w => p.search.includes(w))
+  if (/\d/.test(text)) {
     const doc = fold(text).toUpperCase().replace(/[^A-Z0-9]/g, '')
     // Primero el DNI exacto, después los que empiezan así.
     const rank = (p: DoorPerson) => (p.dni === doc ? 0 : p.dni?.startsWith(doc) ? 1 : 2)
-    return people.filter(p => p.dni?.includes(doc)).sort((a, b) => rank(a) - rank(b))
+    return people.filter(p => p.dni?.includes(doc) || matchesWords(p)).sort((a, b) => rank(a) - rank(b))
   }
-  if (text) {
-    const words = fold(text).split(/[\s,]+/).filter(Boolean)
-    return people.filter(p => words.every(w => p.search.includes(w)))
-  }
+  if (text) return people.filter(matchesWords)
   if (status === 'pending') return people.filter(p => !p.checked_in)
   if (status === 'checked_in') {
     return people.filter(p => p.checked_in).sort((a, b) => (b.checked_in_at ?? '').localeCompare(a.checked_in_at ?? ''))

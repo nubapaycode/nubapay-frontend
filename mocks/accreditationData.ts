@@ -145,7 +145,7 @@ export const mockAttendees = people.map(([first, last, org, cargo, perfil], i) =
 
 export const mockAccSummary = {
   today: TODAY,
-  counts: { registered: 1248, checked_in: 812, cancelled: 14, whatsapp: 386 },
+  counts: { registered: 1248, checked_in: 812, cancelled: 14 },
   capacity: 1500,
   by_day: [
     { day: '2026-12-07', registered: 58, checked_in: 0 },
@@ -160,14 +160,6 @@ export const mockAccSummary = {
     day: TODAY,
     counts: [0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 96, 84, 61, 38, 44, 52, 41, 28, 13, 6, 0, 0, 0, 0],
   },
-  organizations: [
-    { name: 'Siemens Argentina', registered: 64, checked_in: 51 },
-    { name: 'Grupo Techint', registered: 58, checked_in: 40 },
-    { name: 'ABB', registered: 41, checked_in: 33 },
-    { name: 'Schneider Electric', registered: 37, checked_in: 22 },
-    { name: 'Arcor', registered: 29, checked_in: 18 },
-  ],
-  organizations_total: 214,
   recent: mockAttendees
     .filter(a => a.checked_in)
     .slice(0, 6)

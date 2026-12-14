@@ -35,7 +35,7 @@ export function StatCardsSkeleton({ count, ring = [], bar = [], cols }: { count:
               <Skeleton className="h-3 w-32" />
             </div>
           </div>
-          {ring.includes(i) && <Skeleton className="size-[68px] shrink-0 rounded-full" />}
+          {ring.includes(i) && <Skeleton className="hidden size-[68px] shrink-0 rounded-full sm:block" />}
         </div>
       ))}
     </div>
@@ -75,36 +75,25 @@ function ChartSkeleton({ bars }: { bars: number }) {
   )
 }
 
-/** Resumen: números, dos gráficos y las dos listas. */
+/** Resumen: números, dos gráficos y los últimos ingresos. */
 export function SummarySkeleton() {
   return (
     <SkeletonRegion label="Cargando el resumen" className="space-y-4">
-      <StatCardsSkeleton count={4} ring={[1]} bar={[0]} />
+      <StatCardsSkeleton count={3} ring={[1]} bar={[0]} cols="grid-cols-2 sm:grid-cols-3 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1" />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <ChartSkeleton bars={18} />
         <ChartSkeleton bars={10} />
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        {[0, 1].map(i => (
-          <div key={i} className={cn(cardClass, 'space-y-4 p-5')}>
-            <Skeleton className="h-4 w-36" />
-            {[0, 1, 2, 3].map(j =>
-              i === 0 ? (
-                <div key={j} className="space-y-1.5">
-                  <Skeleton className="h-3 w-40" />
-                  <Skeleton className="h-2 w-full rounded-full" />
-                </div>
-              ) : (
-                <div key={j} className="flex items-center gap-3">
-                  <Skeleton className="size-8 rounded-full" />
-                  <div className="flex-1 space-y-1.5">
-                    <Skeleton className="h-3.5 w-36" />
-                    <Skeleton className="h-3 w-24" />
-                  </div>
-                  <Skeleton className="h-3 w-16" />
-                </div>
-              ),
-            )}
+      <div className={cn(cardClass, 'space-y-4 p-5')}>
+        <Skeleton className="h-4 w-36" />
+        {[0, 1, 2, 3].map(j => (
+          <div key={j} className="flex items-center gap-3">
+            <Skeleton className="size-8 rounded-full" />
+            <div className="flex-1 space-y-1.5">
+              <Skeleton className="h-3.5 w-36" />
+              <Skeleton className="h-3 w-24" />
+            </div>
+            <Skeleton className="h-3 w-16" />
           </div>
         ))}
       </div>
