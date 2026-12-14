@@ -432,7 +432,7 @@ function HoursChart({ data }: { data: AccreditationSummary }) {
         cols={cols}
         colors={[GREEN]}
         labelEvery={cols.length > 12 ? 3 : cols.length > 8 ? 2 : 1}
-        empty="Los ingresos aparecen apenas escanean los QR."
+        empty="Los ingresos aparecen apenas acreditan a alguien en la puerta."
       />
     </ChartCard>
   )
@@ -498,7 +498,7 @@ function Recent({ data, href }: { data: AccreditationSummary; href: string }) {
     <ChartCard title="Últimos ingresos" subtitle={data.recent.length ? undefined : 'Todavía no entró nadie'} index={3}>
       {data.recent.length === 0 ? (
         <p className="rounded-xl bg-gray-50 px-4 py-10 text-center text-[13px] text-gray-500">
-          Cada QR que escaneen en la entrada aparece acá.
+          Cada persona que acrediten en la entrada aparece acá.
         </p>
       ) : (
         <ul className="-mx-2 divide-y divide-gray-100">

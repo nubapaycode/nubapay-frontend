@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowUpRight, Building2, CalendarDays, ClipboardCheck, ClipboardList, HardHat, Info, LayoutDashboard, QrCode, ShieldCheck, Users, UsersRound } from 'lucide-react'
+import { ArrowUpRight, Building2, CalendarDays, ClipboardCheck, ClipboardList, HardHat, ListChecks, Info, LayoutDashboard, QrCode, ShieldCheck, Users, UsersRound } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { Fragment, useEffect, useMemo } from 'react'
@@ -42,7 +42,7 @@ const GROUP_LABEL: Record<string, string> = { principal: 'Operación', ajustes: 
 type Crumb = { label: string; href?: string }
 
 /** Dónde estás: "Operación / Asistentes", "Personal y vehículos / Empresa"; en la lista, "Acreditaciones". */
-function accreditationBreadcrumb(pathname: string, eventId?: string): Crumb[] {
+function accreditationBreadcrumb(pathname: string, eventId?: string, noQr?: boolean): Crumb[] {
   if (!eventId) return [{ label: 'Acreditaciones' }]
   const base = `${ACCREDITATION_HOME}/${eventId}`
   const [segment, child] = pathname.slice(base.length + 1).split('/')
@@ -57,13 +57,13 @@ function accreditationBreadcrumb(pathname: string, eventId?: string): Crumb[] {
   }
   const group = GROUP_LABEL[section.item.group ?? ''] ?? ''
   if (child) return [{ label: section.item.label, href: `${base}/${section.segment}` }, { label: 'Detalle' }]
-  return [{ label: group }, { label: section.item.label }]
+  return [{ label: group }, { label: sectionItem(section, noQr).label }]
 }
 
 /** Barra superior (solo escritorio): la ubicación y, dentro de un evento, el formulario público. */
-function AccreditationTopBar({ eventId, eventSlug }: { eventId?: string; eventSlug?: string | null }) {
+function AccreditationTopBar({ eventId, eventSlug, noQr }: { eventId?: string; eventSlug?: string | null; noQr?: boolean }) {
   const pathname = usePathname() ?? ''
-  const crumbs = accreditationBreadcrumb(pathname, eventId)
+  const crumbs = accreditationBreadcrumb(pathname, eventId, noQr)
   return (
     <header className="hidden h-[60px] shrink-0 items-center justify-between gap-4 border-b border-line bg-white pl-[35px] pr-8 md:flex">
       <nav aria-label="Ubicación" className="min-w-0">
@@ -121,6 +121,13 @@ const SUB_ITEMS: Record<string, { segment: string; label: string; icon: NonNulla
   ],
 }
 
+/** Sin QR, la sección del escáner es la lista de asistencia (mismo permiso y misma ruta). */
+const DOOR_LIST_ITEM = { label: 'Lista de asistencia', icon: icon(ListChecks, 20) }
+
+function sectionItem(s: (typeof SECTIONS)[number], noQr?: boolean) {
+  return s.segment === 'escaner' && noQr ? { ...s.item, ...DOOR_LIST_ITEM } : s.item
+}
+
 function allowedSections(tools: AccreditationViewerTools) {
   return SECTIONS.filter(s => !tools || tools[s.tool])
 }
@@ -131,14 +138,14 @@ export function firstAccreditationSection(eventId: string, tools: AccreditationV
   return first ? `${ACCREDITATION_HOME}/${eventId}/${first.segment}` : null
 }
 
-function eventNav(eventId: string, tools: AccreditationViewerTools): NavItem[] {
+function eventNav(eventId: string, tools: AccreditationViewerTools, noQr?: boolean): NavItem[] {
   const base = `${ACCREDITATION_HOME}/${eventId}`
   return allowedSections(tools)
     .filter(s => !s.parent)
     .map(s => {
       const subs = SUB_ITEMS[s.segment]?.map(t => ({ label: t.label, icon: t.icon, href: `${base}/${t.segment}` }))
       return {
-        ...s.item,
+        ...sectionItem(s, noQr),
         href: `${base}/${s.segment}`,
         ...(subs ? { subItems: subs, matchHrefs: subs.map(t => t.href) } : {}),
       } as NavItem
@@ -154,6 +161,7 @@ export function AccreditationShell({
   eventName,
   eventSlug,
   viewer,
+  noQr,
   children,
 }: {
   eventId?: string
@@ -162,6 +170,8 @@ export function AccreditationShell({
   eventSlug?: string | null
   /** Quién mira el evento: `undefined` mientras carga; el staff trae sus permisos. */
   viewer?: { membership: 'owner' | 'staff'; tools: AccreditationViewerTools }
+  /** Evento sin QR: lista de asistencia en lugar del escáner. */
+  noQr?: boolean
   children: React.ReactNode
 }) {
   const pathname = usePathname()
@@ -169,8 +179,8 @@ export function AccreditationShell({
   const isStaff = viewer?.membership === 'staff'
   const tools = isStaff ? (viewer?.tools ?? null) : null
   const nav = useMemo(
-    () => (eventId ? (viewer ? eventNav(eventId, tools) : []) : LIST_NAV),
-    [eventId, viewer, tools],
+    () => (eventId ? (viewer ? eventNav(eventId, tools, noQr) : []) : LIST_NAV),
+    [eventId, viewer, tools, noQr],
   )
 
   // El staff que entra a una sección que no tiene habilitada va a la primera que sí.
@@ -207,7 +217,7 @@ export function AccreditationShell({
         }}
       />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white">
-        <AccreditationTopBar eventId={eventId} eventSlug={eventSlug} />
+        <AccreditationTopBar eventId={eventId} eventSlug={eventSlug} noQr={noQr} />
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-24 md:pb-0">
           <main className="w-full min-w-0 max-w-none p-4 pt-10 md:p-6 md:pl-[35px] md:pr-8 md:pt-10">
             <TopBarShowsPageProvider value>{children}</TopBarShowsPageProvider>

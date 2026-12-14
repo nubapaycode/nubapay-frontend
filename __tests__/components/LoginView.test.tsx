@@ -86,6 +86,21 @@ describe('LoginView', () => {
     expect(mockPush).not.toHaveBeenCalled()
   })
 
+  it('con demasiados intentos muestra cuánto hay que esperar', async () => {
+    mockBrowserFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 429,
+      json: async () => ({ error: 'Demasiados intentos. Probá de nuevo en 15 minutos.', code: 'rate_limited' }),
+    } as Response)
+    const user = userEvent.setup()
+    render(<LoginView />)
+    await user.type(screen.getByLabelText(/email/i), 'demo@nubapay.app')
+    await user.type(screen.getByLabelText(/^contraseña/i), 'mala')
+    await user.click(screen.getByRole('button', { name: /^(ingresar|entrar|iniciar)/i }))
+    expect(await screen.findByText('Demasiados intentos. Probá de nuevo en 15 minutos.')).toBeInTheDocument()
+    expect(mockPush).not.toHaveBeenCalled()
+  })
+
   it('va al panel tras login exitoso y guarda token', async () => {
     render(<LoginView />)
     await userEvent.type(screen.getByLabelText('Email'), 'demo@nubapay.app')

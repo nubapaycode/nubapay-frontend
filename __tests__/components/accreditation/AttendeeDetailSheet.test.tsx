@@ -20,6 +20,7 @@ const attendee: Attendee = {
   order_number: 12,
   first_name: 'Ana',
   last_name: 'Pérez',
+  dni: null,
   organization: 'Acme',
   email: 'ana@x.com',
   phone: '+54 9 11 5555 1234',

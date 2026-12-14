@@ -168,6 +168,7 @@ export const parkingOwnerPaths = {
 export const accreditationPaths = {
   events: () => apiUrl('/accreditation/events'),
   event: (id: string) => apiUrl(`/accreditation/events/${encodeURIComponent(id)}`),
+  smsReport: (id: string) => apiUrl(`/accreditation/events/${encodeURIComponent(id)}/sms-report`),
   summary: (id: string) => apiUrl(`/accreditation/events/${encodeURIComponent(id)}/summary`),
   attendees: (id: string, query?: string) =>
     apiUrl(`/accreditation/events/${encodeURIComponent(id)}/attendees${query ? `?${query}` : ''}`),
@@ -177,6 +178,12 @@ export const accreditationPaths = {
     apiUrl(`/accreditation/events/${encodeURIComponent(id)}/attendees/${encodeURIComponent(registrationId)}`),
   resend: (id: string, registrationId: string) =>
     apiUrl(`/accreditation/events/${encodeURIComponent(id)}/attendees/${encodeURIComponent(registrationId)}/resend`),
+  importTemplate: (id: string) => apiUrl(`/accreditation/events/${encodeURIComponent(id)}/attendees/import/template`),
+  importAttendees: (id: string) => apiUrl(`/accreditation/events/${encodeURIComponent(id)}/attendees/import`),
+  /** Lista de asistencia de la puerta (eventos sin QR). */
+  door: (id: string, query?: string) => apiUrl(`/accreditation/events/${encodeURIComponent(id)}/door${query ? `?${query}` : ''}`),
+  doorCheckIn: (id: string, registrationId: string) =>
+    apiUrl(`/accreditation/events/${encodeURIComponent(id)}/door/${encodeURIComponent(registrationId)}/check-in`),
 }
 
 /** Nómina de acreditación (empresas, personal, vehículos) y control de acceso por DNI / patente. */

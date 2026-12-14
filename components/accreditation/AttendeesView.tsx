@@ -1,6 +1,6 @@
 'use client'
 
-import { Check, ChevronRight, Download, Search, X } from 'lucide-react'
+import { Check, ChevronRight, Download, FileUp, Search, X } from 'lucide-react'
 import { type CSSProperties, useEffect, useMemo, useState } from 'react'
 
 import { AnimatedCount } from '@/components/organizer/dashboard/AnimatedNumber'
@@ -8,6 +8,7 @@ import { AnimatedCount } from '@/components/organizer/dashboard/AnimatedNumber'
 import { useAccreditationEvent } from '@/components/accreditation/AccreditationEventContext'
 import { Btn, ErrorNote, formatDate, inputClass } from '@/components/accreditation/ui'
 import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeading'
+import { ImportAttendeesDrawer } from '@/components/accreditation/ImportAttendeesDrawer'
 import { AttendeeDetailSheet, answerText } from '@/components/accreditation/AttendeeDetailSheet'
 import { ORGANIZER_MOTION_CSS } from '@/components/organizer/motionStyles'
 import {
@@ -15,6 +16,7 @@ import {
   type AttendeesPage,
   downloadAttendeesCsv,
   fetchAttendees,
+  formatDocument,
   fullName,
 } from '@/lib/accreditation'
 import { FilterMenu } from '@/components/organizer/orders/FilterMenu'
@@ -29,7 +31,7 @@ type StatusFilter = '' | 'checked_in' | 'pending'
 
 /** Asistentes registrados: búsqueda, filtros por estado y por respuesta, detalle, CSV. */
 export function AttendeesView() {
-  const { event } = useAccreditationEvent()
+  const { event, reload } = useAccreditationEvent()
   const [q, setQ] = useState('')
   const [debouncedQ, setDebouncedQ] = useState('')
   const [status, setStatus] = useState<StatusFilter>('')
@@ -39,6 +41,7 @@ export function AttendeesView() {
   const [error, setError] = useState('')
   const [selected, setSelected] = useState<Attendee | null>(null)
   const [exporting, setExporting] = useState(false)
+  const [importing, setImporting] = useState(false)
   const [reloadTick, setReloadTick] = useState(0)
 
   useEffect(() => {
@@ -86,7 +89,8 @@ export function AttendeesView() {
   const fields = data?.fields ?? event.config?.fields ?? []
   const visibleCustom = fields.filter(f => !f.builtin && !f.hidden)
   const filterable = fields.filter(f => !f.hidden && (f.type === 'choice' || f.type === 'checkbox'))
-  const tableColumns = visibleCustom.slice(0, 3)
+  const showDni = fields.some(f => f.key === 'dni' && !f.hidden)
+  const tableColumns = visibleCustom.slice(0, showDni ? 2 : 3)
   const counts = data?.counts ?? event.counts
   const total = data?.pagination.total ?? 0
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
@@ -105,9 +109,16 @@ export function AttendeesView() {
       <OrganizerToolHeading
         title="Asistentes"
         actions={
-          <Btn variant="secondary" onClick={() => void exportCsv()} loading={exporting}>
-            <Download size={14} strokeWidth={1.75} aria-hidden /> Exportar CSV
-          </Btn>
+          <div className="flex flex-wrap items-center gap-2">
+            <Btn variant="secondary" onClick={() => void exportCsv()} loading={exporting}>
+              <Download size={14} strokeWidth={1.75} aria-hidden /> Exportar CSV
+            </Btn>
+            {event.no_qr && (
+              <Btn onClick={() => setImporting(true)}>
+                <FileUp size={14} strokeWidth={1.75} aria-hidden /> Importar Excel
+              </Btn>
+            )}
+          </div>
         }
       />
 
@@ -116,7 +127,7 @@ export function AttendeesView() {
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
         <div className="relative min-w-0 flex-1">
           <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden />
-          <input className={cn(inputClass, 'pl-10')} value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar por nombre, email, organización, celular o Nº" aria-label="Buscar asistentes" />
+          <input className={cn(inputClass, 'pl-10')} value={q} onChange={e => setQ(e.target.value)} placeholder={showDni ? 'Buscar por DNI, nombre, email, organización o Nº' : 'Buscar por nombre, email, organización, celular o Nº'} aria-label="Buscar asistentes" />
         </div>
         <div className="flex shrink-0 flex-wrap gap-1.5">
           {(
@@ -188,6 +199,7 @@ export function AttendeesView() {
             <thead className="border-b border-gray-100 text-[12px] font-medium text-gray-500">
               <tr>
                 <th className="px-4 py-3">Asistente</th>
+                {showDni && <th className="px-4 py-3">DNI</th>}
                 <th className="px-4 py-3">Organización</th>
                 {tableColumns.map(f => (
                   <th key={f.key} className="max-w-[180px] truncate px-4 py-3">{f.label}</th>
@@ -215,10 +227,11 @@ export function AttendeesView() {
                       <FaceAvatar seed={a.email || fullName(a)} size={32} />
                       <div className="min-w-0">
                         <p className="truncate font-medium text-gray-900">{fullName(a)}</p>
-                        <p className="truncate text-[12px] text-gray-500">{a.email}</p>
+                        <p className="truncate text-[12px] text-gray-500">{a.email ?? 'Sin email'}</p>
                       </div>
                     </div>
                   </td>
+                  {showDni && <td className="whitespace-nowrap px-4 py-3 tabular-nums text-gray-700">{formatDocument(a.dni) || '—'}</td>}
                   <td className="px-4 py-3 text-gray-700">{a.organization || '—'}</td>
                   {tableColumns.map(f => (
                     <td key={f.key} className="max-w-[180px] truncate px-4 py-3 text-gray-700">{answerText(f, a.answers[f.key])}</td>
@@ -259,7 +272,7 @@ export function AttendeesView() {
         )}
         {data && data.attendees.length === 0 && (
           <p className="px-4 py-12 text-center text-[13px] text-gray-500">
-            {debouncedQ || activeFilters ? 'Nadie coincide con la búsqueda.' : 'Todavía no se registró nadie. Compartí el link del formulario.'}
+            {debouncedQ || activeFilters ? 'Nadie coincide con la búsqueda.' : event.no_qr ? 'Todavía no hay nadie. Compartí el link del formulario o importá tu lista desde un Excel.' : 'Todavía no se registró nadie. Compartí el link del formulario.'}
           </p>
         )}
       </div>
@@ -270,6 +283,16 @@ export function AttendeesView() {
           <PaginationBar page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
         </div>
       )}
+
+      <ImportAttendeesDrawer
+        open={importing}
+        onClose={() => setImporting(false)}
+        onImported={() => {
+          setPage(1)
+          setReloadTick(t => t + 1)
+          void reload()
+        }}
+      />
 
       {selected && (() => {
         const list = data?.attendees ?? []

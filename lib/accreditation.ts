@@ -12,7 +12,7 @@ export type FormField = {
   required: boolean
   help?: string
   hidden?: boolean
-  /** Campo fijo (nombre, apellido, organización, email, celular). */
+  /** Campo fijo (nombre, apellido, DNI, organización, email, celular). */
   builtin?: boolean
   /** Solo `choice`. */
   options?: string[]
@@ -20,8 +20,10 @@ export type FormField = {
   multiple?: boolean
 }
 
-/** Nombre, apellido y email siempre se piden: el QR llega al email. */
-export const LOCKED_FIELD_KEYS = ['first_name', 'last_name', 'email'] as const
+/** Nombre, apellido y email siempre se piden (ahí llega el mail); sin QR también el DNI, porque con él se busca en la puerta. */
+export function lockedFieldKeys(noQr: boolean): string[] {
+  return noQr ? ['first_name', 'last_name', 'dni', 'email'] : ['first_name', 'last_name', 'email']
+}
 
 export const SOCIAL_NETWORKS = [
   { key: 'website', label: 'Sitio web', placeholder: 'https://tusitio.com' },
@@ -39,6 +41,7 @@ export type Socials = Partial<Record<SocialKey, string>>
 
 export type AccreditationConfig = {
   accepting: boolean
+  no_qr: boolean
   fields: FormField[]
   venue: string | null
   address: string | null
@@ -61,6 +64,8 @@ export type AccreditationEvent = {
   status: 'draft' | 'active' | 'paused' | 'finished' | 'cancelled'
   is_active: boolean
   accepting: boolean
+  /** Sin QR: el mail solo confirma el registro y en la puerta se busca por DNI en la lista de asistencia. */
+  no_qr: boolean
   venue: string | null
   counts: AccreditationCounts
   created_at: string | null
@@ -80,7 +85,9 @@ export type Attendee = {
   first_name: string
   last_name: string
   organization: string | null
-  email: string
+  dni: string | null
+  /** Puede faltar en quien se importó de un Excel. */
+  email: string | null
   phone: string | null
   answers: Record<string, string | number | boolean | string[]>
   whatsapp: boolean
@@ -128,6 +135,7 @@ export async function fetchAccreditationEvents(): Promise<Result<AccreditationEv
 export async function createAccreditationEvent(input: {
   name: string
   starts_at?: string | null
+  no_qr?: boolean
 }): Promise<Result<AccreditationEvent>> {
   const r = await request<{ event: AccreditationEvent }>(
     accreditationPaths.events(),
@@ -187,20 +195,78 @@ export async function fetchAttendees(id: string, query: URLSearchParams): Promis
 }
 
 export async function resendAttendeeQr(id: string, registrationId: string): Promise<Result<{ ok: true }>> {
-  return request(accreditationPaths.resend(id, registrationId), { method: 'POST', headers: authHeadersJson() }, 'No se pudo reenviar el QR')
+  return request(accreditationPaths.resend(id, registrationId), { method: 'POST', headers: authHeadersJson() }, 'No se pudo reenviar el email')
 }
 
 export async function deleteAttendee(id: string, registrationId: string): Promise<Result<{ ok: true }>> {
   return request(accreditationPaths.attendee(id, registrationId), { method: 'DELETE', headers: authHeadersJson() }, 'No se pudo dar de baja')
 }
 
-/** Descarga el CSV con los filtros actuales (el endpoint pide el token, por eso no es un link directo). */
-export async function downloadAttendeesCsv(id: string, query: URLSearchParams, filename: string): Promise<Result<true>> {
+/** Descarga el CSV con los filtros actuales. */
+export function downloadAttendeesCsv(id: string, query: URLSearchParams, filename: string): Promise<Result<true>> {
+  return downloadFile(accreditationPaths.attendeesExport(id, query.toString()), filename, 'No se pudo exportar la lista')
+}
+
+/** Modelo de Excel para importar, con las columnas del formulario del evento. */
+export function downloadImportTemplate(id: string, filename: string): Promise<Result<true>> {
+  return downloadFile(accreditationPaths.importTemplate(id), filename, 'No se pudo descargar el modelo')
+}
+
+export type ImportResult = {
+  imported: number
+  totals: { rows: number; new: number; duplicates: number; errors: number; warnings: number }
+  /** `errors` y `duplicates` no se importan; `warnings` se importan sin el dato que falla. */
+  issues: { level: 'errors' | 'duplicates' | 'warnings'; row: number; name: string; message: string }[]
+  ignored_columns: string[]
+}
+
+/** Sube la lista de asistentes. Con `dryRun` no guarda nada: devuelve qué pasaría. */
+export async function importAttendees(id: string, file: File, dryRun: boolean): Promise<Result<ImportResult>> {
+  const fd = new FormData()
+  fd.append('file', file)
+  if (dryRun) fd.append('dry_run', '1')
+  return request(
+    accreditationPaths.importAttendees(id),
+    { method: 'POST', headers: { Authorization: `Bearer ${getAuthToken() ?? ''}` }, body: fd },
+    'No se pudo importar la lista',
+  )
+}
+
+/** Persona en la lista de asistencia de la puerta (sin email ni celular). */
+export type DoorAttendee = {
+  id: string
+  first_name: string
+  last_name: string
+  dni: string | null
+  organization: string | null
+  checked_in: boolean
+  checked_in_at: string | null
+}
+
+export type DoorPage = { attendees: DoorAttendee[]; counts: AccreditationCounts; pagination: AttendeesPage['pagination'] }
+
+export async function fetchDoorList(id: string, query: URLSearchParams): Promise<Result<DoorPage>> {
+  return request(accreditationPaths.door(id, query.toString()), { headers: authHeadersJson() }, 'No se pudo cargar la lista')
+}
+
+/** Registra el ingreso (`entered`) o lo deshace. `code: 'already'` si ya estaba así. */
+export async function setDoorCheckIn(
+  id: string,
+  registrationId: string,
+  entered: boolean,
+): Promise<Result<{ attendee: DoorAttendee; counts: AccreditationCounts }>> {
+  return request(
+    accreditationPaths.doorCheckIn(id, registrationId),
+    { method: entered ? 'POST' : 'DELETE', headers: authHeadersJson() },
+    entered ? 'No se pudo registrar el ingreso' : 'No se pudo deshacer el ingreso',
+  )
+}
+
+/** El endpoint pide el token, por eso no es un link directo. */
+async function downloadFile(href: string, filename: string, fallbackError: string): Promise<Result<true>> {
   try {
-    const res = await browserFetch(accreditationPaths.attendeesExport(id, query.toString()), {
-      headers: { Authorization: `Bearer ${getAuthToken() ?? ''}` },
-    })
-    if (!res.ok) return { ok: false, error: 'No se pudo exportar la lista' }
+    const res = await browserFetch(href, { headers: { Authorization: `Bearer ${getAuthToken() ?? ''}` } })
+    if (!res.ok) return { ok: false, error: fallbackError }
     const blob = await res.blob()
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -234,6 +300,8 @@ export type PublicAccreditation = {
     success_message: string | null
   }
   fields: FormField[]
+  /** Sin QR: al registrarse solo se confirma; en la entrada se busca por DNI. */
+  no_qr?: boolean
   accepting: boolean
   full: boolean
   whatsapp_available: boolean
@@ -241,7 +309,7 @@ export type PublicAccreditation = {
 
 export type RegistrationResult = {
   ok: true
-  registration: { id: string; order_id: string; first_name: string; email: string; whatsapp: boolean } | null
+  registration: { id: string; /** null en eventos sin QR. */ order_id: string | null; first_name: string; email: string; whatsapp: boolean } | null
 }
 
 export type AnswerValue = string | boolean | string[]
@@ -279,6 +347,12 @@ export function socialHref(key: SocialKey, raw: string): string {
     default:
       return `https://${v.replace(/^\/+/, '')}`
   }
+}
+
+/** `30123456` → `30.123.456`; un pasaporte queda como está. */
+export function formatDocument(dni: string | null): string {
+  if (!dni) return ''
+  return /^\d{7,8}$/.test(dni) ? dni.replace(/\B(?=(\d{3})+$)/g, '.') : dni
 }
 
 export function fullName(a: { first_name: string; last_name: string }): string {
@@ -322,4 +396,47 @@ export async function downloadAccreditationPdf(data: {
     new Blob([pdf], { type: 'application/pdf' }),
     `${safeFileName(`acreditacion ${data.personName}`)}.pdf`,
   )
+}
+
+// ------------------------------------------------------------------------------------------ avisos por SMS
+
+export type SmsReport = {
+  enabled: boolean
+  interval_minutes: number
+  phones: string[]
+  /** Días ("AAAA-MM-DD") y horario ("HH:mm") en hora de Argentina. Si `hour_to` es menor, termina al día siguiente. */
+  date_from: string | null
+  date_to: string | null
+  hour_from: string | null
+  hour_to: string | null
+  next_run_at: string | null
+  last_run_at: string | null
+  last_text: string | null
+  last_results: { phone: string; status: 'sent' | 'failed' | 'mock'; error: string | null }[]
+  sent_count: number
+  /** false: el backend no tiene proveedor de SMS configurado y no manda nada. */
+  live: boolean
+  limits: { min_interval: number; max_phones: number; max_days: number }
+}
+
+export type SmsReportInput =
+  | { enabled: false }
+  | { enabled: true; phones: string[]; interval_minutes: number; date_from: string; date_to: string; hour_from: string; hour_to: string }
+
+export async function fetchSmsReport(eventId: string): Promise<Result<SmsReport>> {
+  const r = await request<{ report: SmsReport }>(
+    accreditationPaths.smsReport(eventId),
+    { headers: authHeadersJson() },
+    'No se pudieron cargar los avisos por SMS',
+  )
+  return r.ok ? { ok: true, data: r.data.report } : r
+}
+
+export async function saveSmsReport(eventId: string, input: SmsReportInput): Promise<Result<SmsReport>> {
+  const r = await request<{ report: SmsReport }>(
+    accreditationPaths.smsReport(eventId),
+    { method: 'PUT', headers: authHeadersJson(), body: JSON.stringify(input) },
+    'No se pudieron guardar los avisos por SMS',
+  )
+  return r.ok ? { ok: true, data: r.data.report } : r
 }

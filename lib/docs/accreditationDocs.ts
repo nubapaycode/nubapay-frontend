@@ -256,6 +256,7 @@ export const ACC_DOC_ARTICLES: DocArticle<AccDocGroupKey>[] = [
     notes: [
       'Dar de baja a alguien desactiva su QR. Si quiere, puede volver a registrarse con el formulario.',
       'Si la persona dejó su celular, desde el detalle abrís un chat de WhatsApp con un toque.',
+      'En un evento sin QR aparece “Importar Excel”: descargás el modelo, completás una persona por fila (nombre, apellido y DNI son obligatorios) y, antes de importar, ves cuántas entran, cuáles están repetidas y qué filas tienen errores. No se les manda ningún email.',
     ],
     related: ['resumen', 'formulario', 'escaner'],
   },
@@ -284,6 +285,7 @@ export const ACC_DOC_ARTICLES: DocArticle<AccDocGroupKey>[] = [
     notes: [
       'Es el mismo escáner que en un evento con venta, porque el QR de acreditación es un pedido sin cargo.',
       'Si el QR ya se usó o la persona se dio de baja, el escáner lo avisa en pantalla.',
+      'En un evento sin QR, esta sección es la Lista de asistencia: escribís el DNI (completo o una parte) o el nombre y tocás “Acreditar”. Queda registrada la hora de ingreso; si te equivocaste, la flecha de al lado lo deshace.',
     ],
     tips: ['Para el personal y los vehículos de las empresas no hay QR: se controlan por DNI o patente en Control de acceso.'],
     related: ['asistentes', 'control'],
@@ -537,7 +539,9 @@ export const ACC_DOC_ARTICLES: DocArticle<AccDocGroupKey>[] = [
     ],
     notes: [
       'Los cambios se guardan con la barra que aparece abajo al editar.',
+      'Con “Acreditar sin QR”, quien se registra recibe un email de confirmación sin QR, el formulario pasa a pedir el DNI y la Lista de asistencia reemplaza al Escáner.',
       'Si tu cuenta tiene WhatsApp activo y mostrás el campo Celular, la gente puede pedir el QR también por WhatsApp. Si no, el QR llega por email.',
+      'En “Avisos por SMS” elegís hasta 5 celulares, cada cuántos minutos (15 o más), qué días y en qué horario: reciben un SMS con el porcentaje de asistencia. Después del último día se apaga solo.',
       'Al final de la página está “Eliminar evento”: borra el evento, el formulario y todos los registros, y no se puede deshacer.',
     ],
     related: ['formulario', 'registro', 'eventos'],

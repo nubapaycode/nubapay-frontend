@@ -51,6 +51,7 @@ export function AccreditationEventProvider({ eventId, children }: { eventId: str
       eventId={eventId}
       eventName={event?.name}
       eventSlug={event?.slug}
+      noQr={event?.no_qr}
       viewer={
         event ? { membership: event.membership ?? 'owner', tools: event.membership === 'staff' ? (event.tools ?? null) : null } : undefined
       }

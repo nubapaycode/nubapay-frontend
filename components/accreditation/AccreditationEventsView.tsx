@@ -1,6 +1,6 @@
 'use client'
 
-import { CalendarDays, Check, Copy, FileText, Image as ImageIcon, LayoutGrid, Link2, List, MapPin, Plus, UsersRound } from 'lucide-react'
+import { CalendarDays, Check, Copy, FileText, Image as ImageIcon, LayoutGrid, Link2, List, ListChecks, MapPin, Plus, QrCode, UsersRound } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
@@ -155,7 +155,7 @@ export function AccreditationEventsView() {
           </span>
           <h2 className="mt-4 text-[16px] font-medium text-gray-900">Todavía no creaste eventos</h2>
           <p className="mx-auto mt-1 max-w-sm text-[13px] text-gray-500">
-            Creá un evento, armá el formulario y compartí el link. Te llega la lista de asistentes y cada uno recibe su QR.
+            Creá un evento, armá el formulario y compartí el link. Cada asistente recibe su QR, o los buscás por DNI en una lista.
           </p>
           <Btn className="mt-5" onClick={() => setCreating(true)}>
             <Plus size={15} aria-hidden /> Crear evento
@@ -299,6 +299,7 @@ export function AccreditationEventsView() {
 function CreateEventDrawer({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (e: AccreditationEvent) => void }) {
   const [name, setName] = useState('')
   const [startsAt, setStartsAt] = useState('')
+  const [noQr, setNoQr] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [tried, setTried] = useState(false)
@@ -310,6 +311,7 @@ function CreateEventDrawer({ open, onClose, onCreated }: { open: boolean; onClos
     if (open) {
       setName('')
       setStartsAt('')
+      setNoQr(false)
       setError('')
       setTried(false)
     }
@@ -322,7 +324,7 @@ function CreateEventDrawer({ open, onClose, onCreated }: { open: boolean; onClos
     if (name.trim().length < 2) return
     setSaving(true)
     setError('')
-    const r = await createAccreditationEvent({ name: name.trim(), starts_at: startsAt || null })
+    const r = await createAccreditationEvent({ name: name.trim(), starts_at: startsAt || null, no_qr: noQr })
     setSaving(false)
     if (!r.ok) {
       setError(r.error)
@@ -336,7 +338,7 @@ function CreateEventDrawer({ open, onClose, onCreated }: { open: boolean; onClos
       open={open}
       onClose={onClose}
       title="Nuevo evento"
-      subtitle="Un evento con formulario de registro. Cada persona que se registra recibe su QR."
+      subtitle="Un evento con formulario de registro y control de ingreso."
       footer={
         <>
           <button type="button" onClick={onClose} className={drawerCancelClass}>
@@ -372,6 +374,32 @@ function CreateEventDrawer({ open, onClose, onCreated }: { open: boolean; onClos
         <DrawerField label="Fecha y hora" optional>
           <DateTimeField value={startsAt} onChange={setStartsAt} disabled={saving} placeholder="Sin fecha" />
         </DrawerField>
+
+        <fieldset>
+          <legend className="mb-1.5 text-[12px] font-medium text-gray-700">Cómo se acreditan</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {[
+              { value: false, Icon: QrCode, label: 'Con QR', text: 'Les llega por email y lo escaneás en la entrada.' },
+              { value: true, Icon: ListChecks, label: 'Sin QR', text: 'Los buscás por DNI en una lista. Podés importarla de un Excel.' },
+            ].map(({ value, Icon, label, text }) => (
+              <label
+                key={label}
+                className={cn(
+                  'flex cursor-pointer gap-2.5 rounded-xl border p-3 transition-colors focus-within:ring-4 focus-within:ring-gray-900/5',
+                  noQr === value ? 'border-gray-900 bg-gray-50' : 'border-gray-200 hover:border-gray-300',
+                )}
+              >
+                <input type="radio" name="acc-mode" className="sr-only" checked={noQr === value} onChange={() => setNoQr(value)} disabled={saving} />
+                <Icon size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-gray-500" aria-hidden />
+                <span>
+                  <span className="block text-[13px] font-medium text-gray-900">{label}</span>
+                  <span className="mt-0.5 block text-[12px] leading-snug text-gray-500">{text}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          <p className="mt-1.5 text-[11.5px] text-gray-400">Lo podés cambiar después en Evento.</p>
+        </fieldset>
 
         <div className="rounded-xl border border-gray-200 bg-gray-50/70 px-4 py-3.5">
           <p className="text-[12px] font-medium text-gray-700">Después de crearlo</p>

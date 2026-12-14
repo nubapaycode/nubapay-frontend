@@ -7,7 +7,7 @@ import { useAccreditationEvent } from '@/components/accreditation/AccreditationE
 import { formatDate } from '@/components/accreditation/ui'
 import { DetailSheet, SheetRow, SheetSection } from '@/components/organizer/DetailSheet'
 import { FaceAvatar } from '@/components/ui/FaceAvatar'
-import { type Attendee, type FormField, deleteAttendee, downloadAccreditationPdf, fullName, resendAttendeeQr } from '@/lib/accreditation'
+import { type Attendee, type FormField, deleteAttendee, downloadAccreditationPdf, formatDocument, fullName, resendAttendeeQr } from '@/lib/accreditation'
 import { cn } from '@/lib/utils'
 
 export function answerText(field: FormField, value: unknown): string {
@@ -65,7 +65,7 @@ export function AttendeeDetailSheet({
     setBusy('resend')
     const r = await resendAttendeeQr(eventId, a.id)
     setBusy('')
-    setNote(r.ok ? { text: `Reenviamos el QR a ${a.email}.`, ok: true } : { text: r.error, ok: false })
+    setNote(r.ok ? { text: `Reenviamos ${event.no_qr ? 'la confirmación' : 'el QR'} a ${a.email}.`, ok: true } : { text: r.error, ok: false })
   }
 
   const downloadPdf = async () => {
@@ -109,10 +109,10 @@ export function AttendeeDetailSheet({
     >
       <div className="space-y-6 px-5 pb-6 pt-5">
         <header className="flex items-center gap-3">
-          <FaceAvatar seed={name || a.email} size={44} />
+          <FaceAvatar seed={name} size={44} />
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-[19px] font-medium leading-tight tracking-tight text-gray-900">{name}</h2>
-            <p className="truncate text-[12.5px] text-gray-500">{a.organization || a.email}</p>
+            <p className="truncate text-[12.5px] text-gray-500">{a.organization || a.email || formatDocument(a.dni)}</p>
           </div>
           {a.order_number != null && <span className="shrink-0 self-start text-[12px] tabular-nums text-gray-400">Nº {a.order_number}</span>}
         </header>
@@ -142,7 +142,9 @@ export function AttendeeDetailSheet({
                 ? a.checked_in_at
                   ? `Entró el ${formatDate(a.checked_in_at)}`
                   : 'Ya pasó por el control'
-                : 'Todavía no escanearon su QR'}
+                : event.no_qr
+                  ? 'Todavía no registraron su ingreso'
+                  : 'Todavía no escanearon su QR'}
             </p>
           </div>
           {a.whatsapp && (
@@ -153,16 +155,22 @@ export function AttendeeDetailSheet({
           )}
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => void resend()} disabled={busy !== ''} className={actionBtn}>
-            <Send size={14} strokeWidth={1.75} aria-hidden />
-            {busy === 'resend' ? 'Reenviando…' : 'Reenviar QR'}
-          </button>
-          <button type="button" onClick={() => void downloadPdf()} disabled={busy !== ''} className={actionBtn}>
-            <Download size={14} strokeWidth={1.75} aria-hidden />
-            {busy === 'pdf' ? 'Armando…' : 'Descargar PDF'}
-          </button>
-        </div>
+        {(a.email || !event.no_qr) && (
+          <div className="flex flex-wrap gap-2">
+            {a.email && (
+              <button type="button" onClick={() => void resend()} disabled={busy !== ''} className={actionBtn}>
+                <Send size={14} strokeWidth={1.75} aria-hidden />
+                {busy === 'resend' ? 'Enviando…' : event.no_qr ? 'Enviar confirmación' : 'Reenviar QR'}
+              </button>
+            )}
+            {!event.no_qr && (
+              <button type="button" onClick={() => void downloadPdf()} disabled={busy !== ''} className={actionBtn}>
+                <Download size={14} strokeWidth={1.75} aria-hidden />
+                {busy === 'pdf' ? 'Armando…' : 'Descargar PDF'}
+              </button>
+            )}
+          </div>
+        )}
         {note && (
           <p
             role={note.ok ? 'status' : 'alert'}
@@ -177,7 +185,8 @@ export function AttendeeDetailSheet({
 
         <SheetSection title="Contacto">
           <div className="divide-y divide-gray-100 rounded-xl border border-line">
-            <SheetRow label="E-mail" value={a.email} copyable={a.email} />
+            {(a.dni || event.no_qr) && <SheetRow label="DNI" value={formatDocument(a.dni) || '—'} copyable={a.dni ?? false} />}
+            <SheetRow label="E-mail" value={a.email ?? '—'} copyable={a.email ?? false} />
             <SheetRow label="Celular" value={a.phone ?? '—'} copyable={a.phone ?? false}>
               {wa && (
                 <a
@@ -218,7 +227,7 @@ export function AttendeeDetailSheet({
           {confirmRemove ? (
             <div className="rounded-xl border border-red-200 bg-red-50/70 p-3.5">
               <p className="text-[13px] font-medium text-red-900">¿Dar de baja a {name}?</p>
-              <p className="mt-0.5 text-[12px] text-red-800/80">Su QR deja de funcionar. Si quiere, puede volver a registrarse.</p>
+              <p className="mt-0.5 text-[12px] text-red-800/80">{event.no_qr ? 'Sale de la lista de asistencia.' : 'Su QR deja de funcionar.'} Si quiere, puede volver a registrarse.</p>
               <div className="mt-3 flex gap-2">
                 <button
                   type="button"

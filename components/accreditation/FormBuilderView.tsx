@@ -24,11 +24,11 @@ import { ErrorNote, Switch, inputClass } from '@/components/accreditation/ui'
 import { ORGANIZER_MOTION_CSS } from '@/components/organizer/motionStyles'
 import { usePageTitleClass } from '@/components/organizer/PageTitleContext'
 import { SaveBar } from '@/components/organizer/settings/SettingsParts'
-import { type FieldType, type FormField, LOCKED_FIELD_KEYS, patchAccreditationEvent } from '@/lib/accreditation'
+import { type FieldType, type FormField, lockedFieldKeys, patchAccreditationEvent } from '@/lib/accreditation'
 import { cn } from '@/lib/utils'
 
 const TYPE_OPTIONS: { type: FieldType; multiple?: boolean; label: string; description: string; icon: typeof Type }[] = [
-  { type: 'text', label: 'Texto corto', description: 'Una línea: cargo, DNI, ciudad…', icon: Type },
+  { type: 'text', label: 'Texto corto', description: 'Una línea: cargo, ciudad, web…', icon: Type },
   { type: 'textarea', label: 'Texto largo', description: 'Varias líneas: comentarios, motivo…', icon: AlignLeft },
   { type: 'choice', multiple: false, label: 'Opción única', description: 'Elige una de la lista', icon: CircleDot },
   { type: 'choice', multiple: true, label: 'Opción múltiple', description: 'Puede marcar varias', icon: ListChecks },
@@ -126,7 +126,7 @@ export function FormBuilderView() {
       <h1 className={cn('mb-6 text-[26px] font-medium tracking-tight text-gray-900', pageTitleClass)}>Formulario</h1>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <p className="text-[13px] text-gray-500">
-          {fields.filter(f => !f.hidden).length} campos visibles · nombre, apellido y email siempre se piden
+          {fields.filter(f => !f.hidden).length} campos visibles · nombre, apellido{event.no_qr ? ', DNI' : ''} y email siempre se piden
         </p>
         <a
           href={`/acreditacion/${event.slug}`}
@@ -150,7 +150,7 @@ export function FormBuilderView() {
         {fields.map((f, i) => {
           const meta = typeMeta(f)
           const Icon = meta.icon
-          const locked = (LOCKED_FIELD_KEYS as readonly string[]).includes(f.key)
+          const locked = lockedFieldKeys(event.no_qr).includes(f.key)
           const open = openKey === f.key
           return (
             <li
@@ -314,7 +314,7 @@ function FieldEditor({ field, locked, onChange }: { field: FormField; locked: bo
         </label>
       )}
       {field.key === 'phone' && (
-        <p className="text-[12px] text-gray-500">Si tu cuenta tiene WhatsApp activo, quien cargue su celular puede elegir recibir el QR también por WhatsApp.</p>
+        <p className="text-[12px] text-gray-500">Con QR, si tu cuenta tiene WhatsApp activo, quien cargue su celular puede elegir recibir el QR también por WhatsApp.</p>
       )}
     </div>
   )

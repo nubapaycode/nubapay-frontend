@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const meta = augmentMetadataWithTenant(
     pageMeta({
       title,
-      description: info?.event.description?.slice(0, 160) || 'Completá el formulario y recibí tu QR para entrar.',
+      description: info?.event.description?.slice(0, 160) || (info?.no_qr ? 'Completá el formulario para registrarte.' : 'Completá el formulario y recibí tu QR para entrar.'),
       robots: BUYER_PRIVATE_ROBOTS,
     }),
     theme,

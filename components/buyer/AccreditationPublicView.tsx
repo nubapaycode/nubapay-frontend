@@ -28,7 +28,7 @@ import { BUYER_COLORS, BUYER_FONT } from '@/lib/buyerUi'
 import { cn } from '@/lib/utils'
 
 /** Lo que se muestra (y va al PDF) después de registrarse. */
-type Registered = { orderId: string | null; firstName: string; fullName: string; organization: string | null; email: string; whatsapp: boolean }
+type Registered = { orderId: string | null; noQr: boolean; firstName: string; fullName: string; organization: string | null; email: string; whatsapp: boolean }
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 
@@ -159,6 +159,7 @@ export function AccreditationPublicView({ slug, info }: { slug: string; info: Pu
                 slug={slug}
                 fields={info.fields}
                 whatsappAvailable={info.whatsapp_available}
+                noQr={!!info.no_qr}
                 onDone={setDone}
               />
             )}
@@ -224,7 +225,7 @@ function Success({
         ¡Listo{done.firstName ? `, ${done.firstName}` : ''}!
       </h2>
       <p className="mt-1 max-w-sm text-[14px] text-[#6B6B78]">
-        Tu acreditación está confirmada. Mostrá este QR en la entrada.
+        {done.noQr ? 'Te registraste al evento. En la entrada te buscan por tu DNI.' : 'Tu acreditación está confirmada. Mostrá este QR en la entrada.'}
       </p>
       {done.orderId && (
         <div className="mt-6 rounded-2xl border border-black/[0.07] bg-white p-4">
@@ -247,7 +248,7 @@ function Success({
       )}
       {pdfError && <p className="mt-2 text-[12px] font-medium text-red-600">{pdfError}</p>}
       <p className="mt-5 flex items-center gap-1.5 text-[13px] text-[#55555F]">
-        <Mail size={14} aria-hidden /> También te lo mandamos a <strong className="font-medium text-[#0A0A0F]">{done.email}</strong>
+        <Mail size={14} aria-hidden /> {done.noQr ? 'Te mandamos la confirmación a' : 'También te lo mandamos a'} <strong className="font-medium text-[#0A0A0F]">{done.email}</strong>
       </p>
       {done.whatsapp && (
         <p className="mt-1.5 flex items-center gap-1.5 text-[13px] text-[#55555F]">
@@ -269,7 +270,7 @@ function clientError(f: FormField, v: AnswerValue): string | null {
   if (f.type === 'checkbox') return f.required && v !== true ? `Marcá «${f.label}»` : null
   const empty = Array.isArray(v) ? v.length === 0 : !String(v ?? '').trim()
   if (empty) return f.required ? (f.type === 'choice' ? 'Elegí una opción' : 'Completá este campo') : null
-  if (f.key === 'email' && !EMAIL_RE.test(String(v).trim())) return 'Ingresá un email válido: ahí te llega el QR'
+  if (f.key === 'email' && !EMAIL_RE.test(String(v).trim())) return 'Ingresá un email válido: ahí te llega la confirmación'
   return null
 }
 
@@ -277,11 +278,13 @@ function RegistrationForm({
   slug,
   fields,
   whatsappAvailable,
+  noQr,
   onDone,
 }: {
   slug: string
   fields: FormField[]
   whatsappAvailable: boolean
+  noQr: boolean
   onDone: (d: Registered) => void
 }) {
   const [answers, setAnswers] = useState<Record<string, AnswerValue>>(() => emptyAnswers(fields))
@@ -334,6 +337,8 @@ function RegistrationForm({
     const reg = r.data.registration
     onDone({
       orderId: reg?.order_id ?? null,
+      // Lo que respondió el servidor manda: la página puede tener unos segundos de caché.
+      noQr: reg ? !reg.order_id : noQr,
       firstName: reg?.first_name ?? String(answers.first_name ?? ''),
       fullName: `${String(answers.first_name ?? '').trim()} ${String(answers.last_name ?? '').trim()}`.trim(),
       organization: String(answers.organization ?? '').trim() || null,
@@ -347,7 +352,7 @@ function RegistrationForm({
   return (
     <form onSubmit={submit} noValidate className="px-5 py-6 sm:px-8 sm:py-8">
       <h2 className="text-[18px] font-medium tracking-tight text-[#0A0A0F]">Acreditate</h2>
-      <p className="mt-0.5 text-[13px] text-[#8A8A96]">Completá tus datos y te mandamos el QR para entrar.</p>
+      <p className="mt-0.5 text-[13px] text-[#8A8A96]">{noQr ? 'Completá tus datos para registrarte.' : 'Completá tus datos y te mandamos el QR para entrar.'}</p>
 
       <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2">
         {fields.map(f => (

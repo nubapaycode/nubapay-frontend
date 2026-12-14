@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
 
 import { useAccreditationEvent } from '@/components/accreditation/AccreditationEventContext'
+import { SmsReportPanel } from '@/components/accreditation/SmsReportPanel'
 import { ErrorNote, FieldLabel, Hint, Panel, inputClass, publicUrl, toLocalInput } from '@/components/accreditation/ui'
 import { DateTimeField } from '@/components/organizer/DateTimeField'
 import { ORGANIZER_MOTION_CSS } from '@/components/organizer/motionStyles'
@@ -120,6 +121,13 @@ export function AccreditationEventSettingsView() {
     else setError(r.error)
   }
 
+  const toggleNoQr = async () => {
+    setError('')
+    const r = await patchAccreditationEvent(event.id, { no_qr: !event.no_qr })
+    if (r.ok) setEvent(r.data)
+    else setError(r.error)
+  }
+
   const onCover = async (file: File | undefined) => {
     if (!file) return
     setUploading(true)
@@ -175,7 +183,7 @@ export function AccreditationEventSettingsView() {
         <ErrorNote>{error}</ErrorNote>
       </div>
 
-      <Panel variant="section" title="Link del formulario" description="Compartilo para que la gente se registre y reciba su QR.">
+      <Panel variant="section" title="Link del formulario" description={event.no_qr ? 'Compartilo para que la gente se registre.' : 'Compartilo para que la gente se registre y reciba su QR.'}>
         <div className="flex items-center justify-between gap-4">
           <div className="min-w-0">
             <p className="text-[13px] font-medium text-gray-900">Recibir registros</p>
@@ -214,6 +222,25 @@ export function AccreditationEventSettingsView() {
           </div>
           <Hint>Si lo cambiás, el link anterior y los QR que apuntan a él dejan de funcionar.</Hint>
         </div>
+      </Panel>
+
+      <Panel variant="section" title="Cómo se acreditan" description="Con un QR que se escanea en la entrada, o buscando a cada persona en una lista.">
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-[13px] font-medium text-gray-900">Acreditar sin QR</p>
+            <p className="mt-0.5 text-[12px] text-gray-500">
+              {event.no_qr
+                ? 'Al registrarse reciben un email de confirmación, sin QR. En la puerta los buscás por DNI en Lista de asistencia.'
+                : 'Cada persona recibe un QR por email y lo escaneás en la entrada.'}
+            </p>
+          </div>
+          <Switch label="Acreditar sin QR" checked={event.no_qr} onChange={() => void toggleNoQr()} />
+        </div>
+        <Hint>
+          {event.no_qr
+            ? 'El formulario siempre pide el DNI. También podés importar la lista desde un Excel, en Asistentes. Si volvés a usar QR, reenviáselo a quienes ya estaban.'
+            : 'Si lo activás, el formulario pasa a pedir el DNI y el escáner se reemplaza por la lista de asistencia.'}
+        </Hint>
       </Panel>
 
       <Panel variant="section" title="Portada y descripción" description="Lo primero que ve la gente al abrir el formulario.">
@@ -280,7 +307,7 @@ export function AccreditationEventSettingsView() {
         </div>
       </Panel>
 
-      <Panel variant="section" title="Cuándo y dónde" description="La fecha y el lugar que se ven en el formulario y en el QR.">
+      <Panel variant="section" title="Cuándo y dónde" description="La fecha y el lugar que se ven en el formulario y en el email.">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <FieldLabel optional>Empieza</FieldLabel>
@@ -366,18 +393,22 @@ export function AccreditationEventSettingsView() {
           />
         </div>
         <p className="rounded-xl bg-gray-50 px-3.5 py-2.5 text-[12px] text-gray-500">
-          {event.whatsapp_enabled
+          {event.no_qr
+            ? 'La confirmación llega por email, sin QR.'
+            : event.whatsapp_enabled
             ? 'Tu cuenta tiene WhatsApp: si mostrás el campo Celular en el formulario, la gente puede pedir el QR también por WhatsApp.'
             : 'El QR llega por email. Para mandarlo también por WhatsApp, pedile a Nubapay que lo active en tu cuenta.'}
         </p>
       </Panel>
+
+      <SmsReportPanel />
 
       {event.membership !== 'staff' && (
         <Panel variant="section" title="Eliminar evento" description="Borra el evento, el formulario y todos los registros. No se puede deshacer.">
           <div className="flex items-center justify-between gap-4">
             <p className="text-[13px] text-gray-600">
               {event.counts.registered > 0
-                ? `Tiene ${event.counts.registered} ${event.counts.registered === 1 ? 'registro' : 'registros'}: sus QR dejan de funcionar.`
+                ? `Tiene ${event.counts.registered} ${event.counts.registered === 1 ? 'registro' : 'registros'}${event.no_qr ? '' : ': sus QR dejan de funcionar'}.`
                 : 'Todavía no tiene registros.'}
             </p>
             <button
@@ -412,7 +443,7 @@ export function AccreditationEventSettingsView() {
         busy={deleting}
       >
         {event.counts.registered > 0
-          ? `Se borran el formulario y los ${event.counts.registered} registros. Sus QR dejan de funcionar.`
+          ? `Se borran el formulario y los ${event.counts.registered} registros.${event.no_qr ? '' : ' Sus QR dejan de funcionar.'}`
           : 'Se borran el evento y su formulario.'}{' '}
         No se puede deshacer.
       </ConfirmDialog>
