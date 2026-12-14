@@ -14,7 +14,7 @@ import { SkeletonRegion, TableSkeleton } from '@/components/organizer/skeletons'
 import { FaceAvatar } from '@/components/ui/FaceAvatar'
 import { useToast } from '@/components/ui/Toast'
 import { eventsPaths } from '@/lib/api'
-import { authHeadersJson, type OrganizerStaffTools } from '@/lib/authSession'
+import { authHeadersJson, getAuthUser, type OrganizerStaffTools } from '@/lib/authSession'
 import { browserFetch } from '@/lib/browserFetch'
 import { organizerAccentFilledButtonStyle } from '@/lib/organizerAccentCss'
 import { ORGANIZER_ZERO_TOOLS } from '@/lib/organizerStaffTools'
@@ -530,6 +530,7 @@ function EditDrawer({
   }
 
   const toolOpts = toolOptsFor(kind, shown?.tools)
+  const isMe = shown != null && shown.user_id === getAuthUser()?.id
   const dirty = shown != null && (role !== shown.role || JSON.stringify(tools) !== JSON.stringify(shown.tools))
 
   const save = async () => {
@@ -577,15 +578,18 @@ function EditDrawer({
       title="Editar integrante"
       footer={
         <>
-          <button
-            type="button"
-            onClick={() => shown && onRemoveRequest(shown)}
-            disabled={busy}
-            className="mr-auto inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-[13px] font-medium text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50"
-          >
-            <Trash2 size={14} strokeWidth={1.8} aria-hidden />
-            Quitar del equipo
-          </button>
+          {/* Nadie se quita a sí mismo: perdería el acceso y no podría volver a entrar. */}
+          {!isMe && (
+            <button
+              type="button"
+              onClick={() => shown && onRemoveRequest(shown)}
+              disabled={busy}
+              className="mr-auto inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-[13px] font-medium text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50"
+            >
+              <Trash2 size={14} strokeWidth={1.8} aria-hidden />
+              Quitar del equipo
+            </button>
+          )}
           <button type="button" onClick={onClose} className={drawerCancelClass}>
             Cancelar
           </button>

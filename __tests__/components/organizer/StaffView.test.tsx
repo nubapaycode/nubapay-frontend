@@ -118,4 +118,19 @@ describe('StaffView', () => {
       }),
     )
   })
+
+  it('no ofrece quitarse a uno mismo del equipo', async () => {
+    localStorage.setItem('nubapay_user', JSON.stringify({ id: 'u-5', name: 'Facu Oliva', email: '5@example.com', role: 'ORGANIZER_STAFF' }))
+    try {
+      await renderLoaded()
+      await userEvent.click(screen.getByRole('button', { name: 'Facu Oliva' }))
+      expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Quitar del equipo' })).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Ignacio Díaz' }))
+      expect(await screen.findByRole('button', { name: 'Quitar del equipo' })).toBeInTheDocument()
+    } finally {
+      localStorage.clear()
+    }
+  })
 })
