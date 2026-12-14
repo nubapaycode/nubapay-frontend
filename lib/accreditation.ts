@@ -106,7 +106,7 @@ export type AttendeesPage = {
   pagination: { page: number; page_size: number; total: number; total_pages?: number }
 }
 
-export type Result<T> = { ok: true; data: T } | { ok: false; error: string; field?: string; code?: string }
+export type Result<T> = { ok: true; data: T } | { ok: false; error: string; field?: string; code?: string; attendee?: DoorAttendee }
 
 const CONNECTION_ERROR = 'No se pudo conectar con el servidor. Revisá tu conexión.'
 
@@ -117,8 +117,9 @@ async function request<T>(url: string, init: RequestInit, fallbackError: string)
       error?: string
       field?: string
       code?: string
+      attendee?: DoorAttendee
     } & Record<string, unknown>
-    if (!res.ok) return { ok: false, error: body.error ?? fallbackError, field: body.field, code: body.code }
+    if (!res.ok) return { ok: false, error: body.error ?? fallbackError, field: body.field, code: body.code, attendee: body.attendee }
     return { ok: true, data: body as T }
   } catch {
     return { ok: false, error: CONNECTION_ERROR }
@@ -250,13 +251,33 @@ export type DoorAttendee = {
   checked_in_at: string | null
 }
 
-export type DoorPage = { attendees: DoorAttendee[]; fields: FormField[]; counts: AccreditationCounts; pagination: AttendeesPage['pagination'] }
-
-export async function fetchDoorList(id: string, query: URLSearchParams): Promise<Result<DoorPage>> {
-  return request(accreditationPaths.door(id, query.toString()), { headers: authHeadersJson() }, 'No se pudo cargar la lista')
+export type DoorRosterPage = {
+  attendees: DoorAttendee[]
+  fields: FormField[]
+  /** Se manda en `since` para pedir solo lo que cambió. */
+  cursor: string
+  /** Se manda en `after` para la tanda siguiente; null si no hay más. */
+  next: string | null
+  /** Solo con `since`: cuántas personas hay en total. */
+  total?: number
 }
 
-/** Registra el ingreso (`entered`) o lo deshace. `code: 'already'` si ya estaba así. */
+/** La lista de asistencia entera (por tandas) o, con `since`, solo lo que cambió. */
+export async function fetchDoorRoster(id: string, query: { after?: string; since?: string }): Promise<Result<DoorRosterPage>> {
+  return request(
+    accreditationPaths.doorRoster(id, new URLSearchParams(query).toString()),
+    { headers: authHeadersJson(), signal: timeoutSignal(30_000) },
+    'No se pudo cargar la lista',
+  )
+}
+
+/** Corta un pedido colgado (con mala señal puede no responder nunca). */
+function timeoutSignal(ms: number): AbortSignal | undefined {
+  return typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(ms) : undefined
+}
+
+/** Registra el ingreso (`entered`) o lo deshace. `code: 'already'` si ya estaba así (`attendee` trae cómo quedó).
+ * Con `keepalive` se termina de guardar aunque se cierre la pestaña. */
 export async function setDoorCheckIn(
   id: string,
   registrationId: string,
@@ -264,7 +285,7 @@ export async function setDoorCheckIn(
 ): Promise<Result<{ attendee: DoorAttendee; counts: AccreditationCounts }>> {
   return request(
     accreditationPaths.doorCheckIn(id, registrationId),
-    { method: entered ? 'POST' : 'DELETE', headers: authHeadersJson() },
+    { method: entered ? 'POST' : 'DELETE', headers: authHeadersJson(), keepalive: true, signal: timeoutSignal(15_000) },
     entered ? 'No se pudo registrar el ingreso' : 'No se pudo deshacer el ingreso',
   )
 }

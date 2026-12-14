@@ -181,7 +181,8 @@ export const accreditationPaths = {
   importTemplate: (id: string) => apiUrl(`/accreditation/events/${encodeURIComponent(id)}/attendees/import/template`),
   importAttendees: (id: string) => apiUrl(`/accreditation/events/${encodeURIComponent(id)}/attendees/import`),
   /** Lista de asistencia de la puerta (eventos sin QR). */
-  door: (id: string, query?: string) => apiUrl(`/accreditation/events/${encodeURIComponent(id)}/door${query ? `?${query}` : ''}`),
+  doorRoster: (id: string, query?: string) =>
+    apiUrl(`/accreditation/events/${encodeURIComponent(id)}/door/roster${query ? `?${query}` : ''}`),
   doorCheckIn: (id: string, registrationId: string) =>
     apiUrl(`/accreditation/events/${encodeURIComponent(id)}/door/${encodeURIComponent(registrationId)}/check-in`),
 }

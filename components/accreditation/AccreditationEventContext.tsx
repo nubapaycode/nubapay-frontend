@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 
 import { AccreditationShell } from '@/components/accreditation/AccreditationShell'
 import { type AccreditationEvent, fetchAccreditationEvent } from '@/lib/accreditation'
+import { doorRosterFor } from '@/lib/doorRoster'
 import { EventRouteSkeleton } from '@/components/accreditation/skeletons'
 
 type Ctx = { event: AccreditationEvent; setEvent: (e: AccreditationEvent) => void; reload: () => Promise<void> }
@@ -45,6 +46,12 @@ export function AccreditationEventProvider({ eventId, children }: { eventId: str
       cancelled = true
     }
   }, [eventId])
+
+  // La lista de asistencia se empieza a bajar junto con el evento, sin esperarlo.
+  const prefetchDoor = segment === 'escaner'
+  useEffect(() => {
+    if (prefetchDoor) void doorRosterFor(eventId).sync()
+  }, [eventId, prefetchDoor])
 
   return (
     <AccreditationShell

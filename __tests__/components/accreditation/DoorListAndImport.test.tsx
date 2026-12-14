@@ -33,13 +33,12 @@ it('busca por DNI y registra el ingreso', async () => {
       entered = init?.method === 'POST'
       return json({ attendee: ana(), counts: { registered: 1, checked_in: entered ? 1 : 0 } })
     }
-    const q = new URL(url, 'http://x').searchParams.get('q')
-    const hit = !q || '30123456'.includes(q)
-    return json({ attendees: hit ? [ana()] : [], fields: FIELDS, counts: { registered: 1, checked_in: entered ? 1 : 0 }, pagination: { page: 1, page_size: 50, total: hit ? 1 : 0 } })
+    return json({ attendees: [ana()], fields: FIELDS, cursor: 'c1', next: null, total: 1 })
   })
   const user = userEvent.setup()
   render(<DoorListView />)
   const input = screen.getByLabelText('Buscar por DNI o nombre')
+  await screen.findByText('Gómez, Ana')
   await user.type(input, '999')
   expect(await screen.findByText('No está en la lista')).toBeInTheDocument()
   await user.clear(input)
@@ -50,6 +49,8 @@ it('busca por DNI y registra el ingreso', async () => {
     expect(screen.getByText(label).nextElementSibling).toHaveTextContent(value)
   }
   expect(screen.queryByText('Celular')).not.toBeInTheDocument()
+  // Buscar no usa la red.
+  expect(mockFetch).toHaveBeenCalledTimes(1)
   await user.click(await screen.findByRole('button', { name: 'Acreditar a Ana Gómez' }))
   expect(await screen.findByText(/Ingresó a las/)).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Deshacer el ingreso de Ana Gómez' }))

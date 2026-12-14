@@ -1,7 +1,7 @@
 'use client'
 
-import { Check, RotateCcw, Search, UserX } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Check, Loader2, RotateCcw, Search, UserX, X } from 'lucide-react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
 import { useAccreditationEvent } from '@/components/accreditation/AccreditationEventContext'
 import { Btn, ErrorNote } from '@/components/accreditation/ui'
@@ -9,13 +9,13 @@ import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeadin
 import { SkeletonRegion } from '@/components/organizer/skeletons'
 import { PaginationBar } from '@/components/ui/PaginationBar'
 import { Skeleton } from '@/components/ui/Skeleton'
-import { type DoorAttendee, type DoorPage, type FormField, answerText, fetchDoorList, formatDocument, fullName, setDoorCheckIn } from '@/lib/accreditation'
+import { type DoorAttendee, type FormField, answerText, formatDocument, fullName } from '@/lib/accreditation'
+import { type DoorStatus, doorRosterFor, searchPeople } from '@/lib/doorRoster'
 import { cn } from '@/lib/utils'
 
 const PAGE_SIZE = 50
 /** Con varias puertas a la vez, la lista se pone al día sola. */
-const REFRESH_MS = 20_000
-type StatusFilter = '' | 'pending' | 'checked_in'
+const REFRESH_MS = 10_000
 
 function enteredAt(iso: string | null): string {
   const d = iso ? new Date(iso) : null
@@ -39,52 +39,31 @@ function fieldValue(a: DoorAttendee, f: FormField): unknown {
 }
 
 /** Lista de asistencia de la puerta (eventos sin QR): se busca por DNI o nombre, se ven todos los datos de cada
- * persona (los del formulario y las columnas importadas) y se registra el ingreso. */
+ * persona (los del formulario y las columnas importadas) y se registra el ingreso. La lista vive en memoria
+ * (`lib/doorRoster`): buscar no usa la red y el ingreso se ve al instante. */
 export function DoorListView() {
   const { event } = useAccreditationEvent()
+  const roster = doorRosterFor(event.id)
+  const { people, fields: allFields, ready, error, saving, failed } = useSyncExternalStore(roster.subscribe, roster.getState)
   const [q, setQ] = useState('')
-  const [debouncedQ, setDebouncedQ] = useState('')
-  const [status, setStatus] = useState<StatusFilter>('')
+  const [status, setStatus] = useState<DoorStatus>('')
   const [page, setPage] = useState(1)
-  const [data, setData] = useState<DoorPage | null>(null)
-  /** Búsqueda a la que corresponde `data` (para no decir "no está" mientras todavía busca). */
-  const [loadedQ, setLoadedQ] = useState('')
-  const [error, setError] = useState('')
-  const [busyId, setBusyId] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  const seq = useRef(0)
 
   useEffect(() => {
-    const t = setTimeout(() => {
-      setDebouncedQ(q.trim())
-      setPage(1)
-    }, 200)
-    return () => clearTimeout(t)
-  }, [q])
-
-  const load = useCallback(async () => {
-    const id = ++seq.current
-    const p = new URLSearchParams({ page: String(page), page_size: String(PAGE_SIZE) })
-    if (debouncedQ) p.set('q', debouncedQ)
-    // Al buscar a alguien se mira en toda la lista: si ya entró, tiene que aparecer igual.
-    else if (status) p.set('status', status)
-    const r = await fetchDoorList(event.id, p)
-    if (id !== seq.current) return
-    if (r.ok) {
-      setData(r.data)
-      setLoadedQ(debouncedQ)
-      setError('')
-    } else setError(r.error)
-  }, [event.id, debouncedQ, status, page])
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga de datos
-    void load()
-    const t = setInterval(() => {
-      if (document.visibilityState === 'visible') void load()
-    }, REFRESH_MS)
-    return () => clearInterval(t)
-  }, [load])
+    const refresh = () => {
+      if (document.visibilityState === 'visible') void roster.sync()
+    }
+    refresh()
+    const t = setInterval(refresh, REFRESH_MS)
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('online', refresh)
+    return () => {
+      clearInterval(t)
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('online', refresh)
+    }
+  }, [roster])
 
   // En un celular no se enfoca solo: el teclado taparía la lista.
   useEffect(() => {
@@ -92,29 +71,29 @@ export function DoorListView() {
     inputRef.current?.focus()
   }, [])
 
-  const mark = async (a: DoorAttendee, entered: boolean) => {
-    setBusyId(a.id)
-    setError('')
-    const r = await setDoorCheckIn(event.id, a.id, entered)
-    setBusyId(null)
-    // Si otra puerta se adelantó (`already`), se avisa y se muestra como quedó.
-    await load()
-    if (!r.ok) {
-      setError(r.code === 'already' ? `${fullName(a)}: ${r.error.charAt(0).toLowerCase()}${r.error.slice(1)}.` : r.error)
-      return
-    }
-    // Listo para buscar al siguiente.
-    if (entered && q) {
-      inputRef.current?.focus()
-      inputRef.current?.select()
-    }
-  }
+  const onMark = useCallback(
+    (id: string, entered: boolean) => {
+      void roster.mark(id, entered)
+      // Listo para buscar al siguiente.
+      if (entered && inputRef.current?.value) {
+        inputRef.current.focus()
+        inputRef.current.select()
+      }
+    },
+    [roster],
+  )
 
-  const counts = data?.counts ?? event.counts
-  const total = data?.pagination.total ?? 0
-  const searching = q.trim() !== loadedQ
-  const pct = counts.registered ? Math.round((counts.checked_in / counts.registered) * 100) : 0
-  const fields = (data?.fields ?? []).filter(f => !HEADER_KEYS.includes(f.key))
+  const query = q.trim()
+  // Al buscar a alguien se mira en toda la lista: si ya entró, tiene que aparecer igual.
+  const results = useMemo(() => searchPeople(people, query, status), [people, query, status])
+  const fields = useMemo(() => allFields.filter(f => !HEADER_KEYS.includes(f.key)), [allFields])
+  const counts = useMemo(
+    () => (ready ? { registered: people.length, checked_in: people.filter(p => p.checked_in).length } : event.counts),
+    [ready, people, event.counts],
+  )
+  // Si la lista se achicó (p. ej. "Faltan"), no queda en una página vacía.
+  const safePage = Math.min(page, Math.max(1, Math.ceil(results.length / PAGE_SIZE)))
+  const visible = results.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
   const filters = [
     ['', 'Todos', counts.registered],
     ['pending', 'Faltan', Math.max(0, counts.registered - counts.checked_in)],
@@ -123,33 +102,15 @@ export function DoorListView() {
 
   return (
     <div className="mx-auto max-w-5xl pb-16">
-      <OrganizerToolHeading
-        title="Lista de asistencia"
-        inline
-        actions={
-          <span className="text-[13px] tabular-nums text-gray-500">
-            <span className="font-medium text-gray-900">{counts.checked_in}</span> de {counts.registered} ingresaron
-          </span>
-        }
-      />
-      <div
-        role="progressbar"
-        aria-label="Asistencia"
-        aria-valuenow={pct}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        className="-mt-1 mb-4 h-1.5 overflow-hidden rounded-full bg-gray-100 sm:-mt-3 sm:mb-5"
-      >
-        <div className="h-full rounded-full bg-emerald-500 transition-[width] duration-500" style={{ width: `${pct}%` }} />
-      </div>
+      <OrganizerToolHeading title="Lista de asistencia" inline />
 
       {/* El buscador queda a mano al recorrer la lista. */}
       <div className="sticky top-0 z-20 -mx-4 bg-white px-4 pb-3 pt-2 md:mx-0 md:px-0">
       <form
         onSubmit={e => {
           e.preventDefault()
-          setDebouncedQ(q.trim())
-          setPage(1)
+          // En el celular, baja el teclado para ver el resultado.
+          if (window.matchMedia?.('(pointer: coarse)').matches) inputRef.current?.blur()
         }}
         className="relative"
       >
@@ -157,7 +118,10 @@ export function DoorListView() {
         <input
           ref={inputRef}
           value={q}
-          onChange={e => setQ(e.target.value)}
+          onChange={e => {
+            setQ(e.target.value)
+            setPage(1)
+          }}
           placeholder="DNI o nombre"
           aria-label="Buscar por DNI o nombre"
           autoComplete="off"
@@ -169,6 +133,7 @@ export function DoorListView() {
             type="button"
             onClick={() => {
               setQ('')
+              setPage(1)
               inputRef.current?.focus()
             }}
             className="absolute right-3 top-1/2 -translate-y-1/2 rounded-xl px-3 py-1.5 text-[13px] font-medium text-gray-500 hover:bg-gray-100"
@@ -178,7 +143,7 @@ export function DoorListView() {
         )}
       </form>
 
-      {!q.trim() && (
+      {!query && (
         <div className="mt-3 grid grid-cols-3 gap-1.5 sm:flex">
           {filters.map(([value, label, n]) => (
             <button
@@ -199,6 +164,39 @@ export function DoorListView() {
           ))}
         </div>
       )}
+
+      {/* Acá arriba se ven aunque se haya bajado en la lista. */}
+      {failed.map(f => {
+        const person = people.find(p => p.id === f.id)
+        return (
+          <div
+            key={f.id}
+            role="alert"
+            className={cn(
+              'mt-3 flex items-center gap-3 rounded-2xl border px-4 py-3 text-[13px]',
+              f.already ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-red-200 bg-red-50 text-red-800',
+            )}
+          >
+            <p className="min-w-0 flex-1">
+              <span className="block text-[15px] font-medium">{person ? fullName(person) : 'Asistente'}</span>
+              {f.already ? f.error : `${f.entered ? 'No se registró el ingreso' : 'No se deshizo el ingreso'}. ${f.error}`}
+            </p>
+            {!f.already && person && (
+              <Btn variant="secondary" className="h-10 shrink-0" onClick={() => void roster.mark(f.id, f.entered)}>
+                Reintentar
+              </Btn>
+            )}
+            <button
+              type="button"
+              aria-label="Cerrar aviso"
+              onClick={() => roster.dismiss(f.id)}
+              className="-mr-1.5 flex size-10 shrink-0 items-center justify-center rounded-xl hover:bg-black/5"
+            >
+              <X size={16} aria-hidden />
+            </button>
+          </div>
+        )
+      })}
       </div>
 
       {error && (
@@ -207,7 +205,8 @@ export function DoorListView() {
         </div>
       )}
 
-      {!data && !error ? (
+      {!ready && visible.length === 0 ? (
+        error ? null : (
         <SkeletonRegion label="Cargando la lista" className="space-y-2.5">
           {['w-40', 'w-52', 'w-36', 'w-48'].map(w => (
             <div key={w} className="rounded-2xl border border-line bg-white p-4 shadow-card">
@@ -226,13 +225,14 @@ export function DoorListView() {
             </div>
           ))}
         </SkeletonRegion>
-      ) : data && data.attendees.length === 0 ? (
-        searching ? null : loadedQ ? (
+        )
+      ) : visible.length === 0 ? (
+        query ? (
           <div className="flex items-center gap-4 rounded-2xl border border-red-200 bg-red-50 p-5 text-red-800">
             <UserX size={26} className="shrink-0" aria-hidden />
             <div>
               <p className="text-[17px] font-medium">No está en la lista</p>
-              <p className="text-[13px]">No hay nadie con “{loadedQ}”. Revisá el número o probá con el apellido.</p>
+              <p className="text-[13px]">No hay nadie con “{query}”. Revisá el número o probá con el apellido.</p>
             </div>
           </div>
         ) : (
@@ -245,16 +245,16 @@ export function DoorListView() {
           </p>
         )
       ) : (
-        <ul className={cn('space-y-2.5 transition-opacity', searching && 'opacity-60')}>
-          {data?.attendees.map(a => (
-            <AttendeeCard key={a.id} attendee={a} fields={fields} busy={busyId === a.id} disabled={busyId !== null} onMark={entered => void mark(a, entered)} />
+        <ul className="space-y-2.5">
+          {visible.map(a => (
+            <AttendeeCard key={a.id} attendee={a} fields={fields} saving={saving.has(a.id)} onMark={onMark} />
           ))}
         </ul>
       )}
 
-      {total > PAGE_SIZE && (
+      {results.length > PAGE_SIZE && (
         <div className="mt-4 flex justify-center">
-          <PaginationBar page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
+          <PaginationBar page={safePage} pageSize={PAGE_SIZE} total={results.length} onPageChange={setPage} />
         </div>
       )}
     </div>
@@ -262,18 +262,17 @@ export function DoorListView() {
 }
 
 /** Una persona: nombre, DNI e ingreso arriba y, debajo, todos los datos que cargó. */
-function AttendeeCard({
+const AttendeeCard = memo(function AttendeeCard({
   attendee: a,
   fields,
-  busy,
-  disabled,
+  saving,
   onMark,
 }: {
   attendee: DoorAttendee
   fields: FormField[]
-  busy: boolean
-  disabled: boolean
-  onMark: (entered: boolean) => void
+  /** Ya se ve como quedó, pero todavía se está guardando. */
+  saving: boolean
+  onMark: (id: string, entered: boolean) => void
 }) {
   // Los datos que no completó no ocupan lugar.
   const details = fields.map(f => ({ field: f, value: answerText(f, fieldValue(a, f)) })).filter(d => d.value !== '—')
@@ -289,8 +288,8 @@ function AttendeeCard({
         {a.checked_in ? (
           <button
             type="button"
-            onClick={() => onMark(false)}
-            disabled={disabled}
+            onClick={() => onMark(a.id, false)}
+            disabled={saving}
             aria-label={`Deshacer el ingreso de ${fullName(a)}`}
             title="Deshacer el ingreso"
             className="-mr-1.5 -mt-1.5 flex size-11 shrink-0 items-center justify-center rounded-xl text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:opacity-50"
@@ -298,14 +297,15 @@ function AttendeeCard({
             <RotateCcw size={16} aria-hidden />
           </button>
         ) : (
-          <Btn className="h-11 shrink-0 px-4 text-[14px]" onClick={() => onMark(true)} loading={busy} disabled={disabled} aria-label={`Acreditar a ${fullName(a)}`}>
+          <Btn className="h-11 shrink-0 px-4 text-[14px]" onClick={() => onMark(a.id, true)} disabled={saving} aria-label={`Acreditar a ${fullName(a)}`}>
             Acreditar
           </Btn>
         )}
       </div>
       {a.checked_in && (
         <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-emerald-100/70 px-2.5 py-1 text-[12.5px] font-medium text-emerald-800">
-          <Check size={14} strokeWidth={2.4} aria-hidden /> {enteredAt(a.checked_in_at)}
+          {saving ? <Loader2 size={14} className="animate-spin" aria-label="Guardando" /> : <Check size={14} strokeWidth={2.4} aria-hidden />}
+          {enteredAt(a.checked_in_at)}
         </p>
       )}
       {details.length > 0 && (
@@ -322,4 +322,4 @@ function AttendeeCard({
       )}
     </li>
   )
-}
+})
