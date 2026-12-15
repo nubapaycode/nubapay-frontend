@@ -63,7 +63,7 @@ export function maxSmsCount(phones: number, interval: number, s: Schedule): numb
   return runs ? runs * phones : null
 }
 
-/** SMS cada N minutos (15 o más) con el porcentaje de asistencia, a los números que elija el organizador. */
+/** SMS cada N minutos (10 o más) con el porcentaje de asistencia, a los números que elija el organizador. */
 export function SmsReportPanel() {
   const { event } = useAccreditationEvent()
   const [report, setReport] = useState<SmsReport | null>(null)

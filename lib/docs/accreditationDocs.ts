@@ -545,7 +545,7 @@ export const ACC_DOC_ARTICLES: DocArticle<AccDocGroupKey>[] = [
       'Los cambios se guardan con la barra que aparece abajo al editar.',
       'Con “Acreditar sin QR”, quien se registra recibe un email de confirmación sin QR, el formulario suma el DNI (opcional) y la Lista de asistencia reemplaza al Escáner.',
       'Si tu cuenta tiene WhatsApp activo y mostrás el campo Celular, la gente puede pedir el QR también por WhatsApp. Si no, el QR llega por email.',
-      'En “Avisos por SMS” elegís hasta 5 celulares, cada cuántos minutos (15 o más), qué días y en qué horario: reciben un SMS con el porcentaje de asistencia. Después del último día se apaga solo.',
+      'En “Avisos por SMS” elegís hasta 5 celulares, cada cuántos minutos (10 o más), qué días y en qué horario: reciben un SMS con el porcentaje de asistencia. Después del último día se apaga solo.',
       'Al final de la página está “Eliminar evento”: borra el evento, el formulario y todos los registros, y no se puede deshacer.',
     ],
     related: ['formulario', 'registro', 'eventos'],

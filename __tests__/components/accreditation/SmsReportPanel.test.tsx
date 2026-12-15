@@ -11,10 +11,10 @@ jest.mock('@/components/accreditation/AccreditationEventContext', () => ({
 
 const base = {
   enabled: false, interval_minutes: 30, phones: [], date_from: null, date_to: null, hour_from: null, hour_to: null, next_run_at: null, last_run_at: null,
-  last_text: null, last_results: [], sent_count: 0, live: true, limits: { min_interval: 15, max_phones: 5, max_days: 7 },
+  last_text: null, last_results: [], sent_count: 0, live: true, limits: { min_interval: 10, max_phones: 5, max_days: 7 },
 }
 
-it('no deja menos de 15 minutos y activa con lo elegido', async () => {
+it('no deja menos de 10 minutos y activa con lo elegido', async () => {
   const puts: unknown[] = []
   ;(browserFetch as jest.Mock).mockImplementation(async (_u: string, init: RequestInit) => {
     if (init.method !== 'PUT') return { ok: true, json: async () => ({ report: base }) }
@@ -27,16 +27,16 @@ it('no deja menos de 15 minutos y activa con lo elegido', async () => {
   await user.type(await screen.findByLabelText('Número 1'), '011 15 5555 1234')
   const interval = screen.getByLabelText('Cada cuántos minutos')
   await user.clear(interval)
-  await user.type(interval, '10')
+  await user.type(interval, '9')
   await user.click(screen.getByRole('button', { name: 'Activar avisos' }))
-  expect(screen.getByRole('alert')).toHaveTextContent('El mínimo es cada 15 minutos')
+  expect(screen.getByRole('alert')).toHaveTextContent('El mínimo es cada 10 minutos')
   expect(puts).toHaveLength(0)
   await user.clear(interval)
-  await user.type(interval, '15')
+  await user.type(interval, '10')
   fireEvent.change(screen.getByLabelText('Desde las'), { target: { value: '21:30' } })
   await user.click(screen.getByRole('button', { name: 'Activar avisos' }))
   expect(await screen.findByText('Activo')).toBeInTheDocument()
-  expect(puts).toEqual([{ enabled: true, phones: ['011 15 5555 1234'], interval_minutes: 15, date_from: '2999-12-01', date_to: '2999-12-02', hour_from: '21:30', hour_to: '03:00' }])
+  expect(puts).toEqual([{ enabled: true, phones: ['011 15 5555 1234'], interval_minutes: 10, date_from: '2999-12-01', date_to: '2999-12-02', hour_from: '21:30', hour_to: '03:00' }])
   expect(screen.getByLabelText('Número 1')).toHaveValue('11 5555 1234')
   await user.click(screen.getByRole('button', { name: 'Apagar' }))
   expect(puts[1]).toEqual({ enabled: false })
