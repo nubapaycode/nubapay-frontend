@@ -1,14 +1,21 @@
 'use client'
 
 import { Check, ChevronDown, UserCheck } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
 
+import { Btn, inputClass } from '@/components/accreditation/ui'
+import { foldName } from '@/lib/representatives'
 import { cn } from '@/lib/utils'
 
-/** Elegir qué representantes entraron en lugar de la persona. Cada toque se guarda; queda abierto para elegir varios. */
+/** Tope del servidor por persona (`MAX_ENTERED_BY`). */
+const MAX_NAMES = 50
+const same = (a: string, b: string) => foldName(a) === foldName(b)
+
+/** Elegir qué representantes entraron en lugar de la persona, o escribir uno que no está en la lista.
+ * Cada toque se guarda; queda abierto para elegir varios. */
 export function RepresentativesMenu({
   person,
-  options,
+  options: listed,
   selected,
   onChange,
   className,
@@ -20,13 +27,20 @@ export function RepresentativesMenu({
   className?: string
 }) {
   const [open, setOpen] = useState(false)
+  const [draft, setDraft] = useState('')
+  // Los escritos acá siguen en la lista aunque se destilden.
+  const [typed, setTyped] = useState<string[]>([])
+  const options = [...listed, ...typed.filter(t => !listed.some(o => same(o, t)))]
   const rootRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
 
+  // En la última persona de la pantalla, la lista quedaría abajo del menú del celular (también al crecer con un nombre nuevo).
+  useEffect(() => {
+    if (open) listRef.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [open, options.length])
+
   useEffect(() => {
     if (!open) return
-    // En la última persona de la pantalla, la lista quedaría abajo del menú del celular.
-    listRef.current?.scrollIntoView?.({ block: 'nearest' })
     const onDown = (e: PointerEvent) => {
       if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
     }
@@ -43,6 +57,18 @@ export function RepresentativesMenu({
 
   // Siempre en el orden de la lista, sin importar en qué orden se tocaron.
   const toggle = (name: string) => onChange(options.filter(o => (o === name ? !selected.includes(o) : selected.includes(o))))
+
+  const name = draft.replace(/\s+/g, ' ').trim()
+  const add = (e: FormEvent) => {
+    e.preventDefault()
+    if (!name) return
+    // Si ya estaba en la lista, se marca ese en vez de repetirlo.
+    const known = options.find(o => same(o, name))
+    if (!known) setTyped(t => [...t, name])
+    const chosen = known ?? name
+    if (!selected.includes(chosen)) onChange([...options, ...(known ? [] : [name])].filter(o => o === chosen || selected.includes(o)))
+    setDraft('')
+  }
 
   return (
     <div ref={rootRef} className={cn('relative', className)}>
@@ -97,6 +123,24 @@ export function RepresentativesMenu({
               )
             })}
           </div>
+          {selected.length < MAX_NAMES && (
+            <form onSubmit={add} className={cn('flex gap-1.5 p-1', options.length > 0 && 'mt-1 border-t border-gray-100 pt-2')}>
+              <input
+                value={draft}
+                onChange={e => setDraft(e.target.value)}
+                maxLength={120}
+                placeholder={options.length > 0 ? 'Otro: nombre y apellido' : 'Nombre y apellido'}
+                aria-label={`Escribir otro representante de ${person}`}
+                autoComplete="off"
+                autoCapitalize="words"
+                enterKeyHint="done"
+                className={cn(inputClass, 'flex-1')}
+              />
+              <Btn type="submit" disabled={!name} className="h-11 shrink-0 touch-manipulation px-3 sm:h-10">
+                Agregar
+              </Btn>
+            </form>
+          )}
         </div>
       )}
     </div>

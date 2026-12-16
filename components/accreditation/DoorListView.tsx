@@ -316,11 +316,13 @@ const AttendeeCard = memo(function AttendeeCard({
   // Los datos que no completó no ocupan lugar.
   const details = fields.map(f => ({ field: f, value: answerText(f, fieldValue(a, f)) })).filter(d => d.value !== '—')
   const representatives = a.checked_in ? representativesOf(a, repFields) : []
+  // Con la columna en el evento, el botón está aunque esta persona no tenga ninguno cargado: se puede escribir el nombre.
+  const hasRepresentatives = a.checked_in && (repFields.length > 0 || representatives.length > 0)
   const enteredBy = a.entered_by ?? []
   return (
     <li className={cn('relative rounded-2xl border bg-white p-4 shadow-card', a.checked_in ? 'border-emerald-200 bg-emerald-50/40' : 'border-line')}>
       {/* Con representantes son dos botones: en el celular van debajo del nombre. */}
-      <div className={cn('flex items-start justify-between gap-3', representatives.length > 0 && 'flex-col sm:flex-row')}>
+      <div className={cn('flex items-start justify-between gap-3', hasRepresentatives && 'flex-col sm:flex-row')}>
         <div className="min-w-0 flex-1">
           <p className="break-words text-[16px] font-medium leading-snug text-gray-900">
             {[a.last_name, a.first_name].filter(Boolean).join(', ')}
@@ -329,7 +331,7 @@ const AttendeeCard = memo(function AttendeeCard({
         </div>
         {a.checked_in ? (
           // Ocupa el lugar de "Acreditar". Solo informativo: no cambia el cupo ni el porcentaje de asistencia.
-          <div className={cn('flex shrink-0 gap-2', representatives.length > 0 && 'w-full sm:w-auto')}>
+          <div className={cn('flex shrink-0 gap-2', hasRepresentatives && 'w-full sm:w-auto')}>
           <button
             type="button"
             aria-pressed={Boolean(a.with_guests)}
@@ -337,14 +339,14 @@ const AttendeeCard = memo(function AttendeeCard({
             onClick={() => onGuests(a.id, !a.with_guests)}
             className={cn(
               'inline-flex h-11 shrink-0 touch-manipulation items-center justify-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium active:scale-[0.97]',
-              representatives.length > 0 && 'flex-auto whitespace-nowrap px-2.5 sm:flex-none sm:px-3',
+              hasRepresentatives && 'flex-auto whitespace-nowrap px-2.5 sm:flex-none sm:px-3',
               a.with_guests ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50 hover:text-gray-900',
             )}
           >
             {a.with_guests ? <Check size={15} strokeWidth={2.4} aria-hidden /> : <Users size={15} aria-hidden />}
             Con invitados
           </button>
-          {representatives.length > 0 && (
+          {hasRepresentatives && (
             <RepresentativesMenu
               className="flex-auto sm:flex-none"
               person={fullName(a)}

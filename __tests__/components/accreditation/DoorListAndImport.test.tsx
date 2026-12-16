@@ -106,10 +106,22 @@ it('representantes: se eligen varios al acreditar, y en "Faltan" la persona no s
   expect(screen.getByRole('button', { name: menu })).toHaveTextContent('Representante2')
   expect(screen.getByText('Entró en su lugar:').parentElement).toHaveTextContent('Entró en su lugar: Leo Ruiz, Eva Paz')
   await waitFor(() => expect(sent.at(-1)).toEqual(['Leo Ruiz', 'Eva Paz']))
-  // Quien no tiene representantes no lleva el botón.
+  // Uno que no está en la lista: se escribe. Si ya estaba (sin tilde o en minúscula), marca ese.
+  const other = screen.getByRole('textbox', { name: 'Escribir otro representante de Ana Gómez' })
+  expect(screen.getByRole('button', { name: 'Agregar' })).toBeDisabled()
+  await user.type(other, '  Carla   Núñez {Enter}')
+  await waitFor(() => expect(sent.at(-1)).toEqual(['Leo Ruiz', 'Eva Paz', 'Carla Núñez']))
+  expect(other).toHaveValue('')
+  await user.click(screen.getByRole('option', { name: 'Carla Núñez' }))
+  await waitFor(() => expect(sent.at(-1)).toEqual(['Leo Ruiz', 'Eva Paz']))
+  await user.type(other, 'carla nunez{Enter}')
+  await waitFor(() => expect(sent.at(-1)).toEqual(['Leo Ruiz', 'Eva Paz', 'Carla Núñez']))
+  expect(screen.getAllByRole('option')).toHaveLength(3)
+  // Quien no tiene ninguno cargado también lleva el botón, para escribirlo.
   await user.click(screen.getByRole('button', { name: 'Acreditar a Bruno Díaz' }))
   expect(await screen.findByRole('button', { name: 'Bruno Díaz viene con invitados' })).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: /lugar de Bruno/ })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: /lugar de Bruno/ }))
+  expect(screen.getByRole('textbox', { name: 'Escribir otro representante de Bruno Díaz' })).toBeInTheDocument()
   now.mockRestore()
 })
 
