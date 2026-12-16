@@ -107,7 +107,7 @@ const ATTENDEES_GRID = 'md:grid-cols-[minmax(200px,1.4fr)_minmax(120px,1fr)_140p
 export function AttendeesPageSkeleton() {
   return (
     <SkeletonRegion label="Cargando asistentes" className="space-y-5">
-      <StatCardsSkeleton count={3} ring={[2]} bar={[0, 1]} />
+      <StatCardsSkeleton count={3} ring={[2]} bar={[0, 1]} cols="grid-cols-1 sm:grid-cols-3 max-sm:[&>*:not(:last-child)]:hidden" />
       <ToolbarSkeleton />
       <TableSkeleton
         grid={ATTENDEES_GRID}

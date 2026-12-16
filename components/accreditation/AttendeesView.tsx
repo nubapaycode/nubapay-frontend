@@ -1,7 +1,7 @@
 'use client'
 
 import { Check, ChevronRight, Download, FileUp, Search, UserPlus, X } from 'lucide-react'
-import { type CSSProperties, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { type CSSProperties, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
 import { AnimatedCount } from '@/components/organizer/dashboard/AnimatedNumber'
 
@@ -40,6 +40,7 @@ type StatusFilter = '' | 'checked_in' | 'pending'
 export function AttendeesView() {
   const { event, reload } = useAccreditationEvent()
   const [q, setQ] = useState('')
+  const searchRef = useRef<HTMLInputElement>(null)
   const [debouncedQ, setDebouncedQ] = useState('')
   const [status, setStatus] = useState<StatusFilter>('')
   const [answerFilters, setAnswerFilters] = useState<Record<string, string>>({})
@@ -170,17 +171,18 @@ export function AttendeesView() {
       <OrganizerToolHeading
         title="Asistentes"
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Btn variant="secondary" onClick={() => void exportCsv()} loading={exporting}>
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <Btn variant="secondary" className="max-sm:px-2.5" onClick={() => void exportCsv()} loading={exporting}>
               <Download size={14} strokeWidth={1.75} aria-hidden /> Exportar CSV
             </Btn>
             {event.no_qr && (
-              <Btn variant="secondary" onClick={() => setImporting(true)}>
+              <Btn variant="secondary" className="max-sm:px-2.5" onClick={() => setImporting(true)}>
                 <FileUp size={14} strokeWidth={1.75} aria-hidden /> Importar Excel
               </Btn>
             )}
-            <Btn onClick={() => setAdding(true)}>
-              <UserPlus size={14} strokeWidth={1.75} aria-hidden /> Agregar asistente
+            {/* En el celular va solo el ícono, para que los tres botones entren en una fila. */}
+            <Btn onClick={() => setAdding(true)} aria-label="Agregar asistente" className="max-sm:w-9 max-sm:shrink-0 max-sm:px-0">
+              <UserPlus strokeWidth={1.75} className="size-4 sm:size-3.5" aria-hidden /> <span className="max-sm:hidden">Agregar asistente</span>
             </Btn>
           </div>
         }
@@ -191,7 +193,37 @@ export function AttendeesView() {
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
         <div className="relative min-w-0 flex-1">
           <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden />
-          <input className={cn(inputClass, 'pl-10')} value={q} onChange={e => { setQ(e.target.value); setPage(1) }} placeholder={showDni ? 'Buscar por nombre, DNI, email, organización o Nº' : 'Buscar por nombre, email, organización, celular o Nº'} aria-label="Buscar asistentes" />
+          <input
+            ref={searchRef}
+            className={cn(inputClass, 'pl-10', q && 'pr-11')}
+            value={q}
+            onChange={e => {
+              setQ(e.target.value)
+              setPage(1)
+            }}
+            // Ya se busca al escribir: en el celular, Enter baja el teclado para ver los resultados.
+            onKeyDown={e => {
+              if (e.key === 'Enter' && window.matchMedia?.('(pointer: coarse)').matches) e.currentTarget.blur()
+            }}
+            enterKeyHint="search"
+            autoComplete="off"
+            placeholder={showDni ? 'Buscar por nombre, DNI, email, organización o Nº' : 'Buscar por nombre, email, organización, celular o Nº'}
+            aria-label="Buscar asistentes"
+          />
+          {q && (
+            <button
+              type="button"
+              aria-label="Borrar búsqueda"
+              onClick={() => {
+                setQ('')
+                setPage(1)
+                searchRef.current?.focus()
+              }}
+              className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-xl text-gray-400 hover:text-gray-900"
+            >
+              <X size={16} strokeWidth={2} aria-hidden />
+            </button>
+          )}
         </div>
         <div className="flex shrink-0 flex-wrap gap-1.5">
           {(
@@ -406,7 +438,8 @@ export function AttendeesView() {
 
 const statCard = 'nb-rise flex min-h-[132px] flex-col rounded-2xl border border-line bg-white p-4 shadow-card'
 
-/** Registrados, acreditados y asistencia, con su barra o anillo. Los números cuentan al cargar. */
+/** Registrados, acreditados y asistencia, con su barra o anillo. Los números cuentan al cargar.
+ * En el celular va solo asistencia, que ya dice los otros dos números. */
 function AttendanceStats({ registered, checkedIn, capacity }: { registered: number; checkedIn: number; capacity: number | null }) {
   const pending = Math.max(0, registered - checkedIn)
   const pct = registered ? checkedIn / registered : 0
@@ -415,7 +448,7 @@ function AttendanceStats({ registered, checkedIn, capacity }: { registered: numb
     <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
       <style>{'@keyframes nb-bar { from { transform: scaleX(0) } } .nb-bar { transform-origin: left; animation: nb-bar 700ms cubic-bezier(0.16,1,0.3,1) both } @keyframes nb-ring { from { stroke-dashoffset: var(--nb-c) } } .nb-ring { animation: nb-ring 900ms cubic-bezier(0.16,1,0.3,1) 120ms both } @media (prefers-reduced-motion: reduce) { .nb-bar, .nb-ring { animation: none } }'}</style>
 
-      <div className={statCard}>
+      <div className={cn(statCard, 'max-sm:hidden')}>
         <StatHead label="Registrados" />
         <AnimatedCount value={registered} className="mt-1 text-[26px] font-medium tabular-nums tracking-tight text-gray-900" />
         <div className="mt-auto pt-3">
@@ -438,7 +471,7 @@ function AttendanceStats({ registered, checkedIn, capacity }: { registered: numb
         </div>
       </div>
 
-      <div className={statCard} style={{ animationDelay: '60ms' }}>
+      <div className={cn(statCard, 'max-sm:hidden')} style={{ animationDelay: '60ms' }}>
         <StatHead label="Acreditados" />
         <AnimatedCount value={checkedIn} delay={60} className="mt-1 text-[26px] font-medium tabular-nums tracking-tight text-gray-900" />
         <div className="mt-auto pt-3">

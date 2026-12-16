@@ -118,3 +118,17 @@ it('una empresa se agrega sin apellido', async () => {
   expect(await screen.findByText('Agregaste a Banco Macro')).toBeInTheDocument()
   expect(JSON.parse(mockFetch.mock.calls[0][1].body).answers).toEqual({ first_name: 'Banco Macro' })
 })
+
+it('buscador: Enter baja el teclado en el celular y la X borra todo', async () => {
+  mockFetch.mockResolvedValue(json({ attendees: [ANA], counts: { registered: 1, checked_in: 0 }, fields: FIELDS, pagination: { page: 1, page_size: 500, total: 1 } }))
+  render(<AttendeesView />)
+  const input = screen.getByRole('textbox', { name: 'Buscar asistentes' })
+  expect(screen.queryByRole('button', { name: 'Borrar búsqueda' })).toBeNull()
+  await userEvent.type(input, 'zzz')
+  expect(input).toHaveFocus()
+  await userEvent.keyboard('{Enter}')
+  expect(input).not.toHaveFocus()
+  await userEvent.click(screen.getByRole('button', { name: 'Borrar búsqueda' }))
+  expect(input).toHaveValue('')
+  expect(input).toHaveFocus()
+})
