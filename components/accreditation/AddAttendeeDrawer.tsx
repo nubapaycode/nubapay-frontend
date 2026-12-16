@@ -14,7 +14,7 @@ type Extra = { id: number; label: string; value: string }
 
 const MAX_EXTRA = 10
 
-/** Agregar una persona a mano, con los campos del evento y datos nuevos. Solo nombre y apellido son obligatorios. */
+/** Agregar una persona a mano, con los campos del evento y datos nuevos. Solo el nombre es obligatorio. */
 export function AddAttendeeDrawer({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: () => void }) {
   const { event } = useAccreditationEvent()
   const formId = useId()
@@ -60,10 +60,9 @@ export function AddAttendeeDrawer({ open, onClose, onAdded }: { open: boolean; o
 
   const save = async (confirm: boolean) => {
     if (busy) return
-    const missing = ['first_name', 'last_name'].find(k => !String(values[k] ?? '').trim())
-    if (missing) {
-      setError({ text: missing === 'first_name' ? 'Completá el nombre' : 'Completá el apellido', field: missing })
-      document.getElementById(`${formId}-${missing}`)?.focus()
+    if (!String(values.first_name ?? '').trim()) {
+      setError({ text: 'Completá el nombre', field: 'first_name' })
+      document.getElementById(`${formId}-first_name`)?.focus()
       return
     }
     setBusy(true)
@@ -102,7 +101,7 @@ export function AddAttendeeDrawer({ open, onClose, onAdded }: { open: boolean; o
       open={open}
       onClose={busy ? () => {} : onClose}
       title="Agregar asistente"
-      subtitle="Solo el nombre y el apellido son obligatorios."
+      subtitle="Solo el nombre es obligatorio. Si es una empresa, poné su nombre y dejá el apellido vacío."
       footer={
         done ? (
           <>
@@ -212,7 +211,7 @@ function FieldError({ children }: { children?: string }) {
 }
 
 function AttendeeField({ id, field: f, value, error, onChange }: { id: string; field: FormField; value: AnswerValue | undefined; error?: string; onChange: (v: AnswerValue) => void }) {
-  const required = f.key === 'first_name' || f.key === 'last_name'
+  const required = f.key === 'first_name'
   const footer = error ? <FieldError>{error}</FieldError> : f.help ? <Hint>{f.help}</Hint> : null
 
   if (f.type === 'checkbox') {

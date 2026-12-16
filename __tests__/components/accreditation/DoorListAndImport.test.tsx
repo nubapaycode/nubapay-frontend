@@ -27,11 +27,16 @@ beforeEach(() => mockFetch.mockReset())
 
 it('busca por DNI y registra el ingreso', async () => {
   let entered = false
-  const ana = () => ({ id: 'r1', first_name: 'Ana', last_name: 'Gómez', dni: '30123456', organization: 'ACME', email: 'ana@x.com', phone: null, answers: { menu: 'Vegetariano', f_mesa: '12', f_dia: '2026-12-18' }, checked_in: entered, checked_in_at: entered ? new Date().toISOString() : null })
+  let withGuests = false
+  const ana = () => ({ id: 'r1', first_name: 'Ana', last_name: 'Gómez', dni: '30123456', organization: 'ACME', email: 'ana@x.com', phone: null, answers: { menu: 'Vegetariano', f_mesa: '12', f_dia: '2026-12-18' }, checked_in: entered, checked_in_at: entered ? new Date().toISOString() : null, with_guests: withGuests })
   mockFetch.mockImplementation(async (url: string, init?: RequestInit) => {
     if (url.includes('/check-in')) {
       entered = init?.method === 'POST'
       return json({ attendee: ana(), counts: { registered: 1, checked_in: entered ? 1 : 0 } })
+    }
+    if (url.includes('/guests')) {
+      withGuests = JSON.parse(String(init?.body)).with_guests
+      return json({ attendee: ana() })
     }
     return json({ attendees: [ana()], fields: FIELDS, cursor: 'c1', next: null, total: 1 })
   })
@@ -55,6 +60,12 @@ it('busca por DNI y registra el ingreso', async () => {
   expect(await screen.findByText(/Ingresó a las/)).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Deshacer el ingreso de Ana Gómez' }))
   expect(await screen.findByRole('button', { name: 'Acreditar a Ana Gómez' })).toBeInTheDocument()
+  const guests = screen.getByRole('button', { name: 'Ana Gómez viene con invitados' })
+  await waitFor(() => expect(guests).toBeEnabled())
+  expect(guests).toHaveAttribute('aria-pressed', 'false')
+  await user.click(guests)
+  await waitFor(() => expect(guests).toHaveAttribute('aria-pressed', 'true'))
+  await waitFor(() => expect(withGuests).toBe(true))
 })
 
 it('importar: muestra qué va a pasar y recién guarda al confirmar', async () => {

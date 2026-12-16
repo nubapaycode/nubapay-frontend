@@ -1,6 +1,6 @@
 'use client'
 
-import { Check, Loader2, RotateCcw, Search, UserX, X } from 'lucide-react'
+import { Check, Loader2, RotateCcw, Search, Users, UserX, X } from 'lucide-react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
 import { useAccreditationEvent } from '@/components/accreditation/AccreditationEventContext'
@@ -10,7 +10,7 @@ import { SkeletonRegion } from '@/components/organizer/skeletons'
 import { PaginationBar } from '@/components/ui/PaginationBar'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { type DoorAttendee, type FormField, answerText, formatDocument, fullName } from '@/lib/accreditation'
-import { type DoorStatus, doorRosterFor, searchPeople } from '@/lib/doorRoster'
+import { type DoorStatus, type FailedMark, doorRosterFor, searchPeople } from '@/lib/doorRoster'
 import { cn } from '@/lib/utils'
 
 const PAGE_SIZE = 50
@@ -28,6 +28,11 @@ function enteredAt(iso: string | null): string {
     hourCycle: 'h23',
   }).format(d)
   return `Ingresó ${today ? 'a las ' : ''}${when}`
+}
+
+function failedLabel(f: FailedMark): string {
+  if (f.kind === 'guests') return 'No se guardó lo de los invitados'
+  return f.value ? 'No se registró el ingreso' : 'No se deshizo el ingreso'
 }
 
 /** Nombre y DNI van en el encabezado de cada persona. */
@@ -82,6 +87,8 @@ export function DoorListView() {
     },
     [roster],
   )
+
+  const onGuests = useCallback((id: string, withGuests: boolean) => void roster.setGuests(id, withGuests), [roster])
 
   const query = q.trim()
   // Al buscar a alguien se mira en toda la lista: si ya entró, tiene que aparecer igual.
@@ -170,7 +177,7 @@ export function DoorListView() {
         const person = people.find(p => p.id === f.id)
         return (
           <div
-            key={f.id}
+            key={`${f.id}:${f.kind}`}
             role="alert"
             className={cn(
               'mt-3 flex items-center gap-3 rounded-2xl border px-4 py-3 text-[13px]',
@@ -179,17 +186,17 @@ export function DoorListView() {
           >
             <p className="min-w-0 flex-1">
               <span className="block text-[15px] font-medium">{person ? fullName(person) : 'Asistente'}</span>
-              {f.already ? f.error : `${f.entered ? 'No se registró el ingreso' : 'No se deshizo el ingreso'}. ${f.error}`}
+              {f.already ? f.error : `${failedLabel(f)}. ${f.error}`}
             </p>
             {!f.already && person && (
-              <Btn variant="secondary" className="h-10 shrink-0" onClick={() => void roster.mark(f.id, f.entered)}>
+              <Btn variant="secondary" className="h-10 shrink-0" onClick={() => void (f.kind === 'guests' ? roster.setGuests(f.id, f.value) : roster.mark(f.id, f.value))}>
                 Reintentar
               </Btn>
             )}
             <button
               type="button"
               aria-label="Cerrar aviso"
-              onClick={() => roster.dismiss(f.id)}
+              onClick={() => roster.dismiss(f.id, f.kind)}
               className="-mr-1.5 flex size-10 shrink-0 items-center justify-center rounded-xl hover:bg-black/5"
             >
               <X size={16} aria-hidden />
@@ -232,7 +239,7 @@ export function DoorListView() {
             <UserX size={26} className="shrink-0" aria-hidden />
             <div>
               <p className="text-[17px] font-medium">No está en la lista</p>
-              <p className="text-[13px]">No hay nadie con “{query}”. Probá solo con el apellido o con el DNI.</p>
+              <p className="text-[13px]">No hay nadie con “{query}”. Probá solo con el apellido, la empresa o el DNI.</p>
             </div>
           </div>
         ) : (
@@ -247,7 +254,7 @@ export function DoorListView() {
       ) : (
         <ul className="space-y-2.5">
           {visible.map(a => (
-            <AttendeeCard key={a.id} attendee={a} fields={fields} saving={saving.has(a.id)} onMark={onMark} />
+            <AttendeeCard key={a.id} attendee={a} fields={fields} saving={saving.has(a.id)} onMark={onMark} onGuests={onGuests} />
           ))}
         </ul>
       )}
@@ -267,12 +274,14 @@ const AttendeeCard = memo(function AttendeeCard({
   fields,
   saving,
   onMark,
+  onGuests,
 }: {
   attendee: DoorAttendee
   fields: FormField[]
   /** Ya se ve como quedó, pero todavía se está guardando. */
   saving: boolean
   onMark: (id: string, entered: boolean) => void
+  onGuests: (id: string, withGuests: boolean) => void
 }) {
   // Los datos que no completó no ocupan lugar.
   const details = fields.map(f => ({ field: f, value: answerText(f, fieldValue(a, f)) })).filter(d => d.value !== '—')
@@ -281,7 +290,7 @@ const AttendeeCard = memo(function AttendeeCard({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <p className="break-words text-[16px] font-medium leading-snug text-gray-900">
-            {a.last_name}, {a.first_name}
+            {[a.last_name, a.first_name].filter(Boolean).join(', ')}
           </p>
           {a.dni && <p className="mt-0.5 text-[14px] tabular-nums text-gray-600">DNI {formatDocument(a.dni)}</p>}
         </div>
@@ -302,12 +311,29 @@ const AttendeeCard = memo(function AttendeeCard({
           </Btn>
         )}
       </div>
-      {a.checked_in && (
-        <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-emerald-100/70 px-2.5 py-1 text-[12.5px] font-medium text-emerald-800">
-          {saving ? <Loader2 size={14} className="animate-spin" aria-label="Guardando" /> : <Check size={14} strokeWidth={2.4} aria-hidden />}
-          {enteredAt(a.checked_in_at)}
-        </p>
-      )}
+      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+        {a.checked_in && (
+          <p className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100/70 px-2.5 py-1 text-[12.5px] font-medium text-emerald-800">
+            {saving ? <Loader2 size={14} className="animate-spin" aria-label="Guardando" /> : <Check size={14} strokeWidth={2.4} aria-hidden />}
+            {enteredAt(a.checked_in_at)}
+          </p>
+        )}
+        {/* Solo informativo: no cambia el cupo ni el porcentaje de asistencia. */}
+        <button
+          type="button"
+          aria-pressed={Boolean(a.with_guests)}
+          aria-label={`${fullName(a)} viene con invitados`}
+          onClick={() => onGuests(a.id, !a.with_guests)}
+          disabled={saving}
+          className={cn(
+            'inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium transition-colors',
+            a.with_guests ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50 hover:text-gray-900',
+          )}
+        >
+          {a.with_guests ? <Check size={15} strokeWidth={2.4} aria-hidden /> : <Users size={15} aria-hidden />}
+          Con invitados
+        </button>
+      </div>
       {details.length > 0 && (
         <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-gray-100 pt-3 sm:grid-cols-[repeat(auto-fill,minmax(180px,1fr))]">
           {details.map(({ field, value }) => (

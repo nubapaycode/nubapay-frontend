@@ -1,4 +1,4 @@
-import { type DoorAttendee, type FormField, fetchDoorRoster, setDoorCheckIn } from '@/lib/accreditation'
+import { type DoorAttendee, type FormField, fetchDoorRoster, setDoorCheckIn, setDoorGuests } from '@/lib/accreditation'
 import { getAuthToken } from '@/lib/authSession'
 
 /** Minúsculas y sin tildes, para buscar y ordenar. */
@@ -9,8 +9,16 @@ export type DoorStatus = '' | 'pending' | 'checked_in'
 /** Una persona con su texto de búsqueda ya calculado. */
 export type DoorPerson = DoorAttendee & { search: string }
 
-/** Ingreso (o deshacer) que el servidor no registró: la pantalla ya volvió atrás y se puede reintentar. */
-export type FailedMark = { id: string; entered: boolean; error: string; /** Otra puerta se adelantó: no hay nada para reintentar. */ already: boolean }
+/** Cambio que el servidor no registró (ingreso o invitados): la pantalla ya volvió atrás y se puede reintentar. */
+export type FailedMark = {
+  id: string
+  kind: 'check-in' | 'guests'
+  /** Lo que se quiso marcar. */
+  value: boolean
+  error: string
+  /** Otra puerta se adelantó: no hay nada para reintentar. */
+  already: boolean
+}
 
 export type DoorRosterState = {
   people: DoorPerson[]
@@ -18,14 +26,15 @@ export type DoorRosterState = {
   /** La lista está entera: recién ahí se puede decir que alguien "no está". */
   ready: boolean
   error: string
-  /** Ingresos mostrados en pantalla que todavía se están guardando. */
+  /** Personas con un cambio ya mostrado en pantalla que todavía se está guardando. */
   saving: ReadonlySet<string>
   failed: FailedMark[]
 }
 
 const collator = new Intl.Collator('es', { sensitivity: 'base' })
+/** Por apellido; quien no tiene (una empresa), por su nombre. */
 const byName = (a: DoorPerson, b: DoorPerson) =>
-  collator.compare(a.last_name, b.last_name) || collator.compare(a.first_name, b.first_name) || (a.id < b.id ? -1 : 1)
+  collator.compare(a.last_name || a.first_name, b.last_name || b.first_name) || collator.compare(a.first_name, b.first_name) || (a.id < b.id ? -1 : 1)
 
 const toPerson = (a: DoorAttendee): DoorPerson => ({ ...a, search: fold(`${a.first_name} ${a.last_name} ${a.dni ?? ''}`) })
 
@@ -141,15 +150,19 @@ export class DoorRoster {
     return next
   }
 
+  private failedWithout(id: string, kind: FailedMark['kind']): FailedMark[] {
+    return this.state.failed.filter(f => f.id !== id || f.kind !== kind)
+  }
+
   /** Registra el ingreso (o lo deshace): se ve al instante y se guarda atrás. */
   mark = async (id: string, entered: boolean): Promise<void> => {
     const before = this.state.people.find(p => p.id === id)
     if (!before || this.state.saving.has(id)) return
-    const retry = this.state.failed.some(f => f.id === id)
+    const retry = this.state.failed.some(f => f.id === id && f.kind === 'check-in')
     this.set({
       people: this.replace(id, { checked_in: entered, checked_in_at: entered ? new Date().toISOString() : null }),
       saving: this.savingWith(id, true),
-      failed: this.state.failed.filter(f => f.id !== id),
+      failed: this.failedWithout(id, 'check-in'),
     })
     const r = await setDoorCheckIn(this.eventId, id, entered)
     const saving = this.savingWith(id, false)
@@ -161,11 +174,33 @@ export class DoorRoster {
     // Si ya estaba así, vale lo que dice el servidor (con la hora del primer ingreso).
     const people = this.replace(id, (already && r.attendee) || { checked_in: before.checked_in, checked_in_at: before.checked_in_at })
     // Al reintentar, "ya había ingresado" casi siempre es el primer intento, que sí había llegado.
-    const failed = already && retry ? this.state.failed : [...this.state.failed, { id, entered, error: r.error, already }]
+    const failed = already && retry ? this.state.failed : [...this.state.failed, { id, kind: 'check-in' as const, value: entered, error: r.error, already }]
     this.set({ people, saving, failed })
   }
 
-  dismiss = (id: string) => this.set({ failed: this.state.failed.filter(f => f.id !== id) })
+  /** Marca si viene con invitados (solo informativo). Como el ingreso: se ve al instante y se guarda atrás. */
+  setGuests = async (id: string, withGuests: boolean): Promise<void> => {
+    const before = this.state.people.find(p => p.id === id)
+    if (!before || this.state.saving.has(id)) return
+    this.set({
+      people: this.replace(id, { with_guests: withGuests }),
+      saving: this.savingWith(id, true),
+      failed: this.failedWithout(id, 'guests'),
+    })
+    const r = await setDoorGuests(this.eventId, id, withGuests)
+    const saving = this.savingWith(id, false)
+    if (r.ok) {
+      this.set({ people: this.replace(id, r.data.attendee), saving })
+      return
+    }
+    this.set({
+      people: this.replace(id, { with_guests: before.with_guests }),
+      saving,
+      failed: [...this.state.failed, { id, kind: 'guests', value: withGuests, error: r.error, already: false }],
+    })
+  }
+
+  dismiss = (id: string, kind: FailedMark['kind']) => this.set({ failed: this.failedWithout(id, kind) })
 }
 
 /** La última lista abierta queda en memoria: al volver a la pantalla aparece al instante. */

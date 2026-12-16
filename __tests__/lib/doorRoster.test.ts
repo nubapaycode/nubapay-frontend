@@ -1,12 +1,13 @@
-import { type DoorAttendee, fetchDoorRoster, setDoorCheckIn } from '@/lib/accreditation'
+import { type DoorAttendee, fetchDoorRoster, setDoorCheckIn, setDoorGuests } from '@/lib/accreditation'
 import { DoorRoster, searchPeople } from '@/lib/doorRoster'
 
-jest.mock('@/lib/accreditation', () => ({ fetchDoorRoster: jest.fn(), setDoorCheckIn: jest.fn() }))
+jest.mock('@/lib/accreditation', () => ({ fetchDoorRoster: jest.fn(), setDoorCheckIn: jest.fn(), setDoorGuests: jest.fn() }))
 const fetchRoster = fetchDoorRoster as jest.Mock
 const checkIn = setDoorCheckIn as jest.Mock
+const guests = setDoorGuests as jest.Mock
 
 const person = (id: string, first_name: string, last_name: string, dni: string, extra: Partial<DoorAttendee> = {}): DoorAttendee => ({
-  id, first_name, last_name, dni, organization: null, email: null, phone: null, answers: {}, checked_in: false, checked_in_at: null, ...extra,
+  id, first_name, last_name, dni, organization: null, email: null, phone: null, answers: {}, checked_in: false, checked_in_at: null, with_guests: false, ...extra,
 })
 const ANA = person('a', 'Ana', 'Gómez', '30123456')
 const BRUNO = person('b', 'Bruno', 'Álvarez', '12301234')
@@ -39,6 +40,12 @@ it('busca por DNI y por nombre, sin tildes ni orden', async () => {
   // Nombre y DNI a la vez, y gente sin DNI.
   expect(names(r, 'gomez 30123')).toEqual(['Ana'])
   expect(names(await loaded([person('s', 'Sol', 'Paz', ''), { ...ANA, dni: null }]), 'paz')).toEqual(['Sol'])
+})
+
+it('sin apellido (una empresa) se ordena y se busca por el nombre', async () => {
+  const r = await loaded([ANA, LEO, person('m', 'Banco Macro', '', '')])
+  expect(names(r)).toEqual(['Banco Macro', 'Ana', 'Leo'])
+  expect(names(r, 'macro')).toEqual(['Banco Macro'])
 })
 
 it('baja la lista por tandas y recién al final está completa', async () => {
@@ -79,7 +86,7 @@ it('si no se pudo guardar vuelve atrás, avisa y se puede reintentar', async () 
   checkIn.mockResolvedValueOnce({ ok: false, error: 'Sin conexión' })
   await r.mark('a', true)
   expect(get(r, 'a').checked_in).toBe(false)
-  expect(r.getState().failed).toMatchObject([{ id: 'a', entered: true, already: false }])
+  expect(r.getState().failed).toMatchObject([{ id: 'a', kind: 'check-in', value: true, already: false }])
   // El primer intento sí había llegado: no es un ingreso repetido.
   checkIn.mockResolvedValueOnce({ ok: false, code: 'already', error: 'Ya había ingresado', attendee: { ...ANA, checked_in: true, checked_in_at: 'x' } })
   await r.mark('a', true)
@@ -124,4 +131,25 @@ it('sin conexión conserva la lista y se recupera sola', async () => {
   fetchRoster.mockResolvedValueOnce(page([], { total: 3 }))
   await r.sync()
   expect(r.getState().error).toBe('')
+})
+
+it('invitados: se ve al instante, vuelve atrás si falla y se puede reintentar', async () => {
+  const r = await loaded()
+  const pending = deferred<unknown>()
+  guests.mockReturnValueOnce(pending.promise)
+  const saving = r.setGuests('a', true)
+  expect(get(r, 'a').with_guests).toBe(true)
+  pending.resolve({ ok: false, error: 'Sin conexión' })
+  await saving
+  expect(get(r, 'a').with_guests).toBe(false)
+  expect(r.getState().failed).toMatchObject([{ id: 'a', kind: 'guests', value: true, already: false }])
+  // El aviso de los invitados sigue aunque después se acredite a la persona.
+  checkIn.mockResolvedValueOnce({ ok: true, data: { attendee: { ...ANA, checked_in: true } } })
+  await r.mark('a', true)
+  expect(r.getState().failed).toHaveLength(1)
+  guests.mockResolvedValueOnce({ ok: true, data: { attendee: { ...ANA, checked_in: true, with_guests: true } } })
+  await r.setGuests('a', true)
+  expect(get(r, 'a')).toMatchObject({ checked_in: true, with_guests: true })
+  expect(r.getState().failed).toEqual([])
+  expect(r.getState().saving.size).toBe(0)
 })

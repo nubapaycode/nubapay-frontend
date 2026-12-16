@@ -47,7 +47,7 @@ function newKey(): string {
   return `new_${Date.now().toString(36)}_${tempId}`
 }
 
-/** Editor del formulario: campos fijos (nombre, apellido, email siempre) + los que agregue el organizador. */
+/** Editor del formulario: campos fijos (nombre y email siempre) + los que agregue el organizador. */
 export function FormBuilderView() {
   const { event, setEvent } = useAccreditationEvent()
   const pageTitleClass = usePageTitleClass()
@@ -126,7 +126,7 @@ export function FormBuilderView() {
       <h1 className={cn('mb-6 text-[26px] font-medium tracking-tight text-gray-900', pageTitleClass)}>Formulario</h1>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <p className="text-[13px] text-gray-500">
-          {fields.filter(f => !f.hidden && !f.list_only).length} campos visibles · nombre, apellido y email siempre se piden
+          {fields.filter(f => !f.hidden && !f.list_only).length} campos visibles · nombre y email siempre se piden
         </p>
         <a
           href={`/acreditacion/${event.slug}`}

@@ -185,6 +185,8 @@ export const accreditationPaths = {
     apiUrl(`/accreditation/events/${encodeURIComponent(id)}/door/roster${query ? `?${query}` : ''}`),
   doorCheckIn: (id: string, registrationId: string) =>
     apiUrl(`/accreditation/events/${encodeURIComponent(id)}/door/${encodeURIComponent(registrationId)}/check-in`),
+  doorGuests: (id: string, registrationId: string) =>
+    apiUrl(`/accreditation/events/${encodeURIComponent(id)}/door/${encodeURIComponent(registrationId)}/guests`),
 }
 
 /** Nómina de acreditación (empresas, personal, vehículos) y control de acceso por DNI / patente. */

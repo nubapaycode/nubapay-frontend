@@ -91,7 +91,7 @@ export const ACC_DOC_ARTICLES: DocArticle<AccDocGroupKey>[] = [
       },
       {
         title: 'Armá el formulario',
-        body: 'En Configuración → Formulario elegí qué datos pedís. Nombre, apellido y email van siempre, porque el QR llega por email. Podés sumar cargo, días de asistencia, perfil o lo que necesites.',
+        body: 'En Configuración → Formulario elegí qué datos pedís. Nombre y email van siempre, porque el QR llega por email. Podés sumar cargo, días de asistencia, perfil o lo que necesites.',
         image: img.formulario,
         spot: at(1201, 118),
       },
@@ -256,10 +256,10 @@ export const ACC_DOC_ARTICLES: DocArticle<AccDocGroupKey>[] = [
     notes: [
       'Dar de baja a alguien desactiva su QR. Si quiere, puede volver a registrarse con el formulario.',
       'Si la persona dejó su celular, desde el detalle abrís un chat de WhatsApp con un toque.',
-      'Con “Agregar asistente” cargás a una persona a mano, con los campos de tu evento. Solo el nombre y el apellido son obligatorios y, si le ponés un email, elegís si le llega el QR o la confirmación.',
+      'Con “Agregar asistente” cargás a una persona a mano, con los campos de tu evento. Solo el nombre es obligatorio (si es una empresa, dejá el apellido vacío) y, si le ponés un email, elegís si le llega el QR o la confirmación.',
       '¿Te falta un dato, como mesa o sector? Al agregar a la persona tocá “Agregar dato”: queda como campo del evento y no se pregunta en el formulario.',
       'En la tabla solo ves las columnas que alguien tiene cargadas.',
-      'En un evento sin QR aparece “Importar Excel”: descargás el modelo, completás una persona por fila (solo nombre y apellido son obligatorios) y, antes de importar, ves cuántas entran, cuáles están repetidas, qué filas tienen errores y qué columnas nuevas se crean. No se les manda ningún email.',
+      'En un evento sin QR aparece “Importar Excel”: descargás el modelo, completás una persona por fila (solo el nombre es obligatorio; si es una empresa, dejá el apellido vacío) y, antes de importar, ves cuántas entran, cuáles están repetidas, qué filas tienen errores y qué columnas nuevas se crean. No se les manda ningún email.',
       'Si tu Excel tiene otras columnas (mesa, sector, talle), se crean solas al importar y se ven en la Lista de asistencia. No se preguntan en el formulario: desde Formulario las podés renombrar, ocultar, borrar o empezar a preguntar.',
     ],
     related: ['resumen', 'formulario', 'escaner'],
@@ -289,7 +289,7 @@ export const ACC_DOC_ARTICLES: DocArticle<AccDocGroupKey>[] = [
     notes: [
       'Es el mismo escáner que en un evento con venta, porque el QR de acreditación es un pedido sin cargo.',
       'Si el QR ya se usó o la persona se dio de baja, el escáner lo avisa en pantalla.',
-      'En un evento sin QR, esta sección es la Lista de asistencia: escribís el nombre, el apellido o el DNI (completo o una parte), ves todos los datos que cargó esa persona (los del formulario y las columnas importadas) y tocás “Acreditar”. Queda registrada la hora de ingreso; si te equivocaste, la flecha de al lado lo deshace.',
+      'En un evento sin QR, esta sección es la Lista de asistencia: escribís el nombre, el apellido o el DNI (completo o una parte), ves todos los datos que cargó esa persona (los del formulario y las columnas importadas) y tocás “Acreditar”. Queda registrada la hora de ingreso; si te equivocaste, la flecha de al lado lo deshace. Con “Con invitados” marcás si vino acompañado: es solo informativo, no cambia el cupo ni el porcentaje, y sale en el CSV de Asistentes.',
     ],
     tips: ['Para el personal y los vehículos de las empresas no hay QR: se controlan por DNI o patente en Control de acceso.'],
     related: ['asistentes', 'control'],
@@ -464,7 +464,7 @@ export const ACC_DOC_ARTICLES: DocArticle<AccDocGroupKey>[] = [
     steps: [
       {
         title: 'Revisá los campos fijos',
-        body: 'Nombre, apellido y email siempre se piden (tienen un candado): el QR llega a ese email. Organización y Celular se pueden ocultar con el ojo, y a todos les podés cambiar el título.',
+        body: 'Nombre y email siempre se piden (tienen un candado): el QR llega a ese email. Apellido, Organización y Celular se pueden ocultar con el ojo o hacer opcionales, y a todos les podés cambiar el título.',
         image: img.formulario,
         spot: at(1165, 245),
       },

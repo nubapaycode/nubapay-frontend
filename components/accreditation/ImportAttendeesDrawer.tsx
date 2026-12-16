@@ -123,13 +123,13 @@ export function ImportAttendeesDrawer({ open, onClose, onImported }: { open: boo
             <p className="mt-1 text-[12.5px] leading-relaxed text-gray-500">Una persona por fila, sin cambiar los títulos de la primera fila. Si necesitás otro dato (mesa, sector, talle), agregá una columna con su título.</p>
             <dl className="mt-3 space-y-1.5 rounded-xl border border-gray-200 bg-gray-50/70 px-4 py-3 text-[12.5px]">
               <div className="flex gap-3">
-                <dt className="w-20 shrink-0 text-gray-500">Obligatorias</dt>
-                <dd className="font-medium text-gray-900">Nombre, Apellido</dd>
+                <dt className="w-20 shrink-0 text-gray-500">Obligatoria</dt>
+                <dd className="font-medium text-gray-900">Nombre (de la persona o la empresa)</dd>
               </div>
               <div className="flex gap-3">
                 <dt className="w-20 shrink-0 text-gray-500">Opcionales</dt>
                 <dd className="text-gray-700">
-                  DNI, Email, Celular, Organización
+                  Apellido, DNI, Email, Celular, Organización
                   {customCount > 0 && ` y ${customCount === 1 ? 'el campo' : `los ${customCount} campos`} de tu evento`}
                 </dd>
               </div>

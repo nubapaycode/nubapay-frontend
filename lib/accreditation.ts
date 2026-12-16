@@ -22,8 +22,8 @@ export type FormField = {
   multiple?: boolean
 }
 
-/** Nombre, apellido y email siempre se piden (ahí llega el mail). */
-export const LOCKED_FIELD_KEYS = ['first_name', 'last_name', 'email']
+/** Nombre y email siempre se piden (ahí llega el mail). El apellido puede ser opcional: a veces es una empresa. */
+export const LOCKED_FIELD_KEYS = ['first_name', 'email']
 
 export const SOCIAL_NETWORKS = [
   { key: 'website', label: 'Sitio web', placeholder: 'https://tusitio.com' },
@@ -260,6 +260,8 @@ export type DoorAttendee = {
   answers: Attendee['answers']
   checked_in: boolean
   checked_in_at: string | null
+  /** Solo informativo: no cuenta en el cupo ni en el porcentaje. */
+  with_guests: boolean
 }
 
 export type DoorRosterPage = {
@@ -298,6 +300,21 @@ export async function setDoorCheckIn(
     accreditationPaths.doorCheckIn(id, registrationId),
     { method: entered ? 'POST' : 'DELETE', headers: authHeadersJson(), keepalive: true, signal: timeoutSignal(15_000) },
     entered ? 'No se pudo registrar el ingreso' : 'No se pudo deshacer el ingreso',
+  )
+}
+
+/** Marca si la persona viene con invitados (solo informativo). */
+export async function setDoorGuests(id: string, registrationId: string, withGuests: boolean): Promise<Result<{ attendee: DoorAttendee }>> {
+  return request(
+    accreditationPaths.doorGuests(id, registrationId),
+    {
+      method: 'PUT',
+      headers: authHeadersJson(),
+      body: JSON.stringify({ with_guests: withGuests }),
+      keepalive: true,
+      signal: timeoutSignal(15_000),
+    },
+    'No se pudo guardar',
   )
 }
 

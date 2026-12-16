@@ -49,7 +49,7 @@ it('agrega a una persona con los campos del evento y un dato nuevo, y confirma s
   expect(sent).toHaveLength(0)
 
   await user.type(screen.getByLabelText('Nombre'), 'Ana')
-  await user.type(screen.getByLabelText('Apellido'), 'Paz')
+  await user.type(screen.getByLabelText(/Apellido/), 'Paz')
   await user.selectOptions(screen.getByLabelText(/Menú/), 'Clásico')
   await user.click(screen.getByLabelText('Sábado'))
   await user.click(screen.getByRole('button', { name: 'Agregar dato' }))
@@ -68,7 +68,7 @@ it('el error del servidor va al lado de su campo', async () => {
   const user = userEvent.setup()
   render(<AddAttendeeDrawer open onClose={() => {}} onAdded={() => {}} />)
   await user.type(screen.getByLabelText('Nombre'), 'Ana')
-  await user.type(screen.getByLabelText('Apellido'), 'Paz')
+  await user.type(screen.getByLabelText(/Apellido/), 'Paz')
   await user.type(screen.getByLabelText(/DNI/), '1')
   await user.click(screen.getByRole('button', { name: 'Agregar' }))
   expect(await screen.findByText('Ingresá un DNI válido')).toBeInTheDocument()
@@ -82,4 +82,17 @@ it('la tabla no muestra las columnas que nadie tiene cargadas', async () => {
   await waitFor(() =>
     expect(within(screen.getByRole('table')).getAllByRole('columnheader').map(h => h.textContent).filter(Boolean)).toEqual(['Asistente', 'Menú', 'Registro', 'Estado']),
   )
+})
+
+it('una empresa se agrega sin apellido', async () => {
+  mockFetch.mockResolvedValue(json({ attendee: { ...ANA, first_name: 'Banco Macro', last_name: '' } }))
+  const user = userEvent.setup()
+  render(<AddAttendeeDrawer open onClose={() => {}} onAdded={() => {}} />)
+  await user.click(screen.getByRole('button', { name: 'Agregar' }))
+  expect(await screen.findByText('Completá el nombre')).toBeInTheDocument()
+  expect(mockFetch).not.toHaveBeenCalled()
+  await user.type(screen.getByLabelText('Nombre'), 'Banco Macro')
+  await user.click(screen.getByRole('button', { name: 'Agregar' }))
+  expect(await screen.findByText('Agregaste a Banco Macro')).toBeInTheDocument()
+  expect(JSON.parse(mockFetch.mock.calls[0][1].body).answers).toEqual({ first_name: 'Banco Macro' })
 })
