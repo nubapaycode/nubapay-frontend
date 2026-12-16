@@ -93,6 +93,8 @@ export type Attendee = {
   whatsapp: boolean
   checked_in: boolean
   checked_in_at: string | null
+  /** Representantes que entraron en su lugar. */
+  entered_by?: string[]
   cancelled: boolean
   created_at: string | null
 }
@@ -262,6 +264,8 @@ export type DoorAttendee = {
   checked_in_at: string | null
   /** Solo informativo: no cuenta en el cupo ni en el porcentaje. */
   with_guests: boolean
+  /** Representantes que entraron en su lugar. Solo informativo. */
+  entered_by: string[]
 }
 
 export type DoorRosterPage = {
@@ -290,14 +294,15 @@ function timeoutSignal(ms: number): AbortSignal | undefined {
 }
 
 /** Lo que puede cambiar en la puerta; es todo lo que responde el servidor al marcar. */
-export type DoorMarkResult = Pick<DoorAttendee, 'id' | 'checked_in' | 'checked_in_at' | 'with_guests'>
+export type DoorMarkResult = Pick<DoorAttendee, 'id' | 'checked_in' | 'checked_in_at' | 'with_guests' | 'entered_by'>
 
-/** Registra el ingreso o lo deshace (`entered`), o si viene con invitados (solo informativo). `code: 'already'` si el
+/** Registra el ingreso o lo deshace (`entered`), si viene con invitados o qué representantes
+ * entraron en su lugar (los dos, solo informativos). `code: 'already'` si el
  * ingreso ya estaba así (`attendee` trae cómo quedó). Con `keepalive` se termina de guardar aunque se cierre la pestaña. */
 export async function saveDoorMark(
   id: string,
   registrationId: string,
-  mark: { entered: boolean } | { with_guests: boolean },
+  mark: { entered: boolean } | { with_guests: boolean } | { entered_by: string[] },
 ): Promise<Result<{ attendee: DoorMarkResult }>> {
   return request(
     accreditationPaths.doorMarks(id),

@@ -289,7 +289,7 @@ export const ACC_DOC_ARTICLES: DocArticle<AccDocGroupKey>[] = [
     notes: [
       'Es el mismo escáner que en un evento con venta, porque el QR de acreditación es un pedido sin cargo.',
       'Si el QR ya se usó o la persona se dio de baja, el escáner lo avisa en pantalla.',
-      'En un evento sin QR, esta sección es la Lista de asistencia: escribís el nombre, el DNI (completo o una parte) u otro dato, como el representante o la organización, ves todos los datos que cargó esa persona (los del formulario y las columnas importadas) y tocás “Acreditar”. Queda registrada la hora de ingreso; si te equivocaste, tocá “Deshacer”. Al acreditar aparece “Con invitados”, para marcar si vino acompañado: es solo informativo, no cambia el cupo ni el porcentaje, y sale en el CSV de Asistentes.',
+      'En un evento sin QR, esta sección es la Lista de asistencia: escribís el nombre, el DNI (completo o una parte) u otro dato, como el representante o la organización, ves todos los datos que cargó esa persona (los del formulario y las columnas importadas) y tocás “Acreditar”. Queda registrada la hora de ingreso; si te equivocaste, tocá “Deshacer”. Al acreditar aparece “Con invitados”, para marcar si vino acompañado: es solo informativo, no cambia el cupo ni el porcentaje, y sale en el CSV de Asistentes. Si la lista tiene una columna de representantes, aparece también “Representante”, para elegir a uno o varios de los que entraron en su lugar.',
     ],
     tips: ['Para el personal y los vehículos de las empresas no hay QR: se controlan por DNI o patente en Control de acceso.'],
     related: ['asistentes', 'control'],

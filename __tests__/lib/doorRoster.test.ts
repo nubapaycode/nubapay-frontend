@@ -6,7 +6,7 @@ const fetchRoster = fetchDoorRoster as jest.Mock
 const save = saveDoorMark as jest.Mock
 
 const person = (id: string, first_name: string, last_name: string, dni: string, extra: Partial<DoorAttendee> = {}): DoorAttendee => ({
-  id, first_name, last_name, dni, organization: null, email: null, phone: null, answers: {}, checked_in: false, checked_in_at: null, with_guests: false, ...extra,
+  id, first_name, last_name, dni, organization: null, email: null, phone: null, answers: {}, checked_in: false, checked_in_at: null, with_guests: false, entered_by: [], ...extra,
 })
 const ANA = person('a', 'Ana', 'Gómez', '30123456')
 const BRUNO = person('b', 'Bruno', 'Álvarez', '12301234')
@@ -204,4 +204,24 @@ it('busca por representante u organización, después de los que coinciden por n
   expect(names(r, 'gomez')).toEqual(['Ana', 'Leo'])
   expect(names(r, 'leo sony')).toEqual(['Leo'])
   expect(names(r, 'nadie')).toEqual([])
+})
+
+it('representantes: se guarda la última selección y vuelve atrás si falla', async () => {
+  const r = await loaded()
+  const first = deferred<unknown>()
+  save.mockReturnValueOnce(first.promise)
+  const done = r.setRepresentatives('a', ['Leo'])
+  void r.setRepresentatives('a', ['Leo', 'Eva'])
+  expect(get(r, 'a').entered_by).toEqual(['Leo', 'Eva'])
+  save.mockResolvedValueOnce({ ok: false, error: 'Sin conexión' })
+  first.resolve({ ok: true, data: { attendee: { ...ANA, entered_by: ['Leo'] } } })
+  await done
+  expect(save.mock.calls.map(c => c[2])).toEqual([{ entered_by: ['Leo'] }, { entered_by: ['Leo', 'Eva'] }])
+  expect(get(r, 'a').entered_by).toEqual(['Leo'])
+  const [failed] = r.getState().failed
+  expect(failed).toMatchObject({ kind: 'representatives', value: ['Leo', 'Eva'] })
+  save.mockResolvedValueOnce({ ok: true, data: { attendee: { ...ANA, entered_by: ['Leo', 'Eva'] } } })
+  await r.retry(failed)
+  expect(get(r, 'a').entered_by).toEqual(['Leo', 'Eva'])
+  expect(r.getState().failed).toEqual([])
 })

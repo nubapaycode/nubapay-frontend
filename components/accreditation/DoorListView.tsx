@@ -4,6 +4,7 @@ import { Check, Loader2, RotateCcw, Search, Users, UserX, X } from 'lucide-react
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
 import { useAccreditationEvent } from '@/components/accreditation/AccreditationEventContext'
+import { RepresentativesMenu } from '@/components/accreditation/RepresentativesMenu'
 import { Btn, ErrorNote } from '@/components/accreditation/ui'
 import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeading'
 import { SkeletonRegion } from '@/components/organizer/skeletons'
@@ -11,6 +12,7 @@ import { PaginationBar } from '@/components/ui/PaginationBar'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { type DoorAttendee, type FormField, answerText, formatDocument, fullName } from '@/lib/accreditation'
 import { type DoorStatus, type FailedMark, doorRosterFor, searchPeople } from '@/lib/doorRoster'
+import { representativeFields, representativesOf } from '@/lib/representatives'
 import { cn } from '@/lib/utils'
 
 const PAGE_SIZE = 50
@@ -33,6 +35,7 @@ function enteredAt(iso: string | null): string {
 
 function failedLabel(f: FailedMark): string {
   if (f.kind === 'guests') return 'No se guardó lo de los invitados'
+  if (f.kind === 'representatives') return 'No se guardó quién entró en su lugar'
   return f.value ? 'No se registró el ingreso' : 'No se deshizo el ingreso'
 }
 
@@ -54,6 +57,8 @@ export function DoorListView() {
   const [q, setQ] = useState('')
   const [status, setStatus] = useState<DoorStatus>('')
   const [page, setPage] = useState(1)
+  /** Acreditados acá mientras se mira "Faltan": no se van de la lista, para poder marcar el resto. */
+  const [kept, setKept] = useState<ReadonlySet<string>>(new Set())
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -85,6 +90,7 @@ export function DoorListView() {
       if (now - lastMark.current < DOUBLE_TAP_MS) return
       lastMark.current = now
       void roster.mark(id, entered)
+      if (entered) setKept(k => new Set(k).add(id))
       // Listo para buscar al siguiente.
       if (entered && inputRef.current?.value) {
         inputRef.current.focus()
@@ -102,10 +108,13 @@ export function DoorListView() {
     [roster],
   )
 
+  const onRepresentatives = useCallback((id: string, names: string[]) => void roster.setRepresentatives(id, names), [roster])
+
   const query = q.trim()
   // Al buscar a alguien se mira en toda la lista: si ya entró, tiene que aparecer igual.
-  const results = useMemo(() => searchPeople(people, query, status), [people, query, status])
+  const results = useMemo(() => searchPeople(people, query, status, kept), [people, query, status, kept])
   const fields = useMemo(() => allFields.filter(f => !HEADER_KEYS.includes(f.key)), [allFields])
+  const repFields = useMemo(() => representativeFields(fields), [fields])
   const counts = useMemo(
     () => (ready ? { registered: people.length, checked_in: people.filter(p => p.checked_in).length } : event.counts),
     [ready, people, event.counts],
@@ -174,6 +183,7 @@ export function DoorListView() {
               aria-pressed={status === value}
               onClick={() => {
                 setStatus(value)
+                setKept(new Set())
                 setPage(1)
               }}
               className={cn(
@@ -204,7 +214,7 @@ export function DoorListView() {
               {f.already ? f.error : `${failedLabel(f)}. ${f.error}`}
             </p>
             {!f.already && person && (
-              <Btn variant="secondary" className="h-10 shrink-0" onClick={() => void (f.kind === 'guests' ? roster.setGuests(f.id, f.value) : roster.mark(f.id, f.value))}>
+              <Btn variant="secondary" className="h-10 shrink-0" onClick={() => void roster.retry(f)}>
                 Reintentar
               </Btn>
             )}
@@ -269,7 +279,7 @@ export function DoorListView() {
       ) : (
         <ul className="space-y-2.5">
           {visible.map(a => (
-            <AttendeeCard key={a.id} attendee={a} fields={fields} saving={saving.has(a.id)} onMark={onMark} onGuests={onGuests} />
+            <AttendeeCard key={a.id} attendee={a} fields={fields} repFields={repFields} saving={saving.has(a.id)} onMark={onMark} onGuests={onGuests} onRepresentatives={onRepresentatives} />
           ))}
         </ul>
       )}
@@ -287,22 +297,30 @@ export function DoorListView() {
 const AttendeeCard = memo(function AttendeeCard({
   attendee: a,
   fields,
+  repFields,
   saving,
   onMark,
   onGuests,
+  onRepresentatives,
 }: {
   attendee: DoorAttendee
   fields: FormField[]
+  /** Columnas con sus representantes (puede no haber). */
+  repFields: FormField[]
   /** Ya se ve como quedó, pero todavía se está guardando. */
   saving: boolean
   onMark: (id: string, entered: boolean) => void
   onGuests: (id: string, withGuests: boolean) => void
+  onRepresentatives: (id: string, names: string[]) => void
 }) {
   // Los datos que no completó no ocupan lugar.
   const details = fields.map(f => ({ field: f, value: answerText(f, fieldValue(a, f)) })).filter(d => d.value !== '—')
+  const representatives = a.checked_in ? representativesOf(a, repFields) : []
+  const enteredBy = a.entered_by ?? []
   return (
     <li className={cn('relative rounded-2xl border bg-white p-4 shadow-card', a.checked_in ? 'border-emerald-200 bg-emerald-50/40' : 'border-line')}>
-      <div className="flex items-start justify-between gap-3">
+      {/* Con representantes son dos botones: en el celular van debajo del nombre. */}
+      <div className={cn('flex items-start justify-between gap-3', representatives.length > 0 && 'flex-col sm:flex-row')}>
         <div className="min-w-0 flex-1">
           <p className="break-words text-[16px] font-medium leading-snug text-gray-900">
             {[a.last_name, a.first_name].filter(Boolean).join(', ')}
@@ -311,19 +329,31 @@ const AttendeeCard = memo(function AttendeeCard({
         </div>
         {a.checked_in ? (
           // Ocupa el lugar de "Acreditar". Solo informativo: no cambia el cupo ni el porcentaje de asistencia.
+          <div className={cn('flex shrink-0 gap-2', representatives.length > 0 && 'w-full sm:w-auto')}>
           <button
             type="button"
             aria-pressed={Boolean(a.with_guests)}
             aria-label={`${fullName(a)} viene con invitados`}
             onClick={() => onGuests(a.id, !a.with_guests)}
             className={cn(
-              'inline-flex h-11 shrink-0 touch-manipulation items-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium active:scale-[0.97]',
+              'inline-flex h-11 shrink-0 touch-manipulation items-center justify-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium active:scale-[0.97]',
+              representatives.length > 0 && 'flex-auto whitespace-nowrap px-2.5 sm:flex-none sm:px-3',
               a.with_guests ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50 hover:text-gray-900',
             )}
           >
             {a.with_guests ? <Check size={15} strokeWidth={2.4} aria-hidden /> : <Users size={15} aria-hidden />}
             Con invitados
           </button>
+          {representatives.length > 0 && (
+            <RepresentativesMenu
+              className="flex-auto sm:flex-none"
+              person={fullName(a)}
+              options={representatives}
+              selected={enteredBy}
+              onChange={names => onRepresentatives(a.id, names)}
+            />
+          )}
+          </div>
         ) : (
           <Btn className="h-11 shrink-0 touch-manipulation px-4 text-[14px] active:brightness-90" onClick={() => onMark(a.id, true)} aria-label={`Acreditar a ${fullName(a)}`}>
             Acreditar
@@ -351,6 +381,11 @@ const AttendeeCard = memo(function AttendeeCard({
             <RotateCcw size={14} aria-hidden /> Deshacer
           </button>
         </div>
+      )}
+      {a.checked_in && enteredBy.length > 0 && (
+        <p className="mt-1 break-words text-[14px] text-gray-900">
+          <span className="text-gray-500">Entró en su lugar:</span> {enteredBy.join(', ')}
+        </p>
       )}
       {details.length > 0 && (
         <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-gray-100 pt-3 sm:grid-cols-[repeat(auto-fill,minmax(180px,1fr))]">

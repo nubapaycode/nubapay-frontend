@@ -139,6 +139,9 @@ export function AttendeeDetailSheet({
                   ? 'Todavía no registraron su ingreso'
                   : 'Todavía no escanearon su QR'}
             </p>
+            {a.checked_in && Boolean(a.entered_by?.length) && (
+              <p className="mt-0.5 break-words text-[12px] text-gray-700">Entró en su lugar: {a.entered_by?.join(', ')}</p>
+            )}
           </div>
           {a.whatsapp && (
             <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-gray-600 ring-1 ring-gray-200">

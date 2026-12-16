@@ -9,12 +9,15 @@ export type DoorStatus = '' | 'pending' | 'checked_in'
 /** Una persona con sus textos de búsqueda ya calculados: nombre y DNI, y sus otros datos (organización, representante…). */
 export type DoorPerson = DoorAttendee & { search: string; more: string }
 
-/** Cambio que el servidor no registró (ingreso o invitados): la pantalla ya volvió atrás y se puede reintentar. */
+export type MarkKind = 'check-in' | 'guests' | 'representatives'
+export type MarkValue = boolean | string[]
+
+/** Cambio que el servidor no registró (ingreso, invitados o representantes): la pantalla ya volvió atrás y se puede reintentar. */
 export type FailedMark = {
   id: string
-  kind: 'check-in' | 'guests'
+  kind: MarkKind
   /** Lo que se quiso marcar. */
-  value: boolean
+  value: MarkValue
   error: string
   /** Otra puerta se adelantó: no hay nada para reintentar. */
   already: boolean
@@ -32,10 +35,22 @@ export type DoorRosterState = {
 }
 
 /** `want`: lo último que se tocó. */
-type Job = { want: boolean; done: Promise<void> }
+type Job = { want: MarkValue; done: Promise<void> }
 
-const fieldsOf = (kind: FailedMark['kind'], a: DoorMarkResult): Partial<DoorAttendee> =>
-  kind === 'guests' ? { with_guests: a.with_guests } : { checked_in: a.checked_in, checked_in_at: a.checked_in_at }
+type Saved = Pick<DoorMarkResult, 'checked_in' | 'checked_in_at' | 'with_guests' | 'entered_by'>
+
+/** Qué dato cambia cada botón, cómo se manda y cómo se lee. */
+const MARKS: Record<MarkKind, { fields: (a: Saved) => Partial<Saved>; body: (v: MarkValue) => Parameters<typeof saveDoorMark>[2]; value: (a: Partial<Saved>) => MarkValue | undefined }> = {
+  'check-in': {
+    fields: a => ({ checked_in: a.checked_in, checked_in_at: a.checked_in_at }),
+    body: v => ({ entered: v as boolean }),
+    value: a => a.checked_in,
+  },
+  guests: { fields: a => ({ with_guests: a.with_guests }), body: v => ({ with_guests: v as boolean }), value: a => a.with_guests },
+  representatives: { fields: a => ({ entered_by: a.entered_by ?? [] }), body: v => ({ entered_by: v as string[] }), value: a => a.entered_by },
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 const collator = new Intl.Collator('es', { sensitivity: 'base' })
 /** Por apellido; quien no tiene (una empresa), por su nombre. */
@@ -49,8 +64,9 @@ const toPerson = (a: DoorAttendee): DoorPerson => ({
 })
 
 /** Busca por DNI (cualquier parte, con o sin puntos), por nombre y apellido o por otro dato de la persona, como su
- * representante o su organización (cada palabra por separado, sin tildes ni orden). Primero quienes coinciden por nombre. */
-export function searchPeople(people: DoorPerson[], q: string, status: DoorStatus): DoorPerson[] {
+ * representante o su organización (cada palabra por separado, sin tildes ni orden). Primero quienes coinciden por nombre.
+ * `keep`: recién acreditados acá, que siguen en "Faltan" para poder marcar invitados o representantes. */
+export function searchPeople(people: DoorPerson[], q: string, status: DoorStatus, keep?: ReadonlySet<string>): DoorPerson[] {
   const text = q.trim()
   const words = fold(text).split(/[\s,]+/).filter(Boolean)
   const matchesWords = (p: DoorPerson) => words.every(w => p.search.includes(w))
@@ -65,7 +81,7 @@ export function searchPeople(people: DoorPerson[], q: string, status: DoorStatus
     const byMore = people.filter(p => !matchesWords(p) && words.every(w => p.search.includes(w) || p.more.includes(w)))
     return [...byName, ...byMore]
   }
-  if (status === 'pending') return people.filter(p => !p.checked_in)
+  if (status === 'pending') return people.filter(p => !p.checked_in || keep?.has(p.id))
   if (status === 'checked_in') {
     return people.filter(p => p.checked_in).sort((a, b) => ((a.checked_in_at ?? '') < (b.checked_in_at ?? '') ? 1 : -1))
   }
@@ -160,7 +176,7 @@ export class DoorRoster {
     return this.state.people.map(p => (p.id === id ? { ...p, ...patch } : p))
   }
 
-  private failedWithout(id: string, kind: FailedMark['kind']): FailedMark[] {
+  private failedWithout(id: string, kind: MarkKind): FailedMark[] {
     return this.state.failed.filter(f => f.id !== id || f.kind !== kind)
   }
 
@@ -170,18 +186,29 @@ export class DoorRoster {
   /** Marca si viene con invitados (solo informativo). Igual que el ingreso. */
   setGuests = (id: string, withGuests: boolean): Promise<void> => this.change(id, 'guests', withGuests)
 
+  /** Qué representantes entraron en su lugar (solo informativo). Igual que el ingreso. */
+  setRepresentatives = (id: string, names: string[]): Promise<void> => this.change(id, 'representatives', names)
+
+  /** Vuelve a mandar un cambio que falló. */
+  retry = (f: FailedMark): Promise<void> => this.change(f.id, f.kind, f.value)
+
   /**
    * Muestra el cambio ya y lo guarda atrás. No hay que esperar para volver a tocar: si algo se está guardando, queda
-   * anotado lo último que se quiso y se manda al terminar. El ingreso y los invitados se guardan por separado.
+   * anotado lo último que se quiso y se manda al terminar. Cada dato se guarda por separado.
    */
-  private change(id: string, kind: FailedMark['kind'], value: boolean): Promise<void> {
+  private change(id: string, kind: MarkKind, value: MarkValue): Promise<void> {
     const person = this.state.people.find(p => p.id === id)
     if (!person) return Promise.resolve()
     const key = `${id}:${kind}`
     const running = this.jobs.get(key)
     const retry = this.state.failed.some(f => f.id === id && f.kind === kind)
-    const before = fieldsOf(kind, person)
-    const now = kind === 'guests' ? { with_guests: value } : { checked_in: value, checked_in_at: value ? new Date().toISOString() : null }
+    const before = MARKS[kind].fields(person)
+    const now =
+      kind === 'check-in'
+        ? { checked_in: value as boolean, checked_in_at: value ? new Date().toISOString() : null }
+        : kind === 'guests'
+          ? { with_guests: value as boolean }
+          : { entered_by: value as string[] }
     const job = running ?? { want: value, done: Promise.resolve() }
     job.want = value
     this.jobs.set(key, job)
@@ -191,17 +218,17 @@ export class DoorRoster {
   }
 
   /** `saved`: cómo está en el servidor, para volver atrás si falla. */
-  private async save(id: string, kind: FailedMark['kind'], job: Job, saved: Partial<DoorAttendee>, retry: boolean): Promise<void> {
+  private async save(id: string, kind: MarkKind, job: Job, saved: Partial<DoorAttendee>, retry: boolean): Promise<void> {
     for (;;) {
       const value = job.want
-      const r = await saveDoorMark(this.eventId, id, kind === 'guests' ? { with_guests: value } : { entered: value })
+      const r = await saveDoorMark(this.eventId, id, MARKS[kind].body(value))
       const already = !r.ok && r.code === 'already'
       const answer = r.ok ? r.data.attendee : already ? r.attendee : undefined
-      if (answer) saved = fieldsOf(kind, answer)
+      if (answer) saved = MARKS[kind].fields(answer)
       // Mientras se guardaba se volvió a tocar: se manda lo último (si hace falta) y recién ahí se termina.
-      if (job.want !== value && job.want !== (kind === 'guests' ? saved.with_guests : saved.checked_in)) continue
+      if (!same(job.want, value) && !same(job.want, MARKS[kind].value(saved))) continue
       this.jobs.delete(`${id}:${kind}`)
-      const ok = r.ok || job.want !== value
+      const ok = r.ok || !same(job.want, value)
       // Al reintentar, "ya había ingresado" casi siempre es el primer intento, que sí había llegado.
       const notice = ok || (already && retry) ? [] : [{ id, kind, value, error: r.error, already }]
       this.set({ people: this.replace(id, saved), saving: this.savingIds(), failed: [...this.state.failed, ...notice] })
@@ -213,7 +240,7 @@ export class DoorRoster {
     return new Set([...this.jobs.keys()].map(k => k.slice(0, k.indexOf(':'))))
   }
 
-  dismiss = (id: string, kind: FailedMark['kind']) => this.set({ failed: this.failedWithout(id, kind) })
+  dismiss = (id: string, kind: MarkKind) => this.set({ failed: this.failedWithout(id, kind) })
 }
 
 /** La última lista abierta queda en memoria: al volver a la pantalla aparece al instante. */

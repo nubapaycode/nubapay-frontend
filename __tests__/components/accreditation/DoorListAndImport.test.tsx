@@ -76,6 +76,43 @@ it('busca por DNI y registra el ingreso', async () => {
   expect(screen.queryByRole('button', { name: guestsName })).not.toBeInTheDocument()
 })
 
+it('representantes: se eligen varios al acreditar, y en "Faltan" la persona no se va', async () => {
+  const base = { dni: null, organization: null, email: null, phone: null, checked_in: false, checked_in_at: null, with_guests: false, entered_by: [] as string[] }
+  let ana = { ...base, id: 'r1', first_name: 'Ana', last_name: 'Gómez', answers: { f_rep: 'Leo Ruiz, Eva Paz' } as Record<string, string> }
+  const bruno = { ...base, id: 'r2', first_name: 'Bruno', last_name: 'Díaz', answers: {} }
+  const sent: unknown[] = []
+  mockFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/door/marks')) {
+      const { id, entered, ...mark } = JSON.parse(String(init?.body))
+      if (mark.entered_by) sent.push(mark.entered_by)
+      if (id === 'r2') return json({ attendee: { ...bruno, checked_in: true } })
+      ana = { ...ana, ...mark, ...(entered === undefined ? {} : { checked_in: entered, checked_in_at: new Date().toISOString() }) }
+      return json({ attendee: ana })
+    }
+    return json({ attendees: [ana, bruno], fields: [...FIELDS, { key: 'f_rep', type: 'text', label: 'Representantes', required: false, list_only: true }], cursor: 'c1', next: null, total: 2 })
+  })
+  let clock = Date.now()
+  const now = jest.spyOn(Date, 'now').mockImplementation(() => (clock += 1000))
+  const user = userEvent.setup()
+  render(<DoorListView />)
+  await screen.findByText('Gómez, Ana')
+  await user.click(screen.getByRole('button', { name: /^Faltan/ }))
+  const menu = 'Representantes que entraron en lugar de Ana Gómez'
+  expect(screen.queryByRole('button', { name: menu })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Acreditar a Ana Gómez' }))
+  await user.click(await screen.findByRole('button', { name: menu }))
+  await user.click(screen.getByRole('option', { name: 'Eva Paz' }))
+  await user.click(screen.getByRole('option', { name: 'Leo Ruiz' }))
+  expect(screen.getByRole('button', { name: menu })).toHaveTextContent('Representante2')
+  expect(screen.getByText('Entró en su lugar:').parentElement).toHaveTextContent('Entró en su lugar: Leo Ruiz, Eva Paz')
+  await waitFor(() => expect(sent.at(-1)).toEqual(['Leo Ruiz', 'Eva Paz']))
+  // Quien no tiene representantes no lleva el botón.
+  await user.click(screen.getByRole('button', { name: 'Acreditar a Bruno Díaz' }))
+  expect(await screen.findByRole('button', { name: 'Bruno Díaz viene con invitados' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /lugar de Bruno/ })).not.toBeInTheDocument()
+  now.mockRestore()
+})
+
 it('importar: muestra qué va a pasar y recién guarda al confirmar', async () => {
   const result = { imported: 0, totals: { rows: 3, new: 2, duplicates: 0, errors: 1, warnings: 0 }, issues: [{ level: 'errors', row: 4, name: 'Leo', message: 'Falta DNI' }], new_columns: ['Mesa', 'Sector'], ignored_columns: [] }
   const dry: boolean[] = []
