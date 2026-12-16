@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { Bricolage_Grotesque, Geist } from 'next/font/google'
 import './globals.css'
 import { OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_URL, resolveMetadataBase } from '@/lib/seo'
+import { IosInputZoomFix } from '@/components/IosInputZoomFix'
 
 // Geist es la tipografía de toda la app; Bricolage Grotesque queda solo para el wordmark del logo.
 const geist = Geist({ subsets: ['latin'], display: 'swap', variable: '--font-geist-sans' })
@@ -117,6 +118,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="es" className={`${geist.variable} ${bricolage.variable}`}>
       <body className="font-sans antialiased bg-gray-50 text-gray-900">
         <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdHtml} />
+        <IosInputZoomFix />
         {children}
       </body>
     </html>
