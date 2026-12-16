@@ -3,6 +3,7 @@
 import { Check, ChevronDown, GitCompareArrows, Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
+import { AR_TIME_ZONE, parseApiDate } from '@/lib/dateTime'
 import type { CompareOption } from '@/lib/organizerWorkspace'
 
 /** `''` = el evento anterior (por defecto), `none` = sin comparación, o el id de un evento. */
@@ -10,9 +11,9 @@ export type CompareChoice = string
 
 function formatEventDate(iso: string | null): string {
   if (!iso) return ''
-  const d = new Date(iso)
+  const d = parseApiDate(iso)
   if (isNaN(d.getTime())) return ''
-  return new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', year: 'numeric' }).format(d)
+  return new Intl.DateTimeFormat('es-AR', { timeZone: AR_TIME_ZONE, day: 'numeric', month: 'short', year: 'numeric' }).format(d)
 }
 
 /**

@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 
 import { ParkingOwnerAccountProvider } from '@/components/parkingOwner/ParkingOwnerAccountContext'
-import { ParkingOwnerEventsView } from '@/components/parkingOwner/ParkingOwnerEventsView'
+import { ParkingOwnerEventsView, eventTiming, formatWhen } from '@/components/parkingOwner/ParkingOwnerEventsView'
 import { browserFetch } from '@/lib/browserFetch'
 
 // El calendario propio se reemplaza por un campo de texto para poder escribir la fecha en los tests.
@@ -349,4 +349,12 @@ describe('ParkingOwnerEventsView', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Ingresá el nombre del evento')
     expect(mockFetch.mock.calls.some(([u, i]) => /\/events$/.test(String(u)) && i?.method === 'POST')).toBe(false)
   })
+})
+
+it('la hora elegida al crear es la misma que se ve en la lista', () => {
+  // La API guarda en UTC y la devuelve sin zona.
+  const saved = (local: string) => new Date(local).toISOString().slice(0, 19)
+  expect(formatWhen(saved('2026-12-20T20:00'), saved('2026-12-20T23:30'))).toMatch(/20 dic · 20:00 – 23:30$/)
+  expect(formatWhen(saved('2026-12-20T22:00'), null)).toMatch(/20 dic · 22:00$/)
+  expect(eventTiming(saved('2026-12-20T22:00'), null, new Date('2026-12-20T10:00'))?.label).toBe('Hoy')
 })

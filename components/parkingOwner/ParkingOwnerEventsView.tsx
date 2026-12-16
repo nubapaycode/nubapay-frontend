@@ -45,6 +45,7 @@ import {
   rejectSubmission,
 } from '@/lib/parkingOwner'
 import type { OrganizerEventRow } from '@/lib/types/organizer'
+import { parseApiDate } from '@/lib/dateTime'
 import { cn } from '@/lib/utils'
 import { SkeletonRegion } from '@/components/organizer/skeletons'
 import { Skeleton } from '@/components/ui/Skeleton'
@@ -87,11 +88,11 @@ function fmt(date: Date, opts: Intl.DateTimeFormatOptions): string {
 /** "sáb 20 dic · 20:00 – 23:30", o con las dos fechas si termina otro día. */
 export function formatWhen(startsAt: string | null, endsAt: string | null): string {
   if (!startsAt) return 'Sin fecha definida'
-  const s = new Date(startsAt)
+  const s = parseApiDate(startsAt)
   const day = (d: Date) => fmt(d, { weekday: 'short', day: 'numeric', month: 'short' })
   const time = (d: Date) => fmt(d, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
   if (!endsAt) return `${day(s)} · ${time(s)}`
-  const e = new Date(endsAt)
+  const e = parseApiDate(endsAt)
   if (startOfDay(s) === startOfDay(e)) return `${day(s)} · ${time(s)} – ${time(e)}`
   return `${day(s)}, ${time(s)} → ${day(e)}, ${time(e)}`
 }
@@ -101,8 +102,8 @@ type Timing = { label: string; tone: 'live' | 'soon' | 'future' | 'past' }
 /** En qué momento está el evento respecto de hoy. */
 export function eventTiming(startsAt: string | null, endsAt: string | null, now = new Date()): Timing | null {
   if (!startsAt) return null
-  const s = new Date(startsAt)
-  const e = endsAt ? new Date(endsAt) : null
+  const s = parseApiDate(startsAt)
+  const e = endsAt ? parseApiDate(endsAt) : null
   if (e && s <= now && now <= e) return { label: 'En curso', tone: 'live' }
   const days = Math.round((startOfDay(s) - startOfDay(now)) / DAY_MS)
   if (e ? e < now : days < 0) return { label: 'Finalizado', tone: 'past' }
@@ -116,14 +117,14 @@ export function eventTiming(startsAt: string | null, endsAt: string | null, now 
 /** "hace 3 h", "hace 2 días"… */
 function timeAgo(iso: string | null, now = new Date()): string | null {
   if (!iso) return null
-  const diff = (new Date(iso).getTime() - now.getTime()) / 1000
+  const diff = (parseApiDate(iso).getTime() - now.getTime()) / 1000
   const rtf = new Intl.RelativeTimeFormat('es-AR', { numeric: 'auto' })
   const abs = Math.abs(diff)
   if (abs < 60) return 'recién'
   if (abs < 3600) return rtf.format(Math.round(diff / 60), 'minute')
   if (abs < 86_400) return rtf.format(Math.round(diff / 3600), 'hour')
   if (abs < 30 * 86_400) return rtf.format(Math.round(diff / 86_400), 'day')
-  return fmt(new Date(iso), { day: 'numeric', month: 'short', year: 'numeric' })
+  return fmt(parseApiDate(iso), { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 function whatsappHref(phone: string): string | null {
@@ -157,7 +158,7 @@ function writeTabToUrl(tab: EventsTab) {
 
 /** Bloque de calendario con día y mes: se escanea la lista por fecha de un vistazo. */
 function DateTile({ iso, muted }: { iso: string | null; muted?: boolean }) {
-  const d = iso ? new Date(iso) : null
+  const d = iso ? parseApiDate(iso) : null
   return (
     <div
       aria-hidden

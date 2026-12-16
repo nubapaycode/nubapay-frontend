@@ -1,3 +1,4 @@
+import { eventDateParts } from '@/lib/eventDate'
 import { formatArDateTime, parseApiDate } from '@/lib/dateTime'
 import { fullDateTime, relativeTime } from '@/components/organizer/orders/orderUi'
 
@@ -31,4 +32,9 @@ describe('fechas en hora argentina', () => {
     expect(fullDateTime('no-es-fecha')).toBe('—')
     expect(relativeTime('no-es-fecha', Date.now())).toBe('—')
   })
+})
+
+it('la fecha del evento en la tienda sale en hora argentina', () => {
+  expect(eventDateParts('2026-12-20T23:00:00')).toMatchObject({ day: '20', time: '20:00' })
+  expect(eventDateParts('2026-12-21T02:30:00')).toMatchObject({ day: '20', time: '23:30' })
 })

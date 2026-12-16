@@ -67,6 +67,19 @@ describe('DashboardView', () => {
     expect(screen.getByRole('tab', { name: /Recaudado/ })).toHaveAttribute('aria-selected', 'false')
   })
 
+  it('en vivo dice la hora argentina de apertura, no la UTC', async () => {
+    ;(fetchEventDashboard as jest.Mock).mockResolvedValue({
+      ok: true,
+      data: {
+        ...dashboardPayload,
+        series: { kind: 'hourly', phase: 'live', points: [{ label: '22h', revenue: 100, orders: 1 }] },
+        timeline: { phase: 'live', starts_at: '2026-12-21T01:00:00', ends_at: null },
+      },
+    })
+    await renderLoaded()
+    expect(screen.getByText(/Desde que abrió, a las 22 h/)).toBeInTheDocument()
+  })
+
   it('oculta los montos y recuerda la preferencia', async () => {
     await renderLoaded()
     await userEvent.click(screen.getByRole('button', { name: 'Ocultar montos' }))

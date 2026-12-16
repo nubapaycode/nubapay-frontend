@@ -19,6 +19,7 @@ import {
   fetchCourtesyBatches,
 } from '@/lib/courtesies'
 import { courtesyPdf, downloadBlob, safeFileName, zipFiles } from '@/lib/courtesyQrPdf'
+import { parseApiDate } from '@/lib/dateTime'
 import { hasModule } from '@/lib/modules'
 import { organizerAccentFilledButtonStyle } from '@/lib/organizerAccentCss'
 import { cn } from '@/lib/utils'
@@ -82,10 +83,10 @@ async function downloadBatchZip(eventId: string, batchId: string): Promise<strin
   if (!r.ok) return r.error
   const { batch, codes, eventStartsAt } = r.data
   if (codes.length === 0) return 'El lote no tiene cortesías'
-  const starts = eventStartsAt ? new Date(eventStartsAt) : null
+  const starts = eventStartsAt ? parseApiDate(eventStartsAt) : null
   const dateLine =
     starts && !Number.isNaN(starts.getTime())
-      ? starts.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+      ? starts.toLocaleDateString('es-AR', { timeZone: AR_TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
       : null
   const pad = String(codes.length).length
   try {

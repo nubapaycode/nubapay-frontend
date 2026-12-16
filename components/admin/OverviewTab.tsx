@@ -4,7 +4,7 @@ import { RefreshCw, Table2, LineChart } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 
 import { AreaChart, BarList, Funnel, SeriesTable } from './charts'
-import { fmtDay, fmtInt, fmtMoneyCompact, isoDate, plural } from './format'
+import { fmtDay, fmtEventDay, fmtInt, fmtMoneyCompact, isoDate, plural } from './format'
 import { providerColor, providerLabel, SERIES } from './theme'
 import { Btn, Card, CountUp, Delta, EmptyState, ErrorNote, Segmented, Skeleton, Toggle, cx, inputAutoCls, useAsync } from './ui'
 import {
@@ -148,7 +148,7 @@ function UpcomingEvents() {
                 <p className="truncate text-xs text-white/55">{e.organizer?.email ?? 'sin organizador'}</p>
               </div>
               <div className="flex-shrink-0 text-right">
-                <p className="font-admin-mono text-[13px] tabular-nums text-white/80">{e.starts_at ? fmtDay(e.starts_at.slice(0, 10)) : '—'}</p>
+                <p className="font-admin-mono text-[13px] tabular-nums text-white/80">{fmtEventDay(e)}</p>
                 <p className="text-xs tabular-nums text-white/55">{plural(e.stats.order_count, 'orden', 'órdenes')}</p>
               </div>
             </li>

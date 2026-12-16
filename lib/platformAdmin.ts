@@ -36,6 +36,7 @@ export type PlatformAdminEvent = {
   is_active: boolean
   starts_at: string | null
   ends_at: string | null
+  is_accreditation?: boolean
   tenant_subdomain: string | null
   organizer: { id: string; name: string; email: string } | null
   stats: {
@@ -567,6 +568,7 @@ export type AdminEventDetail = {
     is_active: boolean
     starts_at: string | null
     ends_at: string | null
+    is_accreditation?: boolean
     tenant_subdomain: string | null
     organizer: { id: string; name: string; email: string } | null
     has_mp: boolean

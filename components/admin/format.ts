@@ -1,3 +1,5 @@
+import { arDayKey, parseApiDate } from '@/lib/dateTime'
+
 const nf = new Intl.NumberFormat('es-AR')
 
 export function fmtInt(n: number): string {
@@ -66,6 +68,22 @@ export function fmtDateTime(iso: string | null): string {
     hour: '2-digit',
     minute: '2-digit',
   }).format(d)
+}
+
+type EventStart = { starts_at: string | null; is_accreditation?: boolean }
+
+/** Las acreditaciones guardan la hora argentina tal cual; los demás eventos, UTC. */
+const eventStartIso = (e: EventStart) => (e.starts_at && e.is_accreditation ? `${e.starts_at}-03:00` : e.starts_at)
+
+/** Día de inicio del evento en Argentina: "20 dic". */
+export function fmtEventDay(e: EventStart): string {
+  const iso = eventStartIso(e)
+  return iso ? fmtDay(arDayKey(parseApiDate(iso))) : '—'
+}
+
+/** Día y hora de inicio del evento en Argentina. */
+export function fmtEventDateTime(e: EventStart): string {
+  return fmtDateTime(eventStartIso(e))
 }
 
 export function plural(n: number, one: string, many: string): string {

@@ -24,7 +24,7 @@ import {
 import { ComparePicker } from '@/components/organizer/dashboard/ComparePicker'
 import { SalesChart, pointValue, type ChartMetric } from '@/components/organizer/dashboard/SalesChart'
 import { Sparkline } from '@/components/organizer/dashboard/Sparkline'
-import { AR_TIME_ZONE } from '@/lib/dateTime'
+import { AR_TIME_ZONE, formatArTime, parseApiDate } from '@/lib/dateTime'
 import type {
   CompareOption,
   DashboardPaymentKey,
@@ -605,11 +605,12 @@ export function DashboardView({ eventId }: { eventId: string }) {
   )
 }
 
-/** Hora local de inicio del evento ("21 h"), a partir de `starts_at` (hora de Argentina sin zona). */
+/** Hora argentina de inicio del evento ("21 h"), a partir de `starts_at`. */
 function formatEventHour(startsAt: string | null | undefined): string {
-  const m = startsAt?.match(/T(\d{2}):(\d{2})/)
-  if (!m) return 'la apertura'
-  return m[2] === '00' ? `${Number(m[1])} h` : `${Number(m[1])}:${m[2]} h`
+  const d = startsAt ? parseApiDate(startsAt) : null
+  if (!d || Number.isNaN(d.getTime())) return 'la apertura'
+  const [hour, minute] = formatArTime(d).split(':')
+  return minute === '00' ? `${Number(hour)} h` : `${Number(hour)}:${minute} h`
 }
 
 /** Entradas del evento: vendidas sobre el cupo, ingresos y cómo se reparte lo recaudado. Solo si las vende. */

@@ -4,7 +4,7 @@ import { ArrowLeft, Download, PauseCircle, PlayCircle, Search } from 'lucide-rea
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
 
 import { AreaChart, BarList, SeriesTable } from './charts'
-import { fmtDateTime, fmtDay, fmtInt, fmtMoneyCompact, isoDate, plural } from './format'
+import { fmtDateTime, fmtDay, fmtEventDateTime, fmtInt, fmtMoneyCompact, isoDate, plural } from './format'
 import { EVENT_STATUS_LABEL, providerColor, providerLabel } from './theme'
 import {
   AdminPortal,
@@ -249,7 +249,7 @@ export function EventPanel({
                 </span>
                 <Pill tone={d.event.status === 'active' ? 'good' : 'neutral'}>{EVENT_STATUS_LABEL[d.event.status] ?? d.event.status}</Pill>
                 <Pill tone={active ? 'good' : 'critical'}>{active ? 'Ventas abiertas' : 'Ventas pausadas'}</Pill>
-                <span className="text-xs text-white/55">{d.event.starts_at ? `Inicia ${fmtDateTime(d.event.starts_at)}` : 'Sin fecha de inicio'}</span>
+                <span className="text-xs text-white/55">{d.event.starts_at ? `Inicia ${fmtEventDateTime(d.event)}` : 'Sin fecha de inicio'}</span>
               </div>
             )}
           </div>

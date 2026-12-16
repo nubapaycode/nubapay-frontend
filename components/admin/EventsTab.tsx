@@ -3,7 +3,7 @@
 import { Search } from 'lucide-react'
 import { useCallback, useState } from 'react'
 
-import { fmtDay, fmtInt } from './format'
+import { fmtEventDay, fmtInt } from './format'
 import { EVENT_STATUS_LABEL } from './theme'
 import { Card, EmptyState, ErrorNote, Pager, Pill, Select, Skeleton, Table, Td, Th, cx, inputCls, useAsync, useDebounced, usePageForKey } from './ui'
 import { fetchPlatformEventsFiltered } from '@/lib/platformAdmin'
@@ -95,7 +95,7 @@ export function EventsTab({ onOpenEvent, refreshKey }: { onOpenEvent: (eventId: 
                       <Pill tone={e.is_active ? 'good' : 'critical'}>{e.is_active ? 'Abiertas' : 'Pausadas'}</Pill>
                     </Td>
                     <Td muted className="whitespace-nowrap">
-                      {e.starts_at ? fmtDay(e.starts_at.slice(0, 10)) : '—'}
+                      {fmtEventDay(e)}
                     </Td>
                     <Td muted className="max-w-[200px] truncate">
                       {e.organizer?.email ?? '—'}

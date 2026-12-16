@@ -1,9 +1,11 @@
+import { parseApiDate } from '@/lib/dateTime'
+
 /** Zona fija para que el render del servidor y del navegador coincidan (precios en ARS). */
 const EVENT_TIME_ZONE = 'America/Argentina/Buenos_Aires'
 
 function parse(iso: string): Date | null {
   if (!iso) return null
-  const date = new Date(iso)
+  const date = parseApiDate(iso)
   return Number.isNaN(date.getTime()) ? null : date
 }
 
