@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils'
 const PAGE_SIZE = 50
 /** Con varias puertas a la vez, la lista se pone al día sola. */
 const REFRESH_MS = 10_000
+const DOUBLE_TAP_MS = 400
 
 function enteredAt(iso: string | null): string {
   const d = iso ? new Date(iso) : null
@@ -43,7 +44,7 @@ function fieldValue(a: DoorAttendee, f: FormField): unknown {
   return a.answers[f.key]
 }
 
-/** Lista de asistencia de la puerta (eventos sin QR): se busca por nombre, apellido o DNI, se ven todos los datos de cada
+/** Lista de asistencia de la puerta (eventos sin QR): se busca por nombre, DNI u otro dato de la persona, se ven todos los datos de cada
  * persona (los del formulario y las columnas importadas) y se registra el ingreso. La lista vive en memoria
  * (`lib/doorRoster`): buscar no usa la red y el ingreso se ve al instante. */
 export function DoorListView() {
@@ -76,8 +77,13 @@ export function DoorListView() {
     inputRef.current?.focus()
   }, [])
 
+  const lastMark = useRef(0)
   const onMark = useCallback(
     (id: string, entered: boolean) => {
+      // Un doble toque: al primero el botón ya cambió (o subió la persona siguiente) y el segundo haría otra cosa.
+      const now = Date.now()
+      if (now - lastMark.current < DOUBLE_TAP_MS) return
+      lastMark.current = now
       void roster.mark(id, entered)
       // Listo para buscar al siguiente.
       if (entered && inputRef.current?.value) {
@@ -129,11 +135,14 @@ export function DoorListView() {
             setQ(e.target.value)
             setPage(1)
           }}
-          placeholder="Nombre, apellido o DNI"
-          aria-label="Buscar por nombre, apellido o DNI"
+          placeholder="Nombre, DNI o representante"
+          aria-label="Buscar por nombre, DNI, representante u otro dato"
           autoComplete="off"
           enterKeyHint="search"
-          className="w-full rounded-2xl border border-gray-200 bg-white py-3 pl-12 pr-24 text-[17px] sm:py-4 sm:text-[20px] font-medium tracking-wide text-gray-900 shadow-card outline-none placeholder:font-normal placeholder:text-gray-400 focus:border-gray-900 focus:ring-4 focus:ring-gray-900/5"
+          className={cn(
+            'w-full rounded-2xl border border-gray-200 bg-white py-3 pl-12 text-[17px] sm:py-4 sm:text-[20px] font-medium tracking-wide text-gray-900 shadow-card outline-none placeholder:font-normal placeholder:text-gray-400 focus:border-gray-900 focus:ring-4 focus:ring-gray-900/5',
+            q ? 'pr-24' : 'pr-4',
+          )}
         />
         {q && (
           <button
@@ -239,7 +248,7 @@ export function DoorListView() {
             <UserX size={26} className="shrink-0" aria-hidden />
             <div>
               <p className="text-[17px] font-medium">No está en la lista</p>
-              <p className="text-[13px]">No hay nadie con “{query}”. Probá solo con el apellido, la empresa o el DNI.</p>
+              <p className="text-[13px]">No hay nadie con “{query}”. Probá solo con el apellido, el representante o el DNI.</p>
             </div>
           </div>
         ) : (
@@ -286,7 +295,7 @@ const AttendeeCard = memo(function AttendeeCard({
   // Los datos que no completó no ocupan lugar.
   const details = fields.map(f => ({ field: f, value: answerText(f, fieldValue(a, f)) })).filter(d => d.value !== '—')
   return (
-    <li className={cn('rounded-2xl border bg-white p-4 shadow-card', a.checked_in ? 'border-emerald-200 bg-emerald-50/40' : 'border-line')}>
+    <li className={cn('relative rounded-2xl border bg-white p-4 shadow-card', a.checked_in ? 'border-emerald-200 bg-emerald-50/40' : 'border-line')}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <p className="break-words text-[16px] font-medium leading-snug text-gray-900">
@@ -298,23 +307,28 @@ const AttendeeCard = memo(function AttendeeCard({
           <button
             type="button"
             onClick={() => onMark(a.id, false)}
-            disabled={saving}
             aria-label={`Deshacer el ingreso de ${fullName(a)}`}
             title="Deshacer el ingreso"
-            className="-mr-1.5 -mt-1.5 flex size-11 shrink-0 items-center justify-center rounded-xl text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:opacity-50"
+            className="-mr-1.5 -mt-1.5 flex size-11 shrink-0 items-center justify-center rounded-xl text-gray-400 touch-manipulation hover:bg-gray-100 hover:text-gray-900 active:bg-gray-200"
           >
             <RotateCcw size={16} aria-hidden />
           </button>
         ) : (
-          <Btn className="h-11 shrink-0 px-4 text-[14px]" onClick={() => onMark(a.id, true)} disabled={saving} aria-label={`Acreditar a ${fullName(a)}`}>
+          <Btn className="h-11 shrink-0 touch-manipulation px-4 text-[14px] active:brightness-90" onClick={() => onMark(a.id, true)} aria-label={`Acreditar a ${fullName(a)}`}>
             Acreditar
           </Btn>
         )}
       </div>
+      {/* Se guarda atrás: solo se avisa si está tardando, sin mover nada. */}
+      {saving && (
+        <span role="status" aria-label="Guardando" title="Guardando" className="door-slow pointer-events-none absolute right-4 top-16 text-gray-400">
+          <Loader2 size={13} className="animate-spin" aria-hidden />
+        </span>
+      )}
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
         {a.checked_in && (
           <p className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100/70 px-2.5 py-1 text-[12.5px] font-medium text-emerald-800">
-            {saving ? <Loader2 size={14} className="animate-spin" aria-label="Guardando" /> : <Check size={14} strokeWidth={2.4} aria-hidden />}
+            <Check size={14} strokeWidth={2.4} aria-hidden />
             {enteredAt(a.checked_in_at)}
           </p>
         )}
@@ -324,9 +338,8 @@ const AttendeeCard = memo(function AttendeeCard({
           aria-pressed={Boolean(a.with_guests)}
           aria-label={`${fullName(a)} viene con invitados`}
           onClick={() => onGuests(a.id, !a.with_guests)}
-          disabled={saving}
           className={cn(
-            'inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium transition-colors',
+            'inline-flex h-10 touch-manipulation items-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium active:scale-[0.97]',
             a.with_guests ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50 hover:text-gray-900',
           )}
         >

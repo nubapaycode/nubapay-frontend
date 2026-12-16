@@ -6,7 +6,7 @@ import { type CSSProperties, useEffect, useMemo, useState } from 'react'
 import { AnimatedCount } from '@/components/organizer/dashboard/AnimatedNumber'
 
 import { useAccreditationEvent } from '@/components/accreditation/AccreditationEventContext'
-import { Btn, ErrorNote, formatDate, inputClass } from '@/components/accreditation/ui'
+import { Btn, ErrorNote, inputClass } from '@/components/accreditation/ui'
 import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeading'
 import { AddAttendeeDrawer } from '@/components/accreditation/AddAttendeeDrawer'
 import { ImportAttendeesDrawer } from '@/components/accreditation/ImportAttendeesDrawer'
@@ -216,7 +216,6 @@ export function AttendeesView() {
                 {tableColumns.map(f => (
                   <th key={f.key} className="max-w-[180px] truncate px-4 py-3">{f.label}</th>
                 ))}
-                <th className="px-4 py-3">Registro</th>
                 <th className="px-4 py-3">Estado</th>
                 <th className="w-10 px-2 py-3" />
               </tr>
@@ -248,7 +247,6 @@ export function AttendeesView() {
                   {tableColumns.map(f => (
                     <td key={f.key} className="max-w-[180px] truncate px-4 py-3 text-gray-700">{answerText(f, a.answers[f.key])}</td>
                   ))}
-                  <td className="whitespace-nowrap px-4 py-3 text-gray-500">{formatDate(a.created_at)}</td>
                   <td className="px-4 py-3">
                     {a.checked_in ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800">

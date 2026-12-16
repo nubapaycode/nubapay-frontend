@@ -80,7 +80,7 @@ it('la tabla no muestra las columnas que nadie tiene cargadas', async () => {
   render(<AttendeesView />)
   await screen.findByText('Ana Paz')
   await waitFor(() =>
-    expect(within(screen.getByRole('table')).getAllByRole('columnheader').map(h => h.textContent).filter(Boolean)).toEqual(['Asistente', 'Menú', 'Registro', 'Estado']),
+    expect(within(screen.getByRole('table')).getAllByRole('columnheader').map(h => h.textContent).filter(Boolean)).toEqual(['Asistente', 'Menú', 'Estado']),
   )
 })
 

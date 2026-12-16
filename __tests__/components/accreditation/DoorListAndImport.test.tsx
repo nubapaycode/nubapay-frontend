@@ -30,19 +30,18 @@ it('busca por DNI y registra el ingreso', async () => {
   let withGuests = false
   const ana = () => ({ id: 'r1', first_name: 'Ana', last_name: 'Gómez', dni: '30123456', organization: 'ACME', email: 'ana@x.com', phone: null, answers: { menu: 'Vegetariano', f_mesa: '12', f_dia: '2026-12-18' }, checked_in: entered, checked_in_at: entered ? new Date().toISOString() : null, with_guests: withGuests })
   mockFetch.mockImplementation(async (url: string, init?: RequestInit) => {
-    if (url.includes('/check-in')) {
-      entered = init?.method === 'POST'
-      return json({ attendee: ana(), counts: { registered: 1, checked_in: entered ? 1 : 0 } })
-    }
-    if (url.includes('/guests')) {
-      withGuests = JSON.parse(String(init?.body)).with_guests
+    if (url.endsWith('/door/marks')) {
+      const mark = JSON.parse(String(init?.body))
+      expect(mark.id).toBe('r1')
+      entered = mark.entered ?? entered
+      withGuests = mark.with_guests ?? withGuests
       return json({ attendee: ana() })
     }
     return json({ attendees: [ana()], fields: FIELDS, cursor: 'c1', next: null, total: 1 })
   })
   const user = userEvent.setup()
   render(<DoorListView />)
-  const input = screen.getByLabelText('Buscar por nombre, apellido o DNI')
+  const input = screen.getByLabelText('Buscar por nombre, DNI, representante u otro dato')
   await screen.findByText('Gómez, Ana')
   await user.type(input, '999')
   expect(await screen.findByText('No está en la lista')).toBeInTheDocument()
@@ -57,11 +56,14 @@ it('busca por DNI y registra el ingreso', async () => {
   // Buscar no usa la red.
   expect(mockFetch).toHaveBeenCalledTimes(1)
   await user.click(await screen.findByRole('button', { name: 'Acreditar a Ana Gómez' }))
-  expect(await screen.findByText(/Ingresó a las/)).toBeInTheDocument()
+  // Un doble toque no deshace lo que se acaba de acreditar.
   await user.click(screen.getByRole('button', { name: 'Deshacer el ingreso de Ana Gómez' }))
+  expect(screen.getByText(/Ingresó a las/)).toBeInTheDocument()
+  const later = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000)
+  await user.click(screen.getByRole('button', { name: 'Deshacer el ingreso de Ana Gómez' }))
+  later.mockRestore()
   expect(await screen.findByRole('button', { name: 'Acreditar a Ana Gómez' })).toBeInTheDocument()
   const guests = screen.getByRole('button', { name: 'Ana Gómez viene con invitados' })
-  await waitFor(() => expect(guests).toBeEnabled())
   expect(guests).toHaveAttribute('aria-pressed', 'false')
   await user.click(guests)
   await waitFor(() => expect(guests).toHaveAttribute('aria-pressed', 'true'))

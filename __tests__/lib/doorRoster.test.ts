@@ -1,10 +1,9 @@
-import { type DoorAttendee, fetchDoorRoster, setDoorCheckIn, setDoorGuests } from '@/lib/accreditation'
+import { type DoorAttendee, fetchDoorRoster, saveDoorMark } from '@/lib/accreditation'
 import { DoorRoster, searchPeople } from '@/lib/doorRoster'
 
-jest.mock('@/lib/accreditation', () => ({ fetchDoorRoster: jest.fn(), setDoorCheckIn: jest.fn(), setDoorGuests: jest.fn() }))
+jest.mock('@/lib/accreditation', () => ({ fetchDoorRoster: jest.fn(), saveDoorMark: jest.fn() }))
 const fetchRoster = fetchDoorRoster as jest.Mock
-const checkIn = setDoorCheckIn as jest.Mock
-const guests = setDoorGuests as jest.Mock
+const save = saveDoorMark as jest.Mock
 
 const person = (id: string, first_name: string, last_name: string, dni: string, extra: Partial<DoorAttendee> = {}): DoorAttendee => ({
   id, first_name, last_name, dni, organization: null, email: null, phone: null, answers: {}, checked_in: false, checked_in_at: null, with_guests: false, ...extra,
@@ -69,12 +68,10 @@ it('baja la lista por tandas y recién al final está completa', async () => {
 it('el ingreso se ve antes de que responda el servidor', async () => {
   const r = await loaded()
   const answer = deferred<unknown>()
-  checkIn.mockReturnValueOnce(answer.promise)
+  save.mockReturnValueOnce(answer.promise)
   const done = r.mark('a', true)
   expect(get(r, 'a').checked_in).toBe(true)
   expect(r.getState().saving.has('a')).toBe(true)
-  void r.mark('a', false)
-  expect(checkIn).toHaveBeenCalledTimes(1)
   answer.resolve({ ok: true, data: { attendee: { ...ANA, checked_in: true, checked_in_at: '2026-12-14T20:00:00Z' } } })
   await done
   expect(get(r, 'a').checked_in_at).toBe('2026-12-14T20:00:00Z')
@@ -83,12 +80,12 @@ it('el ingreso se ve antes de que responda el servidor', async () => {
 
 it('si no se pudo guardar vuelve atrás, avisa y se puede reintentar', async () => {
   const r = await loaded()
-  checkIn.mockResolvedValueOnce({ ok: false, error: 'Sin conexión' })
+  save.mockResolvedValueOnce({ ok: false, error: 'Sin conexión' })
   await r.mark('a', true)
   expect(get(r, 'a').checked_in).toBe(false)
   expect(r.getState().failed).toMatchObject([{ id: 'a', kind: 'check-in', value: true, already: false }])
   // El primer intento sí había llegado: no es un ingreso repetido.
-  checkIn.mockResolvedValueOnce({ ok: false, code: 'already', error: 'Ya había ingresado', attendee: { ...ANA, checked_in: true, checked_in_at: 'x' } })
+  save.mockResolvedValueOnce({ ok: false, code: 'already', error: 'Ya había ingresado', attendee: { ...ANA, checked_in: true, checked_in_at: 'x' } })
   await r.mark('a', true)
   expect(get(r, 'a').checked_in).toBe(true)
   expect(r.getState().failed).toEqual([])
@@ -96,7 +93,7 @@ it('si no se pudo guardar vuelve atrás, avisa y se puede reintentar', async () 
 
 it('si otra puerta se adelantó, avisa y muestra la hora real', async () => {
   const r = await loaded()
-  checkIn.mockResolvedValueOnce({ ok: false, code: 'already', error: 'Ya había ingresado a las 20:15', attendee: { ...ANA, checked_in: true, checked_in_at: '2026-12-14T23:15:00Z' } })
+  save.mockResolvedValueOnce({ ok: false, code: 'already', error: 'Ya había ingresado a las 20:15', attendee: { ...ANA, checked_in: true, checked_in_at: '2026-12-14T23:15:00Z' } })
   await r.mark('a', true)
   expect(get(r, 'a')).toMatchObject({ checked_in: true, checked_in_at: '2026-12-14T23:15:00Z' })
   expect(r.getState().failed).toMatchObject([{ id: 'a', already: true }])
@@ -107,7 +104,7 @@ it('una respuesta vieja no pisa lo que se marcó mientras viajaba', async () => 
   const changes = deferred<unknown>()
   fetchRoster.mockReturnValueOnce(changes.promise)
   const syncing = r.sync()
-  checkIn.mockResolvedValueOnce({ ok: true, data: { attendee: { ...ANA, checked_in: true, checked_in_at: 'x' } } })
+  save.mockResolvedValueOnce({ ok: true, data: { attendee: { ...ANA, checked_in: true, checked_in_at: 'x' } } })
   await r.mark('a', true)
   changes.resolve(page([ANA, { ...BRUNO, checked_in: true }], { total: 3 }))
   await syncing
@@ -136,7 +133,7 @@ it('sin conexión conserva la lista y se recupera sola', async () => {
 it('invitados: se ve al instante, vuelve atrás si falla y se puede reintentar', async () => {
   const r = await loaded()
   const pending = deferred<unknown>()
-  guests.mockReturnValueOnce(pending.promise)
+  save.mockReturnValueOnce(pending.promise)
   const saving = r.setGuests('a', true)
   expect(get(r, 'a').with_guests).toBe(true)
   pending.resolve({ ok: false, error: 'Sin conexión' })
@@ -144,12 +141,67 @@ it('invitados: se ve al instante, vuelve atrás si falla y se puede reintentar',
   expect(get(r, 'a').with_guests).toBe(false)
   expect(r.getState().failed).toMatchObject([{ id: 'a', kind: 'guests', value: true, already: false }])
   // El aviso de los invitados sigue aunque después se acredite a la persona.
-  checkIn.mockResolvedValueOnce({ ok: true, data: { attendee: { ...ANA, checked_in: true } } })
+  save.mockResolvedValueOnce({ ok: true, data: { attendee: { ...ANA, checked_in: true } } })
   await r.mark('a', true)
   expect(r.getState().failed).toHaveLength(1)
-  guests.mockResolvedValueOnce({ ok: true, data: { attendee: { ...ANA, checked_in: true, with_guests: true } } })
+  save.mockResolvedValueOnce({ ok: true, data: { attendee: { ...ANA, checked_in: true, with_guests: true } } })
   await r.setGuests('a', true)
   expect(get(r, 'a')).toMatchObject({ checked_in: true, with_guests: true })
   expect(r.getState().failed).toEqual([])
   expect(r.getState().saving.size).toBe(0)
+})
+
+it('no hay que esperar para volver a tocar: se guarda lo último, en orden', async () => {
+  const r = await loaded()
+  const first = deferred<unknown>()
+  save.mockReturnValueOnce(first.promise)
+  const done = r.mark('a', true)
+  void r.mark('a', false)
+  expect(get(r, 'a').checked_in).toBe(false)
+  expect(save).toHaveBeenCalledTimes(1)
+  save.mockResolvedValueOnce({ ok: true, data: { attendee: { ...ANA } } })
+  first.resolve({ ok: true, data: { attendee: { ...ANA, checked_in: true, checked_in_at: 'x' } } })
+  await done
+  expect(save.mock.calls.map(c => c[2])).toEqual([{ entered: true }, { entered: false }])
+  expect(get(r, 'a')).toMatchObject({ checked_in: false, checked_in_at: null })
+  expect(r.getState().saving.size).toBe(0)
+})
+
+it('tocar y volver a lo mismo mientras se guarda no manda nada de más', async () => {
+  const r = await loaded()
+  const first = deferred<unknown>()
+  save.mockReturnValueOnce(first.promise)
+  const done = r.setGuests('a', true)
+  void r.setGuests('a', false)
+  void r.setGuests('a', true)
+  first.resolve({ ok: true, data: { attendee: { ...ANA, with_guests: true } } })
+  await done
+  expect(save).toHaveBeenCalledTimes(1)
+  expect(get(r, 'a').with_guests).toBe(true)
+})
+
+it('acreditar e invitados a la vez: la respuesta de uno no pisa al otro', async () => {
+  const r = await loaded()
+  const entry = deferred<unknown>()
+  const guests = deferred<unknown>()
+  save.mockReturnValueOnce(entry.promise).mockReturnValueOnce(guests.promise)
+  const a = r.mark('a', true)
+  const b = r.setGuests('a', true)
+  expect(save).toHaveBeenCalledTimes(2)
+  entry.resolve({ ok: true, data: { attendee: { ...ANA, checked_in: true, checked_in_at: 'x', with_guests: false } } })
+  await a
+  expect(get(r, 'a')).toMatchObject({ checked_in: true, with_guests: true })
+  expect(r.getState().saving.has('a')).toBe(true)
+  guests.resolve({ ok: false, error: 'Sin conexión' })
+  await b
+  expect(get(r, 'a')).toMatchObject({ checked_in: true, with_guests: false })
+  expect(r.getState().saving.size).toBe(0)
+})
+
+it('busca por representante u organización, después de los que coinciden por nombre', async () => {
+  const r = await loaded([ANA, BRUNO, { ...LEO, organization: 'Sony', answers: { f_rep: 'Martín Gómez', dias: ['Sábado'], acepta: true } }])
+  expect(names(r, 'martin')).toEqual(['Leo'])
+  expect(names(r, 'gomez')).toEqual(['Ana', 'Leo'])
+  expect(names(r, 'leo sony')).toEqual(['Leo'])
+  expect(names(r, 'nadie')).toEqual([])
 })

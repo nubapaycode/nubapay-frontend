@@ -106,7 +106,7 @@ export type AttendeesPage = {
   pagination: { page: number; page_size: number; total: number; total_pages?: number }
 }
 
-export type Result<T> = { ok: true; data: T } | { ok: false; error: string; field?: string; code?: string; attendee?: DoorAttendee }
+export type Result<T> = { ok: true; data: T } | { ok: false; error: string; field?: string; code?: string; attendee?: DoorMarkResult }
 
 const CONNECTION_ERROR = 'No se pudo conectar con el servidor. Revisá tu conexión.'
 
@@ -117,7 +117,7 @@ async function request<T>(url: string, init: RequestInit, fallbackError: string)
       error?: string
       field?: string
       code?: string
-      attendee?: DoorAttendee
+      attendee?: DoorMarkResult
     } & Record<string, unknown>
     if (!res.ok) return { ok: false, error: body.error ?? fallbackError, field: body.field, code: body.code, attendee: body.attendee }
     return { ok: true, data: body as T }
@@ -289,29 +289,24 @@ function timeoutSignal(ms: number): AbortSignal | undefined {
   return typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(ms) : undefined
 }
 
-/** Registra el ingreso (`entered`) o lo deshace. `code: 'already'` si ya estaba así (`attendee` trae cómo quedó).
- * Con `keepalive` se termina de guardar aunque se cierre la pestaña. */
-export async function setDoorCheckIn(
+/** Lo que puede cambiar en la puerta; es todo lo que responde el servidor al marcar. */
+export type DoorMarkResult = Pick<DoorAttendee, 'id' | 'checked_in' | 'checked_in_at' | 'with_guests'>
+
+/** Registra el ingreso o lo deshace (`entered`), o si viene con invitados (solo informativo). `code: 'already'` si el
+ * ingreso ya estaba así (`attendee` trae cómo quedó). Con `keepalive` se termina de guardar aunque se cierre la pestaña. */
+export async function saveDoorMark(
   id: string,
   registrationId: string,
-  entered: boolean,
-): Promise<Result<{ attendee: DoorAttendee; counts: AccreditationCounts }>> {
+  mark: { entered: boolean } | { with_guests: boolean },
+): Promise<Result<{ attendee: DoorMarkResult }>> {
   return request(
-    accreditationPaths.doorCheckIn(id, registrationId),
-    { method: entered ? 'POST' : 'DELETE', headers: authHeadersJson(), keepalive: true, signal: timeoutSignal(15_000) },
-    entered ? 'No se pudo registrar el ingreso' : 'No se pudo deshacer el ingreso',
-  )
-}
-
-/** Marca si la persona viene con invitados (solo informativo). */
-export async function setDoorGuests(id: string, registrationId: string, withGuests: boolean): Promise<Result<{ attendee: DoorAttendee }>> {
-  return request(
-    accreditationPaths.doorGuests(id, registrationId),
+    accreditationPaths.doorMarks(id),
     {
-      method: 'PUT',
+      method: 'POST',
       headers: authHeadersJson(),
-      body: JSON.stringify({ with_guests: withGuests }),
+      body: JSON.stringify({ id: registrationId, ...mark }),
       keepalive: true,
+      priority: 'high',
       signal: timeoutSignal(15_000),
     },
     'No se pudo guardar',

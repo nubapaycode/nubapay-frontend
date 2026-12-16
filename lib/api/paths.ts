@@ -183,10 +183,8 @@ export const accreditationPaths = {
   /** Lista de asistencia de la puerta (eventos sin QR). */
   doorRoster: (id: string, query?: string) =>
     apiUrl(`/accreditation/events/${encodeURIComponent(id)}/door/roster${query ? `?${query}` : ''}`),
-  doorCheckIn: (id: string, registrationId: string) =>
-    apiUrl(`/accreditation/events/${encodeURIComponent(id)}/door/${encodeURIComponent(registrationId)}/check-in`),
-  doorGuests: (id: string, registrationId: string) =>
-    apiUrl(`/accreditation/events/${encodeURIComponent(id)}/door/${encodeURIComponent(registrationId)}/guests`),
+  /** Una sola URL por evento (el id va en el cuerpo): así el navegador no repite el permiso de CORS en cada toque. */
+  doorMarks: (id: string) => apiUrl(`/accreditation/events/${encodeURIComponent(id)}/door/marks`),
 }
 
 /** Nómina de acreditación (empresas, personal, vehículos) y control de acceso por DNI / patente. */

@@ -165,3 +165,11 @@ html {
     scrollbar-color: #000 transparent;
   }
 }
+
+/* Lista de asistencia: la ruedita de "Guardando" aparece recién si el guardado tarda más de 1,5 s. */
+.door-slow {
+  animation: door-slow 200ms ease-out 1.5s both;
+}
+@keyframes door-slow {
+  from { opacity: 0; }
+}
