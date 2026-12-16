@@ -94,7 +94,13 @@ export function DoorListView() {
     [roster],
   )
 
-  const onGuests = useCallback((id: string, withGuests: boolean) => void roster.setGuests(id, withGuests), [roster])
+  const onGuests = useCallback(
+    (id: string, withGuests: boolean) => {
+      // El botón aparece donde estaba "Acreditar": el segundo toque de un doble toque no lo marca.
+      if (Date.now() - lastMark.current >= DOUBLE_TAP_MS) void roster.setGuests(id, withGuests)
+    },
+    [roster],
+  )
 
   const query = q.trim()
   // Al buscar a alguien se mira en toda la lista: si ya entró, tiene que aparecer igual.
@@ -304,14 +310,19 @@ const AttendeeCard = memo(function AttendeeCard({
           {a.dni && <p className="mt-0.5 text-[14px] tabular-nums text-gray-600">DNI {formatDocument(a.dni)}</p>}
         </div>
         {a.checked_in ? (
+          // Ocupa el lugar de "Acreditar". Solo informativo: no cambia el cupo ni el porcentaje de asistencia.
           <button
             type="button"
-            onClick={() => onMark(a.id, false)}
-            aria-label={`Deshacer el ingreso de ${fullName(a)}`}
-            title="Deshacer el ingreso"
-            className="-mr-1.5 -mt-1.5 flex size-11 shrink-0 items-center justify-center rounded-xl text-gray-400 touch-manipulation hover:bg-gray-100 hover:text-gray-900 active:bg-gray-200"
+            aria-pressed={Boolean(a.with_guests)}
+            aria-label={`${fullName(a)} viene con invitados`}
+            onClick={() => onGuests(a.id, !a.with_guests)}
+            className={cn(
+              'inline-flex h-11 shrink-0 touch-manipulation items-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium active:scale-[0.97]',
+              a.with_guests ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50 hover:text-gray-900',
+            )}
           >
-            <RotateCcw size={16} aria-hidden />
+            {a.with_guests ? <Check size={15} strokeWidth={2.4} aria-hidden /> : <Users size={15} aria-hidden />}
+            Con invitados
           </button>
         ) : (
           <Btn className="h-11 shrink-0 touch-manipulation px-4 text-[14px] active:brightness-90" onClick={() => onMark(a.id, true)} aria-label={`Acreditar a ${fullName(a)}`}>
@@ -321,32 +332,26 @@ const AttendeeCard = memo(function AttendeeCard({
       </div>
       {/* Se guarda atrás: solo se avisa si está tardando, sin mover nada. */}
       {saving && (
-        <span role="status" aria-label="Guardando" title="Guardando" className="door-slow pointer-events-none absolute right-4 top-16 text-gray-400">
+        <span role="status" aria-label="Guardando" title="Guardando" className="door-slow pointer-events-none absolute right-4 top-[68px] text-gray-400">
           <Loader2 size={13} className="animate-spin" aria-hidden />
         </span>
       )}
-      <div className="mt-2.5 flex flex-wrap items-center gap-2">
-        {a.checked_in && (
+      {a.checked_in && (
+        <div className="mt-1.5 flex items-center gap-1">
           <p className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100/70 px-2.5 py-1 text-[12.5px] font-medium text-emerald-800">
             <Check size={14} strokeWidth={2.4} aria-hidden />
             {enteredAt(a.checked_in_at)}
           </p>
-        )}
-        {/* Solo informativo: no cambia el cupo ni el porcentaje de asistencia. */}
-        <button
-          type="button"
-          aria-pressed={Boolean(a.with_guests)}
-          aria-label={`${fullName(a)} viene con invitados`}
-          onClick={() => onGuests(a.id, !a.with_guests)}
-          className={cn(
-            'inline-flex h-10 touch-manipulation items-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium active:scale-[0.97]',
-            a.with_guests ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50 hover:text-gray-900',
-          )}
-        >
-          {a.with_guests ? <Check size={15} strokeWidth={2.4} aria-hidden /> : <Users size={15} aria-hidden />}
-          Con invitados
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={() => onMark(a.id, false)}
+            aria-label={`Deshacer el ingreso de ${fullName(a)}`}
+            className="inline-flex h-10 touch-manipulation items-center gap-1.5 rounded-xl px-2.5 text-[12.5px] font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-900 active:bg-gray-200"
+          >
+            <RotateCcw size={14} aria-hidden /> Deshacer
+          </button>
+        </div>
+      )}
       {details.length > 0 && (
         <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-gray-100 pt-3 sm:grid-cols-[repeat(auto-fill,minmax(180px,1fr))]">
           {details.map(({ field, value }) => (

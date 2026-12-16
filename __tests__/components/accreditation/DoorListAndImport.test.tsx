@@ -55,19 +55,25 @@ it('busca por DNI y registra el ingreso', async () => {
   expect(screen.queryByText('Celular')).not.toBeInTheDocument()
   // Buscar no usa la red.
   expect(mockFetch).toHaveBeenCalledTimes(1)
+  // "Con invitados" aparece recién al acreditar.
+  const guestsName = 'Ana Gómez viene con invitados'
+  expect(screen.queryByRole('button', { name: guestsName })).not.toBeInTheDocument()
   await user.click(await screen.findByRole('button', { name: 'Acreditar a Ana Gómez' }))
-  // Un doble toque no deshace lo que se acaba de acreditar.
+  expect(await screen.findByText(/Ingresó a las/)).toBeInTheDocument()
+  const guests = screen.getByRole('button', { name: guestsName })
+  // Un doble toque ni marca invitados ni deshace lo que se acaba de acreditar.
+  await user.click(guests)
+  expect(guests).toHaveAttribute('aria-pressed', 'false')
   await user.click(screen.getByRole('button', { name: 'Deshacer el ingreso de Ana Gómez' }))
   expect(screen.getByText(/Ingresó a las/)).toBeInTheDocument()
   const later = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000)
+  await user.click(guests)
+  expect(guests).toHaveAttribute('aria-pressed', 'true')
+  await waitFor(() => expect(withGuests).toBe(true))
   await user.click(screen.getByRole('button', { name: 'Deshacer el ingreso de Ana Gómez' }))
   later.mockRestore()
   expect(await screen.findByRole('button', { name: 'Acreditar a Ana Gómez' })).toBeInTheDocument()
-  const guests = screen.getByRole('button', { name: 'Ana Gómez viene con invitados' })
-  expect(guests).toHaveAttribute('aria-pressed', 'false')
-  await user.click(guests)
-  await waitFor(() => expect(guests).toHaveAttribute('aria-pressed', 'true'))
-  await waitFor(() => expect(withGuests).toBe(true))
+  expect(screen.queryByRole('button', { name: guestsName })).not.toBeInTheDocument()
 })
 
 it('importar: muestra qué va a pasar y recién guarda al confirmar', async () => {
