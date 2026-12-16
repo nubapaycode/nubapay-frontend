@@ -8,6 +8,7 @@ import { formatDate } from '@/components/accreditation/ui'
 import { DetailSheet, SheetRow, SheetSection } from '@/components/organizer/DetailSheet'
 import { FaceAvatar } from '@/components/ui/FaceAvatar'
 import { type Attendee, type FormField, answerText, deleteAttendee, downloadAccreditationPdf, formatDocument, fullName, resendAttendeeQr } from '@/lib/accreditation'
+import { representativeFields, representativesOf } from '@/lib/representatives'
 import { cn } from '@/lib/utils'
 
 /** Link de WhatsApp a partir del celular (solo dígitos). */
@@ -53,6 +54,7 @@ export function AttendeeDetailSheet({
   const name = fullName(a)
   const custom = fields.filter(f => !f.builtin)
   const wa = whatsappHref(a.phone)
+  const enteredBy = a.entered_by ?? []
 
   const resend = async () => {
     setBusy('resend')
@@ -104,7 +106,7 @@ export function AttendeeDetailSheet({
         <header className="flex items-center gap-3">
           <FaceAvatar seed={name} size={44} />
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-[19px] font-medium leading-tight tracking-tight text-gray-900">{name}</h2>
+            <h2 className="break-words text-[19px] font-medium leading-tight tracking-tight text-gray-900">{name}</h2>
             <p className="truncate text-[12.5px] text-gray-500">{a.organization || a.email || formatDocument(a.dni)}</p>
           </div>
           {a.order_number != null && <span className="shrink-0 self-start text-[12px] tabular-nums text-gray-400">Nº {a.order_number}</span>}
@@ -139,9 +141,6 @@ export function AttendeeDetailSheet({
                   ? 'Todavía no registraron su ingreso'
                   : 'Todavía no escanearon su QR'}
             </p>
-            {a.checked_in && Boolean(a.entered_by?.length) && (
-              <p className="mt-0.5 break-words text-[12px] text-gray-700">Entró en su lugar: {a.entered_by?.join(', ')}</p>
-            )}
           </div>
           {a.whatsapp && (
             <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-gray-600 ring-1 ring-gray-200">
@@ -177,6 +176,18 @@ export function AttendeeDetailSheet({
           >
             {note.text}
           </p>
+        )}
+
+        {/* Lo que se marcó en la lista de asistencia al acreditar */}
+        {event.no_qr && a.checked_in && (
+          <SheetSection title="Ingreso">
+            <div className="divide-y divide-gray-100 rounded-xl border border-line">
+              {a.with_guests !== undefined && <SheetRow label="Vino con invitados" value={a.with_guests ? 'Sí' : 'No'} />}
+              {representativesOf(a, representativeFields(fields)).length > 0 && (
+                <SheetRow label="Entró en su lugar" value={enteredBy.join(', ') || 'Nadie marcado'} />
+              )}
+            </div>
+          </SheetSection>
         )}
 
         <SheetSection title="Contacto">

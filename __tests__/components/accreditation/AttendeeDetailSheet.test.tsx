@@ -4,8 +4,9 @@ import userEvent from '@testing-library/user-event'
 import { AttendeeDetailSheet } from '@/components/accreditation/AttendeeDetailSheet'
 import { deleteAttendee, resendAttendeeQr, type Attendee, type FormField } from '@/lib/accreditation'
 
+const mockEvent = { id: 'ev', name: 'Congreso', starts_at: null, config: {}, no_qr: false }
 jest.mock('@/components/accreditation/AccreditationEventContext', () => ({
-  useAccreditationEvent: () => ({ event: { id: 'ev', name: 'Congreso', starts_at: null, config: {} } }),
+  useAccreditationEvent: () => ({ event: mockEvent }),
 }))
 jest.mock('@/lib/accreditation', () => ({
   ...jest.requireActual('@/lib/accreditation'),
@@ -34,7 +35,22 @@ const attendee: Attendee = {
 const fields = [{ key: 'cargo', label: 'Cargo', type: 'text', builtin: false }] as unknown as FormField[]
 
 describe('AttendeeDetailSheet', () => {
-  beforeEach(() => jest.clearAllMocks())
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockEvent.no_qr = false
+  })
+
+  it('en un evento sin QR dice si vino con invitados y quién entró en su lugar', () => {
+    mockEvent.no_qr = true
+    const props = { fields, eventId: 'ev', onClose: jest.fn(), onRemoved: jest.fn() }
+    const { rerender } = render(<AttendeeDetailSheet {...props} attendee={{ ...attendee, with_guests: true, entered_by: ['Leo Ruiz', 'Eva Paz'] }} />)
+    expect(screen.getByText('Vino con invitados')).toBeInTheDocument()
+    expect(screen.getByText('Sí')).toBeInTheDocument()
+    expect(screen.getByText('Leo Ruiz, Eva Paz')).toBeInTheDocument()
+    rerender(<AttendeeDetailSheet {...props} attendee={{ ...attendee, checked_in: false, with_guests: true, entered_by: ['Leo Ruiz'] }} />)
+    expect(screen.queryByText('Vino con invitados')).not.toBeInTheDocument()
+    expect(screen.queryByText('Leo Ruiz')).not.toBeInTheDocument()
+  })
 
   it('muestra el estado, el contacto y las respuestas del formulario', () => {
     render(<AttendeeDetailSheet attendee={attendee} fields={fields} eventId="ev" onClose={jest.fn()} onRemoved={jest.fn()} />)

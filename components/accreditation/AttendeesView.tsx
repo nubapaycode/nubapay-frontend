@@ -206,18 +206,19 @@ export function AttendeesView() {
       <ErrorNote>{error}</ErrorNote>
 
       <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-card">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left text-[13px]">
+        {/* En celular entran solo nombre y estado; el resto se ve al tocar la fila. */}
+        <div className="md:overflow-x-auto">
+          <table className="w-full table-fixed text-left text-[13px] md:min-w-[720px] md:table-auto">
             <thead className="border-b border-gray-100 text-[12px] font-medium text-gray-500">
               <tr>
                 <th className="px-4 py-3">Asistente</th>
-                {showDniColumn && <th className="px-4 py-3">DNI</th>}
-                {showOrganization && <th className="px-4 py-3">Organización</th>}
+                {showDniColumn && <th className="hidden px-4 py-3 md:table-cell">DNI</th>}
+                {showOrganization && <th className="hidden px-4 py-3 md:table-cell">Organización</th>}
                 {tableColumns.map(f => (
-                  <th key={f.key} className="max-w-[180px] truncate px-4 py-3">{f.label}</th>
+                  <th key={f.key} className="hidden max-w-[180px] truncate px-4 py-3 md:table-cell">{f.label}</th>
                 ))}
-                <th className="px-4 py-3">Estado</th>
-                <th className="w-10 px-2 py-3" />
+                <th className="w-[106px] px-2 py-3 md:w-auto md:px-4">Estado</th>
+                <th className="w-12 px-2 py-3" />
               </tr>
             </thead>
             <tbody>
@@ -235,29 +236,38 @@ export function AttendeesView() {
                   <td className="relative px-4 py-3">
                     {selected?.id === a.id && <span className="absolute inset-y-0 left-0 w-0.5 bg-gray-900" aria-hidden />}
                     <div className="flex min-w-0 items-center gap-3">
-                      <FaceAvatar seed={a.email || fullName(a)} size={32} />
+                      <span className="hidden shrink-0 md:block">
+                        <FaceAvatar seed={a.email || fullName(a)} size={32} />
+                      </span>
                       <div className="min-w-0">
-                        <p className="truncate font-medium text-gray-900">{fullName(a)}</p>
-                        <p className="truncate text-[12px] text-gray-500">{a.email ?? 'Sin email'}</p>
+                        <p className="line-clamp-2 break-words font-medium text-gray-900 md:line-clamp-none md:truncate">{fullName(a)}</p>
+                        <p className="hidden truncate text-[12px] text-gray-500 md:block">{a.email ?? 'Sin email'}</p>
                       </div>
                     </div>
                   </td>
-                  {showDniColumn && <td className="whitespace-nowrap px-4 py-3 tabular-nums text-gray-700">{formatDocument(a.dni) || '—'}</td>}
-                  {showOrganization && <td className="px-4 py-3 text-gray-700">{a.organization || '—'}</td>}
+                  {showDniColumn && <td className="hidden whitespace-nowrap px-4 py-3 tabular-nums text-gray-700 md:table-cell">{formatDocument(a.dni) || '—'}</td>}
+                  {showOrganization && <td className="hidden px-4 py-3 text-gray-700 md:table-cell">{a.organization || '—'}</td>}
                   {tableColumns.map(f => (
-                    <td key={f.key} className="max-w-[180px] truncate px-4 py-3 text-gray-700">{answerText(f, a.answers[f.key])}</td>
+                    <td key={f.key} className="hidden max-w-[180px] truncate px-4 py-3 text-gray-700 md:table-cell">{answerText(f, a.answers[f.key])}</td>
                   ))}
-                  <td className="px-4 py-3">
+                  <td className="px-2 py-3 md:px-4">
                     {a.checked_in ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
                         <Check size={12} aria-hidden /> Acreditado
                       </span>
                     ) : (
-                      <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600">Sin acreditar</span>
+                      <span className="whitespace-nowrap rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600">Sin acreditar</span>
                     )}
                   </td>
-                  <td className="px-2 py-3 text-gray-400">
-                    <ChevronRight size={15} aria-hidden />
+                  <td className="px-2 py-3">
+                    {/* El clic sube a la fila; el botón deja abrir el detalle con teclado o lector de pantalla. */}
+                    <button
+                      type="button"
+                      aria-label={`Ver datos de ${fullName(a)}`}
+                      className="flex size-8 items-center justify-center rounded-full bg-gray-100 text-gray-600 md:bg-transparent md:text-gray-400"
+                    >
+                      <ChevronRight size={16} aria-hidden />
+                    </button>
                   </td>
                 </tr>
               ))}

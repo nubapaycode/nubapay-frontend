@@ -93,7 +93,8 @@ export type Attendee = {
   whatsapp: boolean
   checked_in: boolean
   checked_in_at: string | null
-  /** Representantes que entraron en su lugar. */
+  /** Vino con invitados y qué representantes entraron en su lugar (se marcan en la lista de asistencia). */
+  with_guests?: boolean
   entered_by?: string[]
   cancelled: boolean
   created_at: string | null

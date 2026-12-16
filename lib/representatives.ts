@@ -25,7 +25,7 @@ function splitNames(text: string): string[] {
 }
 
 /** Los representantes de una persona, sin repetir. Los ya elegidos siguen aunque cambie la columna. */
-export function representativesOf(a: DoorAttendee, fields: FormField[]): string[] {
+export function representativesOf(a: Pick<DoorAttendee, 'answers'> & Partial<Pick<DoorAttendee, 'entered_by'>>, fields: FormField[]): string[] {
   const names = new Map<string, string>()
   for (const f of fields) {
     const value = a.answers[f.key]

@@ -84,6 +84,13 @@ it('la tabla no muestra las columnas que nadie tiene cargadas', async () => {
   )
 })
 
+it('la flecha de la fila abre el detalle con todos los datos', async () => {
+  mockFetch.mockResolvedValue(json({ attendees: [ANA], counts: mockEvent.counts, fields: FIELDS, filled_fields: ['menu'], pagination: { page: 1, page_size: 50, total: 1 } }))
+  render(<AttendeesView />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Ver datos de Ana Paz' }))
+  expect(await screen.findByRole('dialog', { name: 'Asistente Ana Paz' })).toBeInTheDocument()
+})
+
 it('una empresa se agrega sin apellido', async () => {
   mockFetch.mockResolvedValue(json({ attendee: { ...ANA, first_name: 'Banco Macro', last_name: '' } }))
   const user = userEvent.setup()
