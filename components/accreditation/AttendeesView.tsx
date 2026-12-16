@@ -1,7 +1,7 @@
 'use client'
 
 import { Check, ChevronRight, Download, FileUp, Search, UserPlus, X } from 'lucide-react'
-import { type CSSProperties, useEffect, useMemo, useState } from 'react'
+import { type CSSProperties, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 
 import { AnimatedCount } from '@/components/organizer/dashboard/AnimatedNumber'
 
@@ -21,6 +21,7 @@ import {
   formatDocument,
   fullName,
 } from '@/lib/accreditation'
+import { attendeeListFor, filterAttendees } from '@/lib/attendeeList'
 import { FilterMenu } from '@/components/organizer/orders/FilterMenu'
 import { FaceAvatar } from '@/components/ui/FaceAvatar'
 import { PaginationBar } from '@/components/ui/PaginationBar'
@@ -28,6 +29,10 @@ import { cn } from '@/lib/utils'
 import { SkeletonRegion, TableSkeleton } from '@/components/organizer/skeletons'
 
 const PAGE_SIZE = 50
+/** Cada cuánto se actualiza la lista con la pantalla abierta; si es larga, menos seguido (baja entera). */
+const MAX_AGE_MS = 30_000
+const MAX_AGE_LONG_MS = 180_000
+const LONG_LIST = 500
 type StatusFilter = '' | 'checked_in' | 'pending'
 
 
@@ -39,31 +44,60 @@ export function AttendeesView() {
   const [status, setStatus] = useState<StatusFilter>('')
   const [answerFilters, setAnswerFilters] = useState<Record<string, string>>({})
   const [page, setPage] = useState(1)
-  const [data, setData] = useState<AttendeesPage | null>(null)
+  const [searched, setSearched] = useState<{ key: string; data: AttendeesPage } | null>(null)
   const [error, setError] = useState('')
   const [selected, setSelected] = useState<Attendee | null>(null)
   const [exporting, setExporting] = useState(false)
   const [importing, setImporting] = useState(false)
   const [adding, setAdding] = useState(false)
-  const [reloadTick, setReloadTick] = useState(0)
+  const list = useMemo(() => attendeeListFor(event.id), [event.id])
+  const { page: loaded, complete, error: loadError } = useSyncExternalStore(list.subscribe, list.getState, list.getState)
 
+  // Solo importa si busca el servidor (todavía no está la lista entera): espera a que se deje de escribir.
   useEffect(() => {
-    const t = setTimeout(() => {
-      setDebouncedQ(q.trim())
-      setPage(1)
-    }, 300)
+    const t = setTimeout(() => setDebouncedQ(q.trim()), 250)
     return () => clearTimeout(t)
   }, [q])
 
+  // Al entrar se muestra lo que ya había y se actualiza atrás; también al volver a la pestaña y cada tanto.
+  useEffect(() => {
+    void list.refresh(5_000)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        const total = list.getState().page?.pagination.total ?? 0
+        void list.refresh(total > LONG_LIST ? MAX_AGE_LONG_MS : MAX_AGE_MS)
+      }
+    }
+    const timer = setInterval(onVisible, MAX_AGE_MS)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [list])
+
+  const searchText = complete ? q.trim() : debouncedQ
   const query = useMemo(() => {
     const p = new URLSearchParams()
-    if (debouncedQ) p.set('q', debouncedQ)
+    if (searchText) p.set('q', searchText)
     if (status) p.set('status', status)
     for (const [k, v] of Object.entries(answerFilters)) if (v) p.set(`f.${k}`, v)
     return p
-  }, [debouncedQ, status, answerFilters])
+  }, [searchText, status, answerFilters])
 
+  const filtered = query.size > 0
+  const localRows = useMemo(() => {
+    if (!loaded || (filtered && !complete)) return null
+    return filtered ? filterAttendees(loaded.attendees, loaded.fields, { q: searchText, status, answers: answerFilters }) : loaded.attendees
+  }, [loaded, complete, filtered, searchText, status, answerFilters])
+  const localTotal = filtered ? (localRows?.length ?? 0) : (loaded?.pagination.total ?? 0)
+  const local = localRows && Math.min(page * PAGE_SIZE, localTotal) <= localRows.length
+
+  // Lo que todavía no está en el dispositivo lo busca el servidor.
+  const needsServer = Boolean(loaded) && !local
+  const serverKey = `${query}&page=${page}`
   useEffect(() => {
+    if (!needsServer) return
     let cancelled = false
     const p = new URLSearchParams(query)
     p.set('page', String(page))
@@ -71,14 +105,34 @@ export function AttendeesView() {
     void fetchAttendees(event.id, p).then(r => {
       if (cancelled) return
       if (r.ok) {
-        setData(r.data)
+        setSearched({ key: serverKey, data: r.data })
         setError('')
       } else setError(r.error)
     })
     return () => {
       cancelled = true
     }
-  }, [event.id, query, page, reloadTick])
+  }, [event.id, query, page, needsServer, serverKey, loaded])
+
+  // Mientras responde el servidor queda lo anterior a la vista, más claro.
+  const waiting = needsServer && searched?.key !== serverKey
+  const data = loaded ?? searched?.data
+  const total = local ? localTotal : (searched?.data.pagination.total ?? loaded?.pagination.total ?? 0)
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  // Si al actualizar quedó menos gente, la última página puede ya no existir.
+  const shownPage = Math.min(page, totalPages)
+  const attendees = local
+    ? localRows.slice((shownPage - 1) * PAGE_SIZE, shownPage * PAGE_SIZE)
+    : (searched?.data.attendees ?? loaded?.attendees.slice(0, PAGE_SIZE) ?? [])
+
+  // Las filas entran animadas solo al abrir: al buscar o pasar de página aparecen ya.
+  const [settled, setSettled] = useState(false)
+  const hasLoaded = Boolean(loaded)
+  useEffect(() => {
+    if (!hasLoaded) return
+    const t = setTimeout(() => setSettled(true), 700)
+    return () => clearTimeout(t)
+  }, [hasLoaded])
 
   const changeStatus = (s: StatusFilter) => {
     setStatus(s)
@@ -101,8 +155,6 @@ export function AttendeesView() {
   // Las columnas importadas se ven siempre; del formulario van las primeras (todas están en el detalle).
   const tableColumns = [...visibleCustom.filter(f => !f.list_only).slice(0, showDniColumn ? 2 : 3), ...visibleCustom.filter(f => f.list_only)]
   const counts = data?.counts ?? event.counts
-  const total = data?.pagination.total ?? 0
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   const activeFilters = Object.values(answerFilters).filter(Boolean).length + (status ? 1 : 0)
 
   const exportCsv = async () => {
@@ -139,7 +191,7 @@ export function AttendeesView() {
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
         <div className="relative min-w-0 flex-1">
           <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden />
-          <input className={cn(inputClass, 'pl-10')} value={q} onChange={e => setQ(e.target.value)} placeholder={showDni ? 'Buscar por nombre, DNI, email, organización o Nº' : 'Buscar por nombre, email, organización, celular o Nº'} aria-label="Buscar asistentes" />
+          <input className={cn(inputClass, 'pl-10')} value={q} onChange={e => { setQ(e.target.value); setPage(1) }} placeholder={showDni ? 'Buscar por nombre, DNI, email, organización o Nº' : 'Buscar por nombre, email, organización, celular o Nº'} aria-label="Buscar asistentes" />
         </div>
         <div className="flex shrink-0 flex-wrap gap-1.5">
           {(
@@ -203,7 +255,7 @@ export function AttendeesView() {
         </div>
       )}
 
-      <ErrorNote>{error}</ErrorNote>
+      <ErrorNote>{error || loadError}</ErrorNote>
 
       <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-card">
         {/* En celular entran solo nombre y estado; el resto se ve al tocar la fila. */}
@@ -221,16 +273,17 @@ export function AttendeesView() {
                 <th className="w-12 px-2 py-3" />
               </tr>
             </thead>
-            <tbody>
-              {data?.attendees.map((a, i) => (
+            <tbody aria-busy={waiting || undefined} className={cn(waiting && 'opacity-50 transition-opacity')}>
+              {attendees.map((a, i) => (
                 <tr
                   key={a.id}
-                  style={{ animationDelay: `${Math.min(i, 12) * 25}ms` }}
+                  style={settled ? undefined : { animationDelay: `${Math.min(i, 12) * 25}ms` }}
                   onClick={() => setSelected(a)}
                   aria-current={selected?.id === a.id || undefined}
                   className={cn(
-                    'nb-row cursor-pointer border-b border-gray-100 transition-colors last:border-0',
+                    'cursor-pointer border-b border-gray-100 transition-colors last:border-0',
                     selected?.id === a.id ? 'bg-gray-50' : 'hover:bg-gray-50',
+                    !settled && 'nb-row',
                   )}
                 >
                   <td className="relative px-4 py-3">
@@ -241,6 +294,11 @@ export function AttendeesView() {
                       </span>
                       <div className="min-w-0">
                         <p className="line-clamp-2 break-words font-medium text-gray-900 md:line-clamp-none md:truncate">{fullName(a)}</p>
+                        {a.checked_in && Boolean(a.entered_by?.length) && (
+                          <p className="mt-0.5 break-words text-[12px] leading-snug text-gray-700">
+                            <span className="text-gray-500">Entró en su lugar:</span> {a.entered_by?.join(', ')}
+                          </p>
+                        )}
                         <p className="hidden truncate text-[12px] text-gray-500 md:block">{a.email ?? 'Sin email'}</p>
                       </div>
                     </div>
@@ -274,7 +332,7 @@ export function AttendeesView() {
             </tbody>
           </table>
         </div>
-        {!data && !error && (
+        {!data && !error && !loadError && (
           <SkeletonRegion label="Cargando asistentes">
             <TableSkeleton
               bare
@@ -290,9 +348,9 @@ export function AttendeesView() {
             />
           </SkeletonRegion>
         )}
-        {data && data.attendees.length === 0 && (
+        {data && attendees.length === 0 && (
           <p className="px-4 py-12 text-center text-[13px] text-gray-500">
-            {debouncedQ || activeFilters ? 'Nadie coincide con la búsqueda.' : event.no_qr ? 'Todavía no hay nadie. Compartí el link del formulario, importá tu lista desde un Excel o agregá a alguien a mano.' : 'Todavía no se registró nadie. Compartí el link del formulario o agregá a alguien a mano.'}
+            {filtered ? 'Nadie coincide con la búsqueda.' : event.no_qr ? 'Todavía no hay nadie. Compartí el link del formulario, importá tu lista desde un Excel o agregá a alguien a mano.' : 'Todavía no se registró nadie. Compartí el link del formulario o agregá a alguien a mano.'}
           </p>
         )}
       </div>
@@ -300,7 +358,7 @@ export function AttendeesView() {
       {totalPages > 1 && (
         <div className="mt-4 flex flex-col items-center justify-between gap-2 sm:flex-row">
           <span className="text-[12.5px] text-gray-500 tabular-nums">{total} asistentes</span>
-          <PaginationBar page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
+          <PaginationBar page={shownPage} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
         </div>
       )}
 
@@ -309,7 +367,7 @@ export function AttendeesView() {
         onClose={() => setAdding(false)}
         onAdded={() => {
           setPage(1)
-          setReloadTick(t => t + 1)
+          void list.reload()
           void reload()
         }}
       />
@@ -319,25 +377,25 @@ export function AttendeesView() {
         onClose={() => setImporting(false)}
         onImported={() => {
           setPage(1)
-          setReloadTick(t => t + 1)
+          void list.reload()
           void reload()
         }}
       />
 
       {selected && (() => {
-        const list = data?.attendees ?? []
-        const i = list.findIndex(x => x.id === selected.id)
+        const i = attendees.findIndex(x => x.id === selected.id)
         return (
           <AttendeeDetailSheet
             attendee={selected}
             fields={fields}
             eventId={event.id}
             onClose={() => setSelected(null)}
-            onPrev={i > 0 ? () => setSelected(list[i - 1]) : undefined}
-            onNext={i >= 0 && i < list.length - 1 ? () => setSelected(list[i + 1]) : undefined}
+            onPrev={i > 0 ? () => setSelected(attendees[i - 1]) : undefined}
+            onNext={i >= 0 && i < attendees.length - 1 ? () => setSelected(attendees[i + 1]) : undefined}
             onRemoved={() => {
+              list.remove(selected.id)
               setSelected(null)
-              setReloadTick(t => t + 1)
+              void list.reload()
             }}
           />
         )

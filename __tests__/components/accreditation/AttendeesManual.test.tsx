@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 
 import { AddAttendeeDrawer } from '@/components/accreditation/AddAttendeeDrawer'
 import { AttendeesView } from '@/components/accreditation/AttendeesView'
+import { resetAttendeeLists } from '@/lib/attendeeList'
 import { browserFetch } from '@/lib/browserFetch'
 
 const FIELDS = [
@@ -28,6 +29,7 @@ const json = (body: unknown, ok = true) => ({ ok, json: async () => body })
 const ANA = { id: 'r1', order_id: 'o1', first_name: 'Ana', last_name: 'Paz', organization: null, dni: null, email: null, phone: null, answers: { menu: 'Clásico' }, checked_in: false, created_at: null }
 
 beforeEach(() => {
+  resetAttendeeLists()
   mockFetch.mockReset()
   mockEvent.config.fields = FIELDS
   window.matchMedia = jest.fn().mockReturnValue({ matches: true, addEventListener: jest.fn(), removeEventListener: jest.fn() }) as never
@@ -89,6 +91,19 @@ it('la flecha de la fila abre el detalle con todos los datos', async () => {
   render(<AttendeesView />)
   await userEvent.click(await screen.findByRole('button', { name: 'Ver datos de Ana Paz' }))
   expect(await screen.findByRole('dialog', { name: 'Asistente Ana Paz' })).toBeInTheDocument()
+})
+
+it('debajo del nombre dice quién entró en su lugar, solo si ingresó', async () => {
+  const page = (a: object) => json({ attendees: [{ ...ANA, entered_by: ['Leo Ruiz', 'Eva Paz'], ...a }], counts: mockEvent.counts, fields: FIELDS, filled_fields: [], pagination: { page: 1, page_size: 50, total: 1 } })
+  mockFetch.mockResolvedValue(page({ checked_in: true }))
+  const { unmount } = render(<AttendeesView />)
+  expect((await screen.findByText('Entró en su lugar:')).parentElement).toHaveTextContent('Entró en su lugar: Leo Ruiz, Eva Paz')
+  unmount()
+  resetAttendeeLists()
+  mockFetch.mockResolvedValue(page({ checked_in: false }))
+  render(<AttendeesView />)
+  await screen.findByText('Ana Paz')
+  expect(screen.queryByText('Entró en su lugar:')).not.toBeInTheDocument()
 })
 
 it('una empresa se agrega sin apellido', async () => {

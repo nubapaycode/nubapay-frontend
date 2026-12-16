@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 
 import { AccreditationShell } from '@/components/accreditation/AccreditationShell'
 import { type AccreditationEvent, fetchAccreditationEvent } from '@/lib/accreditation'
+import { attendeeListFor } from '@/lib/attendeeList'
 import { doorRosterFor } from '@/lib/doorRoster'
 import { EventRouteSkeleton } from '@/components/accreditation/skeletons'
 
@@ -52,6 +53,12 @@ export function AccreditationEventProvider({ eventId, children }: { eventId: str
   useEffect(() => {
     if (prefetchDoor) void doorRosterFor(eventId).sync()
   }, [eventId, prefetchDoor])
+
+  // Lo mismo con la tabla de asistentes.
+  const prefetchAttendees = segment === 'asistentes'
+  useEffect(() => {
+    if (prefetchAttendees) void attendeeListFor(eventId).refresh()
+  }, [eventId, prefetchAttendees])
 
   return (
     <AccreditationShell
