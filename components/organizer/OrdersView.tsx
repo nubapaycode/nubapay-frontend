@@ -424,7 +424,12 @@ export function OrdersView({
   // La columna Patente aparece solo si algún pedido de la página tiene patente (eventos con parking).
   const hasPlates = orders.some(o => Boolean(o.vehiclePlate))
   const ordersGrid = hasPlates ? ORDERS_GRID_PLATE : ORDERS_GRID
-  const redeemPct = summary && summary.units ? Math.round((summary.redeemed_units / summary.units) * 100) : null
+  // Retirado se cuenta en pedidos (no en unidades) para que coincida con la tarjeta Pedidos.
+  const activeOrders = statusCounts
+    ? statusCounts.unredeemed + statusCounts.partially_delivered + statusCounts.delivered
+    : null
+  const redeemPct =
+    statusCounts && activeOrders ? Math.round((statusCounts.delivered / activeOrders) * 100) : null
 
   return (
     <div className="mx-auto max-w-[1180px]">
@@ -440,6 +445,7 @@ export function OrdersView({
         summary={summary}
         pendingOrders={statusCounts ? statusCounts.unredeemed + statusCounts.partially_delivered : null}
         deliveredOrders={statusCounts?.delivered ?? null}
+        activeOrders={activeOrders}
         statusCounts={statusCounts}
         redeemPct={redeemPct}
       />
@@ -779,6 +785,7 @@ function OrdersStats({
   summary,
   pendingOrders,
   deliveredOrders,
+  activeOrders,
   statusCounts,
   redeemPct,
 }: {
@@ -787,6 +794,7 @@ function OrdersStats({
   summary: OrdersSummary | null
   pendingOrders: number | null
   deliveredOrders: number | null
+  activeOrders: number | null
   statusCounts: OrdersStatusCounts | null
   redeemPct: number | null
 }) {
@@ -810,7 +818,7 @@ function OrdersStats({
   }
 
   const avg = total > 0 ? summary.revenue / total : 0
-  const leftUnits = Math.max(0, summary.units - summary.redeemed_units)
+  const partialOrders = statusCounts?.partially_delivered ?? 0
 
   return (
     <section aria-label="Totales de los pedidos" className="nb-stagger mb-3 grid grid-cols-2 gap-2.5 md:grid-cols-4">
@@ -853,27 +861,31 @@ function OrdersStats({
           <span className={label}>Retirado</span>
           <AnimatedCount value={redeemPct ?? 0} suffix="%" delay={120} duration={900} className={value} />
           <span className={sub}>
-            <AnimatedCount value={summary.redeemed_units} delay={120} /> de {formatCount(summary.units)} u.
+            <AnimatedCount value={deliveredOrders ?? 0} delay={120} /> de {formatCount(activeOrders ?? 0)}{' '}
+            {activeOrders === 1 ? 'pedido' : 'pedidos'}
           </span>
         </div>
         <Donut
           label={`${redeemPct ?? 0}% retirado`}
           delay={120}
-          segments={[{ value: summary.redeemed_units, color: '#10B981', label: 'Retiradas' }]}
-          total={summary.units}
+          segments={[{ value: deliveredOrders ?? 0, color: '#10B981', label: 'Entregados' }]}
+          total={activeOrders ?? 0}
         />
       </div>
       <div className={card}>
         <span className={label}>Por entregar</span>
         <span className={value}>
-          <AnimatedCount value={leftUnits} delay={180} duration={900} /> <span className="text-[12px] font-normal text-gray-400">u.</span>
+          <AnimatedCount value={pendingOrders ?? 0} delay={180} duration={900} />{' '}
+          <span className="text-[12px] font-normal text-gray-400">{pendingOrders === 1 ? 'pedido' : 'pedidos'}</span>
         </span>
         <span className={sub}>
           {pendingOrders == null
             ? ''
             : pendingOrders === 0
               ? 'Todo entregado'
-              : `en ${formatCount(pendingOrders)} ${pendingOrders === 1 ? 'pedido' : 'pedidos'}`}
+              : partialOrders > 0
+                ? `${formatCount(partialOrders)} con entrega parcial`
+                : 'Sin retirar'}
         </span>
       </div>
     </section>

@@ -99,7 +99,10 @@ describe('OrdersView', () => {
     await userEvent.click(screen.getByRole('button', { name: /Estado: Todos/ }))
     expect(screen.getByRole('option', { name: /Todos\s*8/ })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: /Sin retirar\s*2/ })).toBeInTheDocument()
-    expect(screen.getByText('33%')).toBeInTheDocument()
+    // Retirado y Por entregar cuentan pedidos: 5 entregados de 7 (sin los cancelados).
+    expect(screen.getByText('71%')).toBeInTheDocument()
+    expect(screen.getByText(/de 7 pedidos/)).toBeInTheDocument()
+    expect(screen.getByText('Sin retirar', { selector: 'section span' })).toBeInTheDocument()
   })
 
   it('filtra por varios estados desde el selector y los guarda en la URL', async () => {
