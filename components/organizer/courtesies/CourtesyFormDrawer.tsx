@@ -79,7 +79,7 @@ function PillRadios<T extends string>({
 
 /**
  * Formulario de cortesías en un drawer lateral.
- * - `batch`: N QR sin nombre; al generarlos se descarga una carpeta .zip con un PDF por QR.
+ * - `batch`: N QR sin nombre; al generarlos se descarga un solo PDF con un QR por página.
  * - `person`: una cortesía con nombre y email; le llega el QR por mail (y WhatsApp si está activo).
  * Queda abierto después de generar, listo para la siguiente.
  */
@@ -305,7 +305,7 @@ export function CourtesyFormDrawer({
       title={mode === 'batch' ? 'Generar cortesías' : 'Cortesía a nombre de alguien'}
       subtitle={
         mode === 'batch'
-          ? 'Se genera un QR por cortesía y te bajás un PDF de cada uno para repartir.'
+          ? 'Se genera un QR por cortesía y te bajás un solo PDF, con uno por página.'
           : 'Le llega el QR por mail a la persona.'
       }
       footer={

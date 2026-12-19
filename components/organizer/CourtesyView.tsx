@@ -18,7 +18,7 @@ import {
   fetchCourtesyBatchCodes,
   fetchCourtesyBatches,
 } from '@/lib/courtesies'
-import { courtesyPdf, downloadBlob, safeFileName, zipFiles } from '@/lib/courtesyQrPdf'
+import { courtesyPdf, downloadBlob, safeFileName } from '@/lib/courtesyQrPdf'
 import { parseApiDate } from '@/lib/dateTime'
 import { hasModule } from '@/lib/modules'
 import { organizerAccentFilledButtonStyle } from '@/lib/organizerAccentCss'
@@ -77,8 +77,8 @@ function validityStatus(b: { valid_from: string | null; valid_until: string | nu
   return null
 }
 
-/** Arma un PDF por QR del lote y descarga la carpeta .zip con todos. */
-async function downloadBatchZip(eventId: string, batchId: string): Promise<string | null> {
+/** Descarga un solo PDF con todas las cortesías del lote, una por página. */
+async function downloadBatchPdf(eventId: string, batchId: string): Promise<string | null> {
   const r = await fetchCourtesyBatchCodes(eventId, batchId)
   if (!r.ok) return r.error
   const { batch, codes, eventStartsAt } = r.data
@@ -88,30 +88,25 @@ async function downloadBatchZip(eventId: string, batchId: string): Promise<strin
     starts && !Number.isNaN(starts.getTime())
       ? starts.toLocaleDateString('es-AR', { timeZone: AR_TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
       : null
-  const pad = String(codes.length).length
   try {
-    const files = []
-    for (const [i, c] of codes.entries()) {
-      files.push({
-        name: `cortesia-${String(i + 1).padStart(pad, '0')}${c.order_number != null ? `-pedido-${c.order_number}` : ''}.pdf`,
-        data: await courtesyPdf({
-          qr: c.qr,
-          eventName: batch.event_name ?? 'Evento',
-          item: `${COURTESY_KIND_LABEL[batch.kind]} · ${batch.item}`,
-          ...(batch.kind === 'product' ? { note: 'Presentá este QR para retirarlo. Vale por una unidad.' } : {}),
-          lotName: batch.parking_lot_name,
-          label: batch.label,
-          dateLine: dateLine ? dateLine.charAt(0).toUpperCase() + dateLine.slice(1) : null,
-          validityLine: validityText(batch),
-          footer: `Cortesía ${i + 1} de ${codes.length}${c.order_number != null ? ` · #${c.order_number}` : ''}`,
-        }),
-      })
-    }
+    const pdf = await courtesyPdf(
+      codes.map((c, i) => ({
+        qr: c.qr,
+        eventName: batch.event_name ?? 'Evento',
+        item: `${COURTESY_KIND_LABEL[batch.kind]} · ${batch.item}`,
+        ...(batch.kind === 'product' ? { note: 'Presentá este QR para retirarlo. Vale por una unidad.' } : {}),
+        lotName: batch.parking_lot_name,
+        label: batch.label,
+        dateLine: dateLine ? dateLine.charAt(0).toUpperCase() + dateLine.slice(1) : null,
+        validityLine: validityText(batch),
+        footer: `Cortesía ${i + 1} de ${codes.length}${c.order_number != null ? ` · #${c.order_number}` : ''}`,
+      })),
+    )
     const name = ['cortesias', batch.event_name, batch.parking_lot_name, batch.label].filter(Boolean).join(' ')
-    downloadBlob(await zipFiles(files), `${safeFileName(name)}.zip`)
+    downloadBlob(new Blob([pdf], { type: 'application/pdf' }), `${safeFileName(name)}.pdf`)
     return null
   } catch {
-    return 'No se pudieron armar los PDF'
+    return 'No se pudo armar el PDF'
   }
 }
 
@@ -244,7 +239,7 @@ export function CourtesyView({
       if (downloading) return
       setDownloading(batchId)
       setDownloadError('')
-      const err = await downloadBatchZip(eventId, batchId)
+      const err = await downloadBatchPdf(eventId, batchId)
       setDownloading(null)
       if (err) setDownloadError(err)
     },
@@ -357,7 +352,7 @@ export function CourtesyView({
             >
               <Layers size={18} strokeWidth={1.5} className="text-gray-500" aria-hidden />
               <p className="mt-2.5 text-[13px] font-medium text-gray-900">Por cantidad</p>
-              <p className="mt-0.5 text-[12px] text-gray-500">Generás varias de una y te bajás un PDF con QR por cada una.</p>
+              <p className="mt-0.5 text-[12px] text-gray-500">Generás varias de una y te bajás un solo PDF, con un QR por página.</p>
             </button>
             <button
               type="button"

@@ -778,7 +778,7 @@ const ALL_DOC_ARTICLES: DocArticle[] = [
     steps: [
       {
         title: 'Generá un lote',
-        body: '“Generar cortesías” crea varios QR de una vez y descarga un PDF de cada uno para repartir.',
+        body: '“Generar cortesías” crea varios QR de una vez y descarga un solo PDF, con un QR por página.',
         image: img.cortesias,
         spot: at(1330, 118),
       },

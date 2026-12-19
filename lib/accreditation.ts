@@ -449,7 +449,7 @@ export async function downloadAccreditationPdf(data: {
       }).format(d)
     }
   }
-  const pdf = await courtesyPdf({
+  const pdf = await courtesyPdf([{
     qr: data.orderId,
     kicker: 'ACREDITACIÓN',
     eventName: data.eventName,
@@ -458,7 +458,7 @@ export async function downloadAccreditationPdf(data: {
     dateLine: [when, data.venue].filter(Boolean).join(' · ') || null,
     note: 'Presentá este QR en la entrada. Es personal.',
     footer: `#${data.orderId.slice(0, 8).toUpperCase()}`,
-  })
+  }])
   downloadBlob(
     new Blob([pdf], { type: 'application/pdf' }),
     `${safeFileName(`acreditacion ${data.personName}`)}.pdf`,

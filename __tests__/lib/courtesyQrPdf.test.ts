@@ -1,17 +1,15 @@
-/** @jest-environment node */
-import JSZip from 'jszip'
+import { TextDecoder, TextEncoder } from 'util'
+Object.assign(globalThis, { TextEncoder, TextDecoder })
 
-import { safeFileName, zipFiles } from '@/lib/courtesyQrPdf'
+import { courtesyPdf, safeFileName } from '@/lib/courtesyQrPdf'
 
 describe('courtesyQrPdf', () => {
-  it('arma un zip con todos los archivos', async () => {
-    const blob = await zipFiles([
-      { name: 'a.pdf', data: new Uint8Array([1, 2, 3]) },
-      { name: 'b.pdf', data: new Uint8Array([4, 5]) },
-    ])
-    const zip = await JSZip.loadAsync(await blob.arrayBuffer())
-    expect(Object.keys(zip.files).sort()).toEqual(['a.pdf', 'b.pdf'])
-    expect(Array.from(await zip.file('b.pdf')!.async('uint8array'))).toEqual([4, 5])
+  it('arma un solo PDF con una página por QR', async () => {
+    const page = { eventName: 'Festival', item: 'Parking · Auto', footer: 'Cortesía' }
+    const pdf = await courtesyPdf([{ ...page, qr: 'a' }, { ...page, qr: 'b' }, { ...page, qr: 'c' }])
+    const text = new TextDecoder('latin1').decode(new Uint8Array(pdf))
+    expect(text.startsWith('%PDF')).toBe(true)
+    expect(text.match(/\/Type \/Page\b(?!s)/g)).toHaveLength(3)
   })
 
   it('nombres de archivo seguros', () => {

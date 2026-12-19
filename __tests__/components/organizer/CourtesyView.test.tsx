@@ -11,7 +11,7 @@ import {
   fetchCourtesyProducts,
   type CourtesyProduct,
 } from '@/lib/courtesies'
-import { courtesyPdf, downloadBlob, zipFiles } from '@/lib/courtesyQrPdf'
+import { courtesyPdf, downloadBlob } from '@/lib/courtesyQrPdf'
 import { fetchTickets, type WorkspaceTicket } from '@/lib/organizerWorkspace'
 import { fetchParkingLots } from '@/lib/parkingLots'
 
@@ -35,7 +35,6 @@ jest.mock('@/lib/organizerWorkspace', () => ({ fetchTickets: jest.fn() }))
 jest.mock('@/lib/parkingLots', () => ({ fetchParkingLots: jest.fn() }))
 jest.mock('@/lib/courtesyQrPdf', () => ({
   courtesyPdf: jest.fn(),
-  zipFiles: jest.fn(),
   downloadBlob: jest.fn(),
   safeFileName: (s: string) => s,
 }))
@@ -154,7 +153,6 @@ describe('CourtesyView', () => {
       data: { batch, eventStartsAt: null, codes: [{ qr: 'o1', order_number: 1, status: 'paid' }, { qr: 'o2', order_number: 2, status: 'paid' }] },
     })
     jest.mocked(courtesyPdf).mockResolvedValue(new ArrayBuffer(1))
-    jest.mocked(zipFiles).mockResolvedValue(new Blob(['zip']))
     const user = userEvent.setup()
     render(<CourtesyView eventId="ev" modules={['parking']} />)
     await user.click(await screen.findByRole('button', { name: 'Generar cortesías' }))
@@ -174,8 +172,13 @@ describe('CourtesyView', () => {
       }),
     )
     await waitFor(() => expect(downloadBlob).toHaveBeenCalledTimes(1))
-    expect(courtesyPdf).toHaveBeenCalledTimes(2)
-    expect(jest.mocked(zipFiles).mock.calls[0][0].map(f => f.name)).toEqual(['cortesia-1-pedido-1.pdf', 'cortesia-2-pedido-2.pdf'])
+    // Un solo PDF con una página por cortesía.
+    expect(courtesyPdf).toHaveBeenCalledTimes(1)
+    expect(jest.mocked(courtesyPdf).mock.calls[0][0].map(p => [p.qr, p.footer])).toEqual([
+      ['o1', 'Cortesía 1 de 2 · #1'],
+      ['o2', 'Cortesía 2 de 2 · #2'],
+    ])
+    expect(jest.mocked(downloadBlob).mock.calls[0][1]).toMatch(/\.pdf$/)
     expect(await screen.findByRole('status')).toHaveTextContent('Generamos 2 cortesías para Playa Norte')
   })
 
@@ -275,7 +278,6 @@ describe('CourtesyView', () => {
         data: { batch: { ...baseBatch, valid_from: null, valid_until: null }, eventStartsAt: null, codes: [{ qr: 'o1', order_number: 1, status: 'paid' }] },
       })
       jest.mocked(courtesyPdf).mockResolvedValue(new ArrayBuffer(1))
-      jest.mocked(zipFiles).mockResolvedValue(new Blob(['zip']))
       await fillAndSubmit({ from: '2099-12-12T09:00', until: '2099-12-12T18:00' })
       await waitFor(() => expect(createCourtesyBatch).toHaveBeenCalled())
       expect(jest.mocked(createCourtesyBatch).mock.calls[0][1]).toMatchObject({
@@ -407,7 +409,6 @@ describe('CourtesyView', () => {
         data: { batch, eventStartsAt: null, codes: [{ qr: 'o1', order_number: 1, status: 'paid' }] },
       })
       jest.mocked(courtesyPdf).mockResolvedValue(new ArrayBuffer(1))
-      jest.mocked(zipFiles).mockResolvedValue(new Blob(['zip']))
       const user = userEvent.setup()
       render(<CourtesyView eventId="ev" modules={['tickets', 'catalogo']} />)
       await user.click(await screen.findByRole('button', { name: 'Generar cortesías' }))
@@ -417,7 +418,7 @@ describe('CourtesyView', () => {
       await user.click(screen.getByRole('button', { name: /Generar 10 cortesías/ }))
       await waitFor(() => expect(createCourtesyBatch).toHaveBeenCalledWith('ev', { kind: 'product', product_id: 'hb', quantity: 10, label: undefined }))
       await waitFor(() => expect(courtesyPdf).toHaveBeenCalled())
-      expect(jest.mocked(courtesyPdf).mock.calls[0][0]).toMatchObject({
+      expect(jest.mocked(courtesyPdf).mock.calls[0][0][0]).toMatchObject({
         item: 'Producto · Hamburguesa', note: 'Presentá este QR para retirarlo. Vale por una unidad.',
       })
     })

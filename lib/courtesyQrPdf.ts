@@ -1,8 +1,9 @@
 /**
- * PDFs de cortesías (uno por QR) y la carpeta .zip que los junta, armados en el navegador con jsPDF y JSZip
- * (se cargan recién al descargar). El QR sale de `qrcode.react`: se dibuja una vez fuera de pantalla, se leen
+ * PDF de cortesías (una página por QR), armado en el navegador con jsPDF
+ * (se carga recién al descargar). El QR sale de `qrcode.react`: se dibuja una vez fuera de pantalla, se leen
  * sus módulos y se pasan al PDF como rectángulos vectoriales, así se imprime nítido a cualquier tamaño.
  */
+import type { jsPDF } from 'jspdf'
 import { createElement } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
@@ -52,10 +53,19 @@ export type CourtesyPdfData = {
 
 const PT_TO_MM = 25.4 / 72
 
-/** Un PDF A6 (105 × 148 mm) con los datos de la cortesía (o acreditación) y su QR. */
-export async function courtesyPdf(data: CourtesyPdfData): Promise<ArrayBuffer> {
+/** Un solo PDF A6 (105 × 148 mm) con una página por cortesía (o acreditación): sus datos y su QR. */
+export async function courtesyPdf(pages: CourtesyPdfData[]): Promise<ArrayBuffer> {
   const { jsPDF } = await import('jspdf')
-  const doc = new jsPDF({ unit: 'mm', format: 'a6', orientation: 'portrait' })
+  const doc = new jsPDF({ unit: 'mm', format: 'a6', orientation: 'portrait', compress: true })
+  pages.forEach((data, i) => {
+    if (i > 0) doc.addPage('a6', 'portrait')
+    drawPage(doc, data)
+  })
+  return doc.output('arraybuffer')
+}
+
+/** Dibuja una cortesía en la página actual. */
+function drawPage(doc: jsPDF, data: CourtesyPdfData) {
   const W = doc.internal.pageSize.getWidth()
   const H = doc.internal.pageSize.getHeight()
   const M = 8.5
@@ -118,16 +128,6 @@ export async function courtesyPdf(data: CourtesyPdfData): Promise<ArrayBuffer> {
     const bleed = cell * 0.06
     doc.rect(qx + r.x * cell, qy + r.y * cell, r.w * cell + bleed, cell + bleed, 'F')
   }
-
-  return doc.output('arraybuffer')
-}
-
-/** Carpeta .zip con los archivos. */
-export async function zipFiles(files: { name: string; data: ArrayBuffer | Uint8Array }[]): Promise<Blob> {
-  const { default: JSZip } = await import('jszip')
-  const zip = new JSZip()
-  for (const f of files) zip.file(f.name, f.data)
-  return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } })
 }
 
 /** Nombre de archivo seguro: sin acentos raros ni separadores. */
