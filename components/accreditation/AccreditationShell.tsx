@@ -202,18 +202,14 @@ export function AccreditationShell({
         workspaceMembership="owner"
         tools={ORGANIZER_FULL_TOOLS}
         navItemsOverride={nav}
-        // A la lista y no a `/panel`: ese abre el primer evento, que puede ser este mismo.
+        // La tarjeta del evento es la forma de volver: a la lista y no a `/panel` (ese abre el primer evento, que puede ser este mismo).
+        // Si tiene eventos fuera de acreditaciones, a `/eventos`, que los muestra todos; si no, a la lista de acreditaciones.
         switcher={
           isStaff
-            ? { href: '/eventos', caption: 'Acreditación', hint: 'Ver mis eventos' }
-            : { href: ACCREDITATION_HOME, caption: 'Acreditaciones', hint: 'Ver todos los eventos', mobileLabel: eventId ? 'Acreditaciones' : undefined }
-        }
-        backLink={
-          isStaff
-            ? { href: '/eventos', label: 'Mis eventos' }
+            ? { href: '/eventos', caption: 'Acreditación', hint: 'Ver mis eventos', mobileLabel: 'Mis eventos' }
             : hasEventsOutsidePanel(getAuthUser(), 'accreditation')
-              ? { href: '/eventos', label: 'Otros eventos' }
-              : undefined
+              ? { href: '/eventos', caption: 'Acreditaciones', hint: 'Ver todos los eventos', mobileLabel: 'Todos los eventos' }
+              : { href: ACCREDITATION_HOME, caption: 'Acreditaciones', hint: 'Ver todos los eventos', mobileLabel: eventId ? 'Acreditaciones' : undefined }
         }
         accountHref={null}
         showSearch={false}
