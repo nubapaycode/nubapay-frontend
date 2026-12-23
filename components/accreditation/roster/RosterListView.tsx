@@ -362,8 +362,9 @@ function Ring({ value }: { value: number }) {
   const c = 2 * Math.PI * r
   const len = Math.max(0, Math.min(1, value)) * c
   return (
-    <span className="relative shrink-0">
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden>
+    // En bloque y con el tamaño del anillo: si no, el porcentaje no queda centrado dentro del círculo.
+    <span className="relative block shrink-0" style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="block -rotate-90" aria-hidden>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#F3F4F6" strokeWidth={stroke} />
         {len > 0 && (
           <circle

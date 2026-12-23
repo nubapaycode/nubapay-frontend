@@ -322,7 +322,7 @@ export function AttendeesView() {
                     {selected?.id === a.id && <span className="absolute inset-y-0 left-0 w-0.5 bg-gray-900" aria-hidden />}
                     <div className="flex min-w-0 items-center gap-3">
                       <span className="hidden shrink-0 md:block">
-                        <FaceAvatar seed={a.email || fullName(a)} size={32} />
+                        <FaceAvatar seed={fullName(a)} size={32} />
                       </span>
                       <div className="min-w-0">
                         <p className="line-clamp-2 break-words font-medium text-gray-900 md:line-clamp-none md:truncate">{fullName(a)}</p>

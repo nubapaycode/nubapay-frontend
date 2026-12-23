@@ -9,6 +9,7 @@ import { Btn, ErrorNote } from '@/components/accreditation/ui'
 import { AnimatedCount } from '@/components/organizer/dashboard/AnimatedNumber'
 import { ORGANIZER_MOTION_CSS } from '@/components/organizer/motionStyles'
 import { FilterMenu } from '@/components/organizer/orders/FilterMenu'
+import { FaceAvatar } from '@/components/ui/FaceAvatar'
 import { attendanceDays, filterAttendance, type AttendanceRow } from '@/lib/accreditationAttendance'
 import { PHASES, PHASE_LABEL, formatDay, formatDni, rosterApi, type Phase } from '@/lib/accreditationRoster'
 import { ACCREDITATION_HOME } from '@/lib/modules'
@@ -294,11 +295,8 @@ export function AttendanceView({ eventId }: { eventId: string }) {
                   >
                     <span className="flex min-w-0 items-center gap-3">
                       {r.type === 'person' ? (
-                        <span
-                          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-gray-100 text-[11.5px] font-medium text-gray-600"
-                          aria-label="Persona"
-                        >
-                          {initials(r.label)}
+                        <span role="img" aria-label="Persona" className="shrink-0">
+                          <FaceAvatar seed={r.label} size={32} />
                         </span>
                       ) : (
                         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-500">
@@ -391,10 +389,6 @@ export function AttendanceView({ eventId }: { eventId: string }) {
 const statCard = 'nb-rise flex min-h-[124px] flex-col rounded-2xl border border-line bg-white p-4 shadow-card'
 const fmt = new Intl.NumberFormat('es-AR')
 
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || '·'
-}
 
 function SplitStat({
   label,
@@ -446,8 +440,8 @@ function Ring({ value }: { value: number }) {
   const c = 2 * Math.PI * r
   const len = Math.max(0, Math.min(1, value)) * c
   return (
-    <span className="relative shrink-0">
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden>
+    <span className="relative block shrink-0" style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="block -rotate-90" aria-hidden>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#F3F4F6" strokeWidth={stroke} />
         {len > 0 && (
           <circle

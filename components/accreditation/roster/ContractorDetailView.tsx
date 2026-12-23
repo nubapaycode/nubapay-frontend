@@ -31,6 +31,7 @@ import { SkeletonRegion } from '@/components/organizer/skeletons'
 import { usePageTitleClass } from '@/components/organizer/PageTitleContext'
 import { SelectField } from '@/components/ui/SelectField'
 import { Skeleton } from '@/components/ui/Skeleton'
+import { FaceAvatar } from '@/components/ui/FaceAvatar'
 import {
   DOC_GROUP_LABEL,
   KIND_LABEL,
@@ -1012,12 +1013,7 @@ function PeoplePanel({ contractor, onChanged }: { contractor: Contractor; onChan
                       onClick={() => open(p)}
                     >
                       <span className="flex min-w-0 items-center gap-3">
-                        <span
-                          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-gray-100 text-[11.5px] font-medium text-gray-600"
-                          aria-hidden
-                        >
-                          {initials(p.full_name)}
-                        </span>
+                        <FaceAvatar seed={p.full_name} size={32} />
                         <span className="min-w-0">
                           <button
                             type="button"

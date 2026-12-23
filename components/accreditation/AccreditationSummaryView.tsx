@@ -10,6 +10,7 @@ import { Btn, ErrorNote, publicUrl } from '@/components/accreditation/ui'
 import { AnimatedCount } from '@/components/organizer/dashboard/AnimatedNumber'
 import { ORGANIZER_MOTION_CSS } from '@/components/organizer/motionStyles'
 import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeading'
+import { FaceAvatar } from '@/components/ui/FaceAvatar'
 import { fetchAccreditationSummary, type AccreditationSummary } from '@/lib/accreditation'
 import { ACCREDITATION_HOME } from '@/lib/modules'
 import { cn } from '@/lib/utils'
@@ -196,7 +197,7 @@ function Ring({ value }: { value: number }) {
   const len = Math.max(0, Math.min(1, value)) * c
   return (
     <span className="relative hidden shrink-0 sm:block">
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="block -rotate-90" aria-hidden>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#F3F4F6" strokeWidth={stroke} />
         {len > 0 && (
           <circle
@@ -536,12 +537,7 @@ function Recent({ data, base, noQr }: { data: AccreditationSummary; base: string
                 className="nb-row flex items-center gap-3 px-2 py-2.5"
                 style={{ animationDelay: `${300 + i * 40}ms` }}
               >
-                <span
-                  className="flex size-8 shrink-0 items-center justify-center rounded-full bg-green-50 text-[11.5px] font-medium text-green-700"
-                  aria-hidden
-                >
-                  {initials(r.name)}
-                </span>
+                <FaceAvatar seed={r.name} size={32} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[13px] font-medium text-gray-900">{r.name}</span>
                   {r.organization && <span className="block truncate text-[12px] text-gray-500">{r.organization}</span>}
@@ -566,7 +562,3 @@ function Recent({ data, base, noQr }: { data: AccreditationSummary; base: string
   )
 }
 
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || '·'
-}
