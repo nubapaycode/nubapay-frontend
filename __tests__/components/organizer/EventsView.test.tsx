@@ -174,7 +174,8 @@ it('muestra como pausado el evento que se desactivó en Configuración', async (
   ]
   render(<EventsView />)
   const stateOf = async (name: string) => within((await screen.findByText(name)).closest('li')!)
-  expect((await stateOf('Abierto')).getByText('Activo')).toBeInTheDocument()
+  // "Activo" es lo normal: no se muestra.
+  expect((await stateOf('Abierto')).queryByText('Activo')).not.toBeInTheDocument()
   expect((await stateOf('Desactivado')).getByText('Pausado')).toBeInTheDocument()
   expect((await stateOf('Gala')).getByText('Registro cerrado')).toBeInTheDocument()
   expect((await stateOf('Viejo')).getByText('Finalizado')).toBeInTheDocument()

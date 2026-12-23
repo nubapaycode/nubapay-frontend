@@ -219,7 +219,9 @@ function EventRow({
   onFinish: () => void
   onDelete: () => void
 }) {
-  const status = eventStatus(event)
+  const rawStatus = eventStatus(event)
+  const status = rawStatus && rawStatus.label !== 'Activo' ? rawStatus : null
+  const hasMeta = Boolean(status || event.is_accreditation || event.membership === 'staff')
   const venue = eventVenue(event)
   return (
     <li className={cn('nb-row relative', busy && 'opacity-60')} style={{ animationDelay: `${Math.min(index, 12) * 25}ms` }}>
@@ -241,22 +243,25 @@ function EventRow({
               {current && (
                 <span className="shrink-0 rounded-md bg-gray-900 px-1.5 py-px text-[10.5px] font-medium text-white">Estás acá</span>
               )}
+            </div>
+            {/* Debajo del nombre: estado (salvo "Activo", que es lo normal), etiquetas y, en celular, la fecha */}
+            <div className={cn('flex min-w-0 items-center gap-2 text-[12px] text-gray-500', hasMeta ? 'mt-1' : 'mt-1 md:hidden')}>
+              {status && (
+                <span className="inline-flex shrink-0 items-center gap-1.5">
+                  <span className={cn('size-1.5 rounded-full', status.dot)} aria-hidden />
+                  {status.label}
+                </span>
+              )}
               {event.is_accreditation && (
                 <span className="shrink-0 rounded-md bg-gray-100 px-1.5 py-px text-[10.5px] font-medium text-gray-600">Acreditación</span>
               )}
               {event.membership === 'staff' && (
                 <span className="shrink-0 rounded-md bg-gray-100 px-1.5 py-px text-[10.5px] font-medium text-gray-600">Equipo</span>
               )}
-            </div>
-            <div className="mt-0.5 flex items-center gap-2 text-[12px] text-gray-500">
-              {status ? (
-                <span className="inline-flex items-center gap-1.5">
-                  <span className={cn('size-1.5 rounded-full', status.dot)} aria-hidden />
-                  {status.label}
-                </span>
-              ) : null}
-              {/* En celular la fecha va debajo del nombre */}
-              <span className="truncate md:hidden">· {eventWhen(event)}</span>
+              <span className="truncate md:hidden">
+                {status && '· '}
+                {eventWhen(event)}
+              </span>
             </div>
           </div>
         </div>
@@ -647,7 +652,22 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
         </div>
       )}
 
-      <h1 className={cn('mb-5 text-[26px] font-medium tracking-tight text-gray-900', embedded && pageTitleClass)}>Mis eventos</h1>
+      {/* Título y botón de nuevo evento en la misma fila */}
+      <div className="mb-5 flex items-center justify-between gap-3">
+        <h1 className={cn('text-[26px] font-medium tracking-tight text-gray-900', embedded && pageTitleClass)}>Mis eventos</h1>
+        {showNewButton && (
+          <button
+            type="button"
+            data-tour="new-event-btn"
+            onClick={() => setDrawerOpen(true)}
+            style={organizerAccentFilledButtonStyle()}
+            className="ml-auto inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-[13px] font-medium shadow-[0_1px_2px_rgba(16,24,40,0.08)] transition-[filter] hover:brightness-95"
+          >
+            <Plus size={15} strokeWidth={2.25} aria-hidden />
+            Nuevo evento
+          </button>
+        )}
+      </div>
 
       {panels.length > 0 && (
         <nav aria-label="Otros paneles" className="-mt-2 mb-5 flex flex-wrap gap-2">
@@ -664,9 +684,9 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
         </nav>
       )}
 
-      {/* Pestañas (solo si hay ocultos) y el botón de nuevo evento */}
-      <div className={cn('mb-5 flex items-end justify-between gap-3', showTabs && 'border-b border-gray-200')}>
-        {showTabs ? (
+      {/* Pestañas (solo si hay anteriores u ocultos) */}
+      {showTabs && (
+        <div className="mb-5 flex items-end border-b border-gray-200">
           <div role="tablist" aria-label="Lista de eventos" className="flex gap-5">
             <button
               type="button"
@@ -699,25 +719,8 @@ export function EventsView({ embedded = false }: { embedded?: boolean } = {}) {
               </button>
             )}
           </div>
-        ) : (
-          <span />
-        )}
-        {showNewButton && (
-          <button
-            type="button"
-            data-tour="new-event-btn"
-            onClick={() => setDrawerOpen(true)}
-            style={organizerAccentFilledButtonStyle()}
-            className={cn(
-              'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-[13px] font-medium shadow-[0_1px_2px_rgba(16,24,40,0.08)] transition-[filter] hover:brightness-95',
-              showTabs && 'mb-1.5',
-            )}
-          >
-            <Plus size={15} strokeWidth={2.25} aria-hidden />
-            Nuevo evento
-          </button>
-        )}
-      </div>
+        </div>
+      )}
 
       {showHidden && !loading && listPagination.total > 0 && (
         <p className="mb-4 text-[12.5px] text-gray-500">
