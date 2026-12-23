@@ -10,14 +10,14 @@ interface NubapayLoaderProps {
 
 /*
  * Las medias lunas están corridas 28 unidades en x y separadas 12 en y. En cada vuelta:
- * se juntan en un círculo (cada una viaja la mitad: x 14, y 4), el círculo da una vuelta y media rápida
- * y se separan. El símbolo es simétrico a 180° alrededor de (50, 50): 540° termina igual que al empezar.
+ * se juntan en un círculo (cada una viaja la mitad: x 14, y 4), el círculo da una vuelta rápida (360°)
+ * y se separan.
  * En SVG, los px son unidades del viewBox.
  */
 const LOADER_CSS = `
 @keyframes nb-loader-spin {
   0%, 30% { transform: rotate(0deg); }
-  62%, 100% { transform: rotate(540deg); }
+  62%, 100% { transform: rotate(360deg); }
 }
 @keyframes nb-loader-top {
   0%, 10% { transform: translate(0, 0); }
