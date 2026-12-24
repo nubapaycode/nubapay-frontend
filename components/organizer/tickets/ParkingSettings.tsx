@@ -5,6 +5,7 @@ import { QRCodeCanvas } from 'qrcode.react'
 import { useRef, useState, type ReactNode } from 'react'
 
 import { ParkingMapsCard } from '@/components/organizer/tickets/ParkingMapsCard'
+import { type QrPosterData, downloadQrPoster } from '@/lib/shareQrPoster'
 
 /** Sección con encabezado (ícono, título y bajada), como en Configuración › General. */
 function SettingsSection({ icon, title, description, children }: { icon: ReactNode; title: string; description: string; children: ReactNode }) {
@@ -37,6 +38,7 @@ export function ParkingSettings({
   mapsResolved,
   onMapsSaved,
   onError,
+  poster,
 }: {
   eventId: string
   publicUrl: string
@@ -46,8 +48,11 @@ export function ParkingSettings({
   mapsResolved: string | null
   onMapsSaved: (url: string | null, resolved: string | null) => void
   onError: (msg: string) => void
+  /** Datos de el cartel para imprimir para compartir; sin esto se descarga solo el QR. */
+  poster?: Omit<QrPosterData, 'url'>
 }) {
   const [copied, setCopied] = useState(false)
+  const [posterBusy, setPosterBusy] = useState(false)
   const qrRef = useRef<HTMLCanvasElement>(null)
 
   const copy = async () => {
@@ -67,6 +72,18 @@ export function ParkingSettings({
     a.href = canvas.toDataURL('image/png')
     a.download = `${fileName}-qr.png`
     a.click()
+  }
+
+  const downloadPoster = async () => {
+    if (!poster) return
+    setPosterBusy(true)
+    try {
+      await downloadQrPoster({ ...poster, url: publicUrl }, `${fileName}-qr.png`)
+    } catch {
+      onError('No se pudo generar el cartel. Probá descargar solo el QR.')
+    } finally {
+      setPosterBusy(false)
+    }
   }
 
   return (
@@ -102,10 +119,20 @@ export function ParkingSettings({
                   <ExternalLink size={14} strokeWidth={1.75} aria-hidden />
                   Abrir
                 </a>
-                <button type="button" onClick={downloadQr} className={actionClass}>
+                <button
+                  type="button"
+                  onClick={poster ? () => void downloadPoster() : downloadQr}
+                  disabled={posterBusy}
+                  className={`${actionClass} disabled:opacity-60`}
+                >
                   <Download size={14} strokeWidth={1.75} aria-hidden />
-                  Descargar QR
+                  {poster ? (posterBusy ? 'Generando…' : 'Descargar cartel') : 'Descargar QR'}
                 </button>
+                {poster && (
+                  <button type="button" onClick={downloadQr} className={actionClass}>
+                    Solo el QR
+                  </button>
+                )}
               </div>
             </div>
             <div className="flex shrink-0 justify-center rounded-xl border border-gray-200 bg-white p-2.5">

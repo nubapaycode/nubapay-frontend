@@ -40,6 +40,10 @@ import {
 import { cn, formatPrice } from '@/lib/utils'
 import { ORGANIZER_ACCENT_BACKGROUND, ORGANIZER_ACCENT_FOREGROUND, organizerAccentFilledButtonStyle } from '@/lib/organizerAccentCss'
 import { usePageTitleClass } from '@/components/organizer/PageTitleContext'
+import { ShareLinkCard } from '@/components/organizer/tickets/ShareLinkCard'
+import { usePublicOrigin } from '@/lib/hooks/usePublicOrigin'
+import { fetchOrganizerEventDetail } from '@/lib/organizerEvents'
+import { catalogPublicPath } from '@/lib/siteOrigin'
 import { SkeletonRegion, TabsSkeleton, ToolbarSkeleton } from '@/components/organizer/skeletons'
 
 function ToggleSwitch({
@@ -250,6 +254,24 @@ export function ProductsView({ eventId }: { eventId: string }) {
   const [catalogCounts, setCatalogCounts] = useState<WorkspaceProductsCounts | null>(null)
   const [selectingAllPages, setSelectingAllPages] = useState(false)
   const [error, setError] = useState('')
+  // Link público del catálogo (copiar, abrir y QR), igual que en Tickets y Parking.
+  const [eventSlug, setEventSlug] = useState('')
+  const [hasCover, setHasCover] = useState(true)
+  const [eventName, setEventName] = useState('')
+  const publicOrigin = usePublicOrigin()
+  useEffect(() => {
+    let cancelled = false
+    void fetchOrganizerEventDetail(eventId).then(res => {
+      if (cancelled || !res.ok) return
+      setEventSlug(res.event.slug)
+      setHasCover(Boolean(res.event.cover_image_url))
+      setEventName(res.event.name)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [eventId])
+  const catalogUrl = eventSlug && publicOrigin ? `${publicOrigin}${catalogPublicPath(eventSlug)}` : ''
   const [drawerMode, setDrawerMode] = useState<'product' | 'combo' | 'categories' | null>(null)
   const [drawerContent, setDrawerContent] = useState<'product' | 'combo' | 'categories' | null>(null)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
@@ -1031,6 +1053,17 @@ export function ProductsView({ eventId }: { eventId: string }) {
           <NewItemMenu onProduct={openNewProduct} onCombo={openNewCombo} />
         </div>
       </header>
+
+      {catalogUrl && (
+        <ShareLinkCard
+          url={catalogUrl}
+          hasCover={hasCover}
+          label="Link del catálogo"
+          fileName={`catalogo-${eventSlug}`}
+          onError={setError}
+          poster={{ title: eventName || 'Catálogo', kicker: 'Catálogo', cta: 'Escaneá para hacer tu pedido', lastStep: 'Pedí y pagá online' }}
+        />
+      )}
 
       {error && (
         <div className="mb-4 rounded-xl border border-red-100 bg-red-50/70 px-4 py-2.5 text-[13px] text-red-700">{error}</div>

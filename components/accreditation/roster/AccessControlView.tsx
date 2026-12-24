@@ -1,11 +1,30 @@
 'use client'
 
-import { AlertTriangle, Ban, Car, CheckCircle2, ChevronDown, Clock, ExternalLink, Search, ShieldAlert, User, XCircle } from 'lucide-react'
+import {
+  AlertTriangle,
+  Ban,
+  CalendarDays,
+  Car,
+  CheckCircle2,
+  ChevronDown,
+  Clock,
+  ExternalLink,
+  FileText,
+  Loader2,
+  Phone,
+  ScanSearch,
+  Search,
+  ShieldAlert,
+  StickyNote,
+  X,
+  XCircle,
+} from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { Btn, ErrorNote } from '@/components/accreditation/ui'
 import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeading'
 import { SkeletonRegion } from '@/components/organizer/skeletons'
+import { FaceAvatar } from '@/components/ui/FaceAvatar'
 import { Skeleton } from '@/components/ui/Skeleton'
 import {
   KIND_LABEL,
@@ -23,21 +42,24 @@ import { cn } from '@/lib/utils'
 import { AttachmentList } from './Attachments'
 import { DayChips, DocStatePill } from './shared'
 
-const VERDICT: Record<Verdict, { label: string; box: string; icon: React.ReactNode }> = {
+const VERDICT: Record<Verdict, { label: string; band: string; badge: string; Icon: typeof CheckCircle2 }> = {
   allowed: {
     label: 'Habilitado',
-    box: 'border-green-200 bg-green-50 text-green-800',
-    icon: <CheckCircle2 size={28} aria-hidden />,
+    band: 'bg-emerald-50 text-emerald-900',
+    badge: 'bg-emerald-500 text-white',
+    Icon: CheckCircle2,
   },
   warning: {
     label: 'Habilitado con observaciones',
-    box: 'border-amber-200 bg-amber-50 text-amber-800',
-    icon: <AlertTriangle size={28} aria-hidden />,
+    band: 'bg-amber-50 text-amber-900',
+    badge: 'bg-amber-500 text-white',
+    Icon: AlertTriangle,
   },
   denied: {
     label: 'No habilitado',
-    box: 'border-red-200 bg-red-50 text-red-800',
-    icon: <XCircle size={28} aria-hidden />,
+    band: 'bg-red-50 text-red-900',
+    badge: 'bg-red-500 text-white',
+    Icon: XCircle,
   },
 }
 
@@ -46,6 +68,20 @@ function timeAgo(iso: string | null): string {
   const d = new Date(iso)
   if (isNaN(d.getTime())) return ''
   return new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(d)
+}
+
+/** Patente con el aspecto de una chapa. */
+function Plate({ plate, size = 'lg' }: { plate: string; size?: 'sm' | 'lg' }) {
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center rounded-md border-2 border-gray-900 bg-white font-medium tabular-nums tracking-[0.12em] text-gray-900',
+        size === 'lg' ? 'px-2.5 py-0.5 text-[20px]' : 'px-1.5 text-[11px]',
+      )}
+    >
+      {plate}
+    </span>
+  )
 }
 
 /**
@@ -110,116 +146,177 @@ export function AccessControlView({ eventId }: { eventId: string }) {
     inputRef.current?.focus()
   }
 
-  const results = q.trim().length >= 3 ? (data?.results ?? []) : []
+  const query = q.trim()
+  const active = query.length >= 3
+  const results = active ? (data?.results ?? []) : []
   const exact = results.filter(r => r.exact)
   const shown = exact.length > 0 ? exact : results
+  const allowedCount = recent.filter(l => l.decision === 'allowed').length
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-3xl pb-16">
       <OrganizerToolHeading
         title="Control de acceso"
         inline
         actions={
           data?.today ? (
-            <span className="inline-flex h-8 items-center rounded-full bg-gray-100 px-3 text-[12.5px] font-medium text-gray-600">Hoy: {formatDay(data.today)}</span>
+            <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 text-[12.5px] font-medium text-gray-700">
+              <CalendarDays size={14} strokeWidth={1.75} className="text-gray-400" aria-hidden />
+              <span>Hoy, {formatDay(data.today)}</span>
+            </span>
           ) : undefined
         }
       />
 
+      {/* El buscador queda a mano en el celular. */}
       <form
+        role="search"
         onSubmit={e => {
           e.preventDefault()
-          if (q.trim().length >= 3) void search(q)
+          if (active) void search(q)
+          // En el celular, baja el teclado para ver el resultado.
+          if (window.matchMedia?.('(pointer: coarse)').matches) inputRef.current?.blur()
         }}
-        className="sticky top-0 z-20 -mx-4 mb-2 bg-white px-4 py-2 md:static md:mx-0 md:mb-5 md:p-0"
+        className="sticky top-0 z-20 -mx-4 bg-white/95 px-4 pb-3 pt-2 backdrop-blur supports-[backdrop-filter]:bg-white/80 md:static md:mx-0 md:bg-transparent md:px-0 md:pt-0 md:backdrop-blur-none"
       >
         <div className="relative">
-        <Search size={20} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden />
-        <input
-          ref={inputRef}
-          value={q}
-          onChange={e => setQ(e.target.value)}
-          placeholder="DNI o patente"
-          aria-label="DNI o patente"
-          autoComplete="off"
-          autoCapitalize="characters"
-          className="w-full rounded-2xl border border-gray-200 bg-white py-3 pl-12 pr-24 text-[17px] sm:py-4 sm:text-[20px] font-medium tracking-wide text-gray-900 shadow-card outline-none placeholder:font-normal placeholder:text-gray-400 focus:border-gray-900 focus:ring-4 focus:ring-gray-900/5"
-        />
-        {q && (
-          <button
-            type="button"
-            onClick={reset}
-            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-xl px-3 py-1.5 text-[13px] font-medium text-gray-500 hover:bg-gray-100"
-          >
-            Limpiar
-          </button>
-        )}
+          <Search size={20} strokeWidth={1.75} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden />
+          <input
+            ref={inputRef}
+            value={q}
+            onChange={e => setQ(e.target.value)}
+            placeholder="DNI o patente"
+            aria-label="DNI o patente"
+            autoComplete="off"
+            autoCapitalize="characters"
+            enterKeyHint="search"
+            className={cn(
+              'h-14 w-full rounded-2xl border border-transparent bg-gray-100/80 pl-12 text-[17px] font-medium tracking-wide text-gray-900 outline-none transition-[background-color,border-color,box-shadow] placeholder:font-normal placeholder:tracking-normal placeholder:text-gray-400 hover:bg-gray-100 focus:border-gray-900 focus:bg-white focus:ring-4 focus:ring-gray-900/5 sm:h-[60px] sm:text-[19px]',
+              q ? 'pr-24' : 'pr-4',
+            )}
+          />
+          {q && (
+            <div className="absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1">
+              {loading && <Loader2 size={16} className="animate-spin text-gray-400" aria-label="Buscando" />}
+              <button
+                type="button"
+                aria-label="Borrar la búsqueda"
+                onClick={reset}
+                className="flex size-10 touch-manipulation items-center justify-center rounded-xl text-gray-400 transition-colors hover:bg-gray-200/70 hover:text-gray-900"
+              >
+                <X size={18} aria-hidden />
+              </button>
+            </div>
+          )}
         </div>
+        {q && !active && <p className="mt-2 px-1 text-[12.5px] text-gray-500">Escribí al menos 3 caracteres.</p>}
+        {active && shown.length > 1 && (
+          <p className="mt-2 px-1 text-[12.5px] text-gray-500" aria-live="polite">
+            {shown.length} coincidencias<span className="sm:hidden">. Tocá una para ver sus datos.</span>
+          </p>
+        )}
       </form>
 
       <ErrorNote>{error}</ErrorNote>
 
-      {q.trim().length >= 3 &&
-        (loading && !data?.results.length ? (
-          <SkeletonRegion label="Buscando" className="rounded-2xl border border-line bg-white p-5 shadow-card">
-            <div className="flex items-start gap-4">
-              <Skeleton className="size-14 shrink-0 rounded-xl" />
+      {!active ? (
+        !q && (
+          <div className="mt-1 flex items-center gap-4 rounded-2xl border border-dashed border-gray-200 px-5 py-5">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-500">
+              <ScanSearch size={20} strokeWidth={1.75} aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[14px] font-medium text-gray-900">Buscá a quien llega a la puerta</p>
+              <p className="mt-0.5 text-[13px] text-gray-500">Con el DNI de la persona o la patente del vehículo ves si está habilitado hoy y registrás el ingreso.</p>
+            </div>
+          </div>
+        )
+      ) : loading && !data?.results.length ? (
+        <SkeletonRegion label="Buscando" className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
+          <Skeleton className="h-[68px] w-full rounded-none" />
+          <div className="p-5">
+            <div className="flex items-center gap-4">
+              <Skeleton className="size-14 shrink-0 rounded-full" />
               <div className="min-w-0 flex-1 space-y-2">
                 <Skeleton className="h-5 w-48" />
-                <Skeleton className="h-3.5 w-64" />
-                <Skeleton className="h-3.5 w-40" />
+                <Skeleton className="h-3.5 w-32" />
               </div>
             </div>
             <Skeleton className="mt-5 h-12 w-full rounded-xl" />
-          </SkeletonRegion>
-        ) : shown.length === 0 && !loading ? (
-          <div className="flex items-center gap-4 rounded-2xl border border-red-200 bg-red-50 p-5 text-red-800">
-            <ShieldAlert size={28} aria-hidden />
-            <div>
-              <p className="text-[17px] font-medium">No está en la nómina</p>
-              <p className="text-[13px]">No hay ninguna persona ni vehículo cargado con “{q.trim()}”. No tiene acreditación para ingresar.</p>
-            </div>
           </div>
-        ) : (
-          <div className="space-y-3 sm:space-y-4">
-            {shown.length > 1 && <p className="text-[13px] text-gray-500 sm:hidden">{shown.length} coincidencias. Tocá una para ver sus datos.</p>}
-            {shown.map(r => (
-              <ResultCard
-                key={r.type === 'person' ? r.person.id : r.vehicle.id}
-                result={r}
-                collapsible={shown.length > 1}
-                today={data?.today}
-                onLogged={async () => {
-                  await search(q)
-                  await loadRecent()
-                }}
-                api={api}
-              />
-            ))}
+        </SkeletonRegion>
+      ) : shown.length === 0 && !loading ? (
+        <div className="flex items-center gap-4 rounded-2xl border border-red-200 bg-red-50 p-5 text-red-800">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600">
+            <ShieldAlert size={22} aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <p className="text-[17px] font-medium">No está en la nómina</p>
+            <p className="mt-0.5 text-[13px] text-red-700">No hay ninguna persona ni vehículo cargado con “{query}”. No tiene acreditación para ingresar.</p>
           </div>
-        ))}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {shown.map(r => (
+            <ResultCard
+              key={r.type === 'person' ? r.person.id : r.vehicle.id}
+              result={r}
+              collapsible={shown.length > 1}
+              today={data?.today}
+              onLogged={async () => {
+                await search(q)
+                await loadRecent()
+              }}
+              api={api}
+            />
+          ))}
+        </div>
+      )}
 
       {recent.length > 0 && (
-        <div className="mt-10">
-          <p className="mb-2 text-[13px] font-medium text-gray-900">Últimos registros</p>
-          <ul className="divide-y divide-gray-100 rounded-2xl border border-line bg-white">
+        <section aria-label="Últimos registros" className="mt-10">
+          <div className="mb-2.5 flex items-baseline justify-between gap-3 px-1">
+            <h2 className="text-[14px] font-medium text-gray-900">Últimos registros</h2>
+            <p className="text-[12.5px] tabular-nums text-gray-500">
+              {allowedCount} {allowedCount === 1 ? 'ingreso' : 'ingresos'} · {recent.length - allowedCount} {recent.length - allowedCount === 1 ? 'rechazo' : 'rechazos'}
+            </p>
+          </div>
+          <ul className="divide-y divide-gray-100 rounded-2xl border border-gray-200 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
             {recent.map(l => (
-              <li key={l.id} className="flex items-center gap-3 px-4 py-2.5 text-[13px]">
-                {l.decision === 'allowed' ? (
-                  <CheckCircle2 size={16} className="shrink-0 text-green-600" aria-label="Ingresó" />
-                ) : (
-                  <Ban size={16} className="shrink-0 text-red-600" aria-label="Rechazado" />
-                )}
-                <span className="min-w-0 flex-1 sm:truncate">
-                  <span className="block truncate font-medium text-gray-900 sm:inline">{l.label}</span>
-                  <span className="hidden text-gray-500 sm:inline"> · </span>
-                  <span className="block truncate text-[12px] text-gray-500 sm:inline sm:text-[13px]">{[l.detail, l.contractor].filter(Boolean).join(' · ')}</span>
+              <li key={l.id} className="flex items-center gap-3 px-4 py-3">
+                <span className="relative shrink-0">
+                  {l.subject_type === 'person' ? (
+                    <FaceAvatar seed={l.label} size={34} />
+                  ) : (
+                    <span className="flex size-[34px] items-center justify-center rounded-full bg-gray-100 text-gray-500">
+                      <Car size={16} strokeWidth={1.75} aria-hidden />
+                    </span>
+                  )}
+                  <span
+                    className={cn(
+                      'absolute -bottom-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full ring-2 ring-white',
+                      l.decision === 'allowed' ? 'bg-emerald-500 text-white' : 'bg-red-500 text-white',
+                    )}
+                    role="img"
+                    aria-label={l.decision === 'allowed' ? 'Ingresó' : 'Rechazado'}
+                  >
+                    {l.decision === 'allowed' ? <CheckCircle2 size={10} strokeWidth={3} aria-hidden /> : <Ban size={9} strokeWidth={3} aria-hidden />}
+                  </span>
                 </span>
-                <span className="shrink-0 text-[12px] text-gray-500">{timeAgo(l.at)}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13.5px] font-medium text-gray-900">{l.label}</span>
+                  <span className="block truncate text-[12.5px] text-gray-500">{[l.detail, l.contractor].filter(Boolean).join(' · ')}</span>
+                </span>
+                <span className="shrink-0 text-right">
+                  <span className={cn('block text-[12px] font-medium', l.decision === 'allowed' ? 'text-emerald-700' : 'text-red-600')}>
+                    {l.decision === 'allowed' ? 'Ingresó' : 'Rechazado'}
+                  </span>
+                  <span className="block text-[12px] tabular-nums text-gray-500">{timeAgo(l.at)}</span>
+                </span>
               </li>
             ))}
           </ul>
-        </div>
+        </section>
       )}
     </div>
   )
@@ -252,6 +349,10 @@ function ResultCard({
   const c = r.contractor
   const personId = r.type === 'person' ? r.person.id : ''
   const docs = r.type === 'person' ? r.person.documents : []
+  const docsLoaded = docs.filter(d => d.state === 'loaded').length
+  const notes = r.type === 'person' ? r.person.notes : r.vehicle.notes
+  const blocks = r.issues.filter(i => i.level === 'block')
+  const warnings = r.issues.filter(i => i.level !== 'block')
 
   const log = async (decision: 'allowed' | 'denied') => {
     setBusy(decision)
@@ -267,7 +368,8 @@ function ResultCard({
   }
 
   return (
-    <article className="overflow-hidden rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+    <article className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+      {/* Con varios resultados, en el celular arranca plegado: solo quién es y el veredicto. */}
       {collapsible && (
         <button
           type="button"
@@ -275,134 +377,183 @@ function ResultCard({
           onClick={() => setExpanded(x => !x)}
           className="flex w-full items-center gap-3 px-4 py-3 text-left sm:hidden"
         >
-          <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-full border [&_svg]:size-[18px]', v.box)}>{v.icon}</span>
+          <span className="relative shrink-0">
+            {r.type === 'person' ? (
+              <FaceAvatar seed={r.person.full_name} size={38} />
+            ) : (
+              <span className="flex size-[38px] items-center justify-center rounded-full bg-gray-100 text-gray-500">
+                <Car size={17} strokeWidth={1.75} aria-hidden />
+              </span>
+            )}
+            <span className={cn('absolute -bottom-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full ring-2 ring-white', v.badge)}>
+              <v.Icon size={10} strokeWidth={3} aria-hidden />
+            </span>
+          </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15px] font-medium text-gray-900">{r.type === 'person' ? r.person.full_name : r.vehicle.plate}</span>
             <span className="block truncate text-[12.5px] text-gray-500">
-              {[r.type === 'person' ? `DNI ${formatDni(r.person.dni)}` : r.vehicle.brand_model, c.business_name].filter(Boolean).join(' · ')}
+              {v.label} · {c.business_name}
             </span>
           </span>
           <ChevronDown size={16} className={cn('shrink-0 text-gray-400 transition-transform', expanded && 'rotate-180')} aria-hidden />
         </button>
       )}
-      <div className={cn('flex items-center gap-3 border-b px-4 py-3.5 sm:px-5 sm:py-4', v.box, folded && 'max-sm:hidden', collapsible && 'max-sm:border-t')}>
-        <span className="shrink-0">{v.icon}</span>
-        <div className="min-w-0">
-          <p className="text-[17px] font-medium leading-tight sm:text-[18px]">{v.label}</p>
-          {r.issues.length > 0 && (
-            <p className="mt-0.5 text-[12.5px] opacity-80 sm:hidden">
-              {r.issues.length === 1 ? '1 motivo para revisar' : `${r.issues.length} motivos para revisar`}
-            </p>
-          )}
-          {r.last_access && (
-            <p className="mt-0.5 flex items-center gap-1 text-[12px] opacity-80">
+
+      {/* El veredicto, grande: es lo primero que se mira en la puerta. */}
+      <div className={cn('flex items-center gap-3 px-4 py-3.5 sm:px-5 sm:py-4', v.band, folded && 'max-sm:hidden')}>
+        <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-full', v.badge)}>
+          <v.Icon size={22} strokeWidth={2} aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[18px] font-medium leading-tight sm:text-[19px]">{v.label}</p>
+          {r.last_access ? (
+            <p className="mt-0.5 flex items-center gap-1 text-[12.5px] opacity-75">
               <Clock size={12} aria-hidden />
               {r.last_access.decision === 'allowed' ? 'Último ingreso' : 'Rechazado'} {timeAgo(r.last_access.at)}
               {r.last_access.entries > 1 && ` · ${r.last_access.entries} ingresos`}
             </p>
+          ) : (
+            r.issues.length > 0 && (
+              <p className="mt-0.5 text-[12.5px] opacity-75">
+                {r.issues.length === 1 ? '1 motivo para revisar' : `${r.issues.length} motivos para revisar`}
+              </p>
+            )
           )}
         </div>
       </div>
 
-      {/* En el celular los motivos y los botones van arriba de los datos: es lo que se usa en la puerta. */}
-      <div className={cn('flex flex-col gap-4 p-4 sm:p-5', folded && 'max-sm:hidden')}>
-        {r.type === 'person' ? (
-          <div className="flex items-start gap-3">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-500">
-              <User size={20} aria-hidden />
-            </span>
-            <div className="min-w-0">
-              <p className="text-[20px] font-medium leading-tight text-gray-900">{r.person.full_name}</p>
-              <p className="mt-0.5 text-[15px] tabular-nums text-gray-500">DNI {formatDni(r.person.dni)}</p>
-              {r.person.role && <p className="text-[13px] text-gray-500">{r.person.role}</p>}
-            </div>
-          </div>
-        ) : (
-          <div className="flex items-start gap-3">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-500">
-              <Car size={20} aria-hidden />
-            </span>
-            <div className="min-w-0">
-              <p className="inline-block rounded-md border-2 border-gray-900 px-2.5 py-0.5 tabular-nums tracking-wider text-[20px] font-medium tracking-widest">{r.vehicle.plate}</p>
-              <p className="mt-1 text-[14px] text-gray-500">{[r.vehicle.brand_model, r.vehicle.color].filter(Boolean).join(' · ')}</p>
-            </div>
+      <div className={cn('p-4 sm:p-5', folded && 'max-sm:hidden')}>
+        {/* Quién es */}
+        <div className="flex items-center gap-4">
+          {r.type === 'person' ? (
+            <>
+              <FaceAvatar seed={r.person.full_name} size={56} />
+              <div className="min-w-0">
+                <p className="break-words text-[20px] font-medium leading-tight text-gray-900">{r.person.full_name}</p>
+                <p className="mt-1 text-[14px] text-gray-500">
+                  <span className="tabular-nums">DNI {formatDni(r.person.dni)}</span>
+                  {r.person.role && <span> · {r.person.role}</span>}
+                </p>
+              </div>
+            </>
+          ) : (
+            <>
+              <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-500">
+                <Car size={24} strokeWidth={1.75} aria-hidden />
+              </span>
+              <div className="min-w-0">
+                <Plate plate={r.vehicle.plate} />
+                <p className="mt-1.5 text-[14px] text-gray-500">{[r.vehicle.brand_model, r.vehicle.color].filter(Boolean).join(' · ') || 'Vehículo'}</p>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Motivos: primero lo que impide entrar, después las observaciones. */}
+        {(blocks.length > 0 || warnings.length > 0) && (
+          <div className="mt-4 space-y-1.5">
+            <IssueList issues={blocks} />
+            <IssueList issues={warnings} />
           </div>
         )}
 
-        <dl className="order-4 grid gap-x-6 gap-y-3 border-t border-gray-100 pt-4 text-[14px] sm:order-none sm:grid-cols-2 sm:border-0 sm:pt-0 sm:text-[13px]">
-          <div>
-            <dt className="text-gray-500">Empresa</dt>
-            <dd className="font-medium text-gray-900">
-              {c.business_name}
-              {c.cuit && <span className="font-normal text-gray-500"> · CUIT {c.cuit}</span>}
-            </dd>
-            <dd className="text-[12px] text-gray-500">{[c.task, KIND_LABEL[c.kind]].filter(Boolean).join(' · ')}</dd>
+        {notes && (
+          <p className="mt-3 flex items-start gap-2 rounded-xl bg-gray-50 px-3.5 py-2.5 text-[13px] text-gray-700">
+            <StickyNote size={15} className="mt-0.5 shrink-0 text-gray-400" aria-hidden />
+            <span>{notes}</span>
+          </p>
+        )}
+
+        {error && (
+          <div className="mt-3">
+            <ErrorNote>{error}</ErrorNote>
           </div>
-          <div>
-            <dt className="text-gray-500">Seguro</dt>
-            <dd className="font-medium text-gray-900">
-              {r.type === 'person'
-                ? [r.person.insurance_type, r.person.insurer].filter(Boolean).join(' · ') || '—'
-                : r.vehicle.insurer || '—'}
+        )}
+
+        {/* Las acciones arriba de los datos: es lo que se usa en la puerta. */}
+        <div className="mt-4 grid gap-2 sm:grid-cols-2">
+          <Btn
+            className="h-12 rounded-xl text-[15px]"
+            onClick={() => void log('allowed')}
+            loading={busy === 'allowed'}
+            disabled={busy !== null}
+            variant={r.verdict === 'denied' ? 'secondary' : 'primary'}
+          >
+            {busy !== 'allowed' && <CheckCircle2 size={17} aria-hidden />} {r.verdict === 'denied' ? 'Dejar pasar igual' : 'Registrar ingreso'}
+          </Btn>
+          <Btn className="h-12 rounded-xl text-[15px]" variant="danger" onClick={() => void log('denied')} loading={busy === 'denied'} disabled={busy !== null}>
+            {busy !== 'denied' && <Ban size={17} aria-hidden />} No permitir ingreso
+          </Btn>
+        </div>
+
+        {/* Datos */}
+        <dl className="mt-5 grid gap-x-6 gap-y-4 border-t border-gray-100 pt-4 sm:grid-cols-2">
+          <div className="min-w-0">
+            <dt className="text-[11.5px] text-gray-400">Empresa</dt>
+            <dd className="mt-0.5 text-[14px] font-medium text-gray-900">{c.business_name}</dd>
+            <dd className="text-[12.5px] text-gray-500">{[c.cuit && `CUIT ${c.cuit}`, c.task, KIND_LABEL[c.kind]].filter(Boolean).join(' · ')}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[11.5px] text-gray-400">Seguro</dt>
+            <dd className="mt-0.5 text-[14px] font-medium text-gray-900">
+              {r.type === 'person' ? [r.person.insurance_type, r.person.insurer].filter(Boolean).join(' · ') || '—' : r.vehicle.insurer || '—'}
             </dd>
             {r.type === 'vehicle' && r.vehicle.insurance_doc.has_file && (
               <dd>
                 <button
                   type="button"
                   onClick={() => void openFile(() => api.vehicleInsuranceUrl(r.vehicle.id))}
-                  className="inline-flex items-center gap-1 text-[12px] text-gray-500 underline-offset-2 hover:underline"
+                  className="inline-flex items-center gap-1 text-[12.5px] text-gray-500 underline-offset-2 hover:text-gray-900 hover:underline"
                 >
                   Ver póliza <ExternalLink size={11} aria-hidden />
                 </button>
               </dd>
             )}
           </div>
-          <div>
-            <dt className="mb-1 text-gray-500">Entrada válida</dt>
+          <div className="min-w-0">
+            <dt className="mb-1 text-[11.5px] text-gray-400">Entrada válida</dt>
             <dd>
               <DayChips value={r.type === 'person' ? r.person.day_phases : r.vehicle.day_phases} size="lg" today={today} />
             </dd>
           </div>
           {(c.manager_name || c.manager_phone) && (
-            <div>
-              <dt className="text-gray-500">Responsable de la empresa</dt>
-              <dd className="font-medium text-gray-900">
-                {c.manager_name}
-                {c.manager_phone && (
-                  <a href={`tel:${c.manager_phone}`} className="ml-1 font-normal text-gray-500 underline">
-                    {c.manager_phone}
+            <div className="min-w-0">
+              <dt className="text-[11.5px] text-gray-400">Responsable de la empresa</dt>
+              <dd className="mt-0.5 text-[14px] font-medium text-gray-900">{c.manager_name || '—'}</dd>
+              {c.manager_phone && (
+                <dd>
+                  <a
+                    href={`tel:${c.manager_phone}`}
+                    className="inline-flex items-center gap-1 text-[12.5px] tabular-nums text-gray-500 underline-offset-2 hover:text-gray-900 hover:underline"
+                  >
+                    <Phone size={11} aria-hidden /> {c.manager_phone}
                   </a>
-                )}
-              </dd>
+                </dd>
+              )}
             </div>
           )}
         </dl>
 
-        {(r.type === 'person' ? r.person.notes : r.vehicle.notes) && (
-          <p className="order-1 rounded-xl bg-gray-50 px-3.5 py-2.5 text-[13px] text-gray-700 sm:order-none">
-            <span className="font-medium">Nota: </span>
-            {r.type === 'person' ? r.person.notes : r.vehicle.notes}
-          </p>
-        )}
-
-        <IssueList issues={r.issues.filter(i => i.level === 'block')} className="order-1" />
-        <IssueList issues={r.issues.filter(i => i.level !== 'block')} className="order-3" />
-
         {r.type === 'person' && docs.length > 0 && (
-          <div className="order-5 sm:order-none">
+          <div className="mt-4 rounded-xl border border-gray-100">
             <button
               type="button"
+              aria-expanded={showDocs}
               onClick={() => setShowDocs(s => !s)}
-              className="flex w-full items-center gap-1 py-1.5 text-[13px] font-medium text-gray-500 hover:text-gray-900 sm:w-auto sm:py-0"
+              className="flex w-full items-center gap-2.5 px-3.5 py-3 text-left text-[13px] font-medium text-gray-700 hover:text-gray-900"
             >
-              <ChevronDown size={14} className={cn('transition-transform', showDocs && 'rotate-180')} aria-hidden />
-              Documentación ({docs.filter(d => d.state === 'loaded').length}/{docs.length})
+              <FileText size={15} strokeWidth={1.75} className="shrink-0 text-gray-400" aria-hidden />
+              <span className="flex-1">Documentación</span>
+              <span className={cn('tabular-nums', docsLoaded === docs.length ? 'text-emerald-700' : 'text-gray-500')}>
+                {docsLoaded}/{docs.length}
+              </span>
+              <ChevronDown size={15} className={cn('shrink-0 text-gray-400 transition-transform', showDocs && 'rotate-180')} aria-hidden />
             </button>
             {showDocs && (
-              <ul className="mt-2 space-y-1.5">
+              <ul className="divide-y divide-gray-100 border-t border-gray-100">
                 {docs.map(d => (
-                  <li key={d.key} className="flex items-center justify-between gap-3 text-[13px]">
-                    <span className="text-gray-700">
+                  <li key={d.key} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-[13px]">
+                    <span className="min-w-0 text-gray-700">
                       {d.has_file ? (
                         <button
                           type="button"
@@ -415,8 +566,13 @@ function ResultCard({
                       ) : (
                         d.label
                       )}
-                      {d.source && <span className="text-gray-500"> · {d.source === 'contractor' ? 'global' : 'individual'}</span>}
-                      {d.expires_on && <span className="text-gray-500"> · vence {d.expires_on.split('-').reverse().join('/')}</span>}
+                      {(d.source || d.expires_on) && (
+                        <span className="block text-[12px] text-gray-500">
+                          {[d.source && (d.source === 'contractor' ? 'Global' : 'Individual'), d.expires_on && `Vence ${d.expires_on.split('-').reverse().join('/')}`]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+                      )}
                     </span>
                     <DocStatePill state={d.state} />
                   </li>
@@ -427,8 +583,8 @@ function ResultCard({
         )}
 
         {(r.files.length > 0 || r.contractor_files.length > 0) && (
-          <div className="order-6 space-y-2 sm:order-none">
-            <p className="text-[13px] font-medium text-gray-500">Archivos para revisar</p>
+          <div className="mt-4 space-y-2">
+            <p className="text-[11.5px] text-gray-400">Archivos para revisar</p>
             <AttachmentList files={r.files} api={api} compact />
             {r.contractor_files.length > 0 && (
               <div>
@@ -438,26 +594,6 @@ function ResultCard({
             )}
           </div>
         )}
-
-        {error && (
-          <div className="order-2 sm:order-none">
-            <ErrorNote>{error}</ErrorNote>
-          </div>
-        )}
-        <div className="order-2 flex flex-col gap-2 sm:order-none sm:flex-row sm:pt-1">
-          <Btn
-            className="h-12 text-[15px] sm:h-9 sm:flex-1"
-            onClick={() => void log('allowed')}
-            loading={busy === 'allowed'}
-            disabled={busy !== null}
-            variant={r.verdict === 'denied' ? 'secondary' : 'primary'}
-          >
-            <CheckCircle2 size={16} aria-hidden /> {r.verdict === 'denied' ? 'Dejar pasar igual' : 'Registrar ingreso'}
-          </Btn>
-          <Btn className="h-12 text-[15px] sm:h-9 sm:flex-1" variant="danger" onClick={() => void log('denied')} loading={busy === 'denied'} disabled={busy !== null}>
-            <Ban size={16} aria-hidden /> No permitir ingreso
-          </Btn>
-        </div>
       </div>
     </article>
   )
@@ -465,20 +601,14 @@ function ResultCard({
 
 type Issue = CheckResult['issues'][number]
 
-/** Motivos de rechazo u observaciones. En el celular van juntos en un solo recuadro para que ocupen menos. */
-function IssueList({ issues, className }: { issues: Issue[]; className: string }) {
+/** Motivos de rechazo u observaciones, en un solo recuadro por tipo. */
+function IssueList({ issues }: { issues: Issue[] }) {
   if (issues.length === 0) return null
   const block = issues[0].level === 'block'
   return (
-    <ul
-      className={cn(
-        'rounded-xl py-1.5 text-[13px] sm:order-none sm:space-y-1.5 sm:bg-transparent sm:py-0',
-        block ? 'bg-red-50 text-red-800' : 'bg-amber-50 text-amber-800',
-        className,
-      )}
-    >
+    <ul className={cn('rounded-xl px-3.5 py-2 text-[13px]', block ? 'bg-red-50 text-red-800' : 'bg-amber-50 text-amber-800')}>
       {issues.map(i => (
-        <li key={i.text} className={cn('flex items-start gap-2 px-3 py-1 sm:rounded-xl sm:py-2', block ? 'sm:bg-red-50' : 'sm:bg-amber-50')}>
+        <li key={i.text} className="flex items-start gap-2 py-1">
           {block ? <XCircle size={15} className="mt-0.5 shrink-0" aria-hidden /> : <AlertTriangle size={15} className="mt-0.5 shrink-0" aria-hidden />}
           {i.text}
         </li>

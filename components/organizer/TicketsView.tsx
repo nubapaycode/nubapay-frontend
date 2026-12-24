@@ -334,6 +334,7 @@ export function TicketsView({
   const [inheritsParking, setInheritsParking] = useState(false)
   const [eventSlug, setEventSlug] = useState('')
   const [hasCover, setHasCover] = useState(true)
+  const [eventName, setEventName] = useState('')
   const [mapsUrl, setMapsUrl] = useState<string | null>(null)
   const [mapsResolved, setMapsResolved] = useState<string | null>(null)
   const origin = usePublicOrigin()
@@ -359,6 +360,7 @@ export function TicketsView({
       setEventSlug(res.event.slug)
       setInheritsParking(Boolean(res.event.parent_event_id))
       setHasCover(Boolean(res.event.cover_image_url))
+      setEventName(res.event.name)
       setMapsUrl(res.event.parking_maps_url ?? null)
       setMapsResolved(res.event.parking_maps_resolved_url ?? null)
     })
@@ -488,6 +490,13 @@ export function TicketsView({
   const publicUrl =
     !isAccount && eventSlug && origin ? `${origin}${(isParking ? parkingPath : ticketsPath)(eventSlug)}` : ''
   /** Parking sin límite de lugares: se avisa para no vender más de los que hay. */
+  /** Cartel para imprimir el link (nombre del evento y QR). */
+  const sharePoster = {
+    title: eventName || (isParking ? 'Parking' : 'Tickets'),
+    kicker: isParking ? 'Parking' : 'Tickets',
+    cta: isParking ? 'Escaneá para reservar tu lugar' : 'Escaneá para comprar tu entrada',
+    lastStep: isParking ? 'Reservá y pagá online' : 'Comprá y pagá online',
+  }
   const unlimitedParking = isParking ? tickets.filter(t => t.stock == null && t.is_active) : []
 
   const renderUnlimitedNotice = () =>
@@ -820,6 +829,7 @@ export function TicketsView({
             publicUrl={publicUrl}
             hasCover={hasCover}
             fileName={`parking-${eventSlug}`}
+            poster={sharePoster}
             mapsUrl={mapsUrl}
             mapsResolved={mapsResolved}
             onMapsSaved={(url, resolved) => {
@@ -882,6 +892,7 @@ export function TicketsView({
                 label={copy.shareLabel}
                 fileName={`parking-${eventSlug}`}
                 onError={setError}
+                poster={sharePoster}
                 stacked
                 className="mb-0"
               />
@@ -907,6 +918,7 @@ export function TicketsView({
               label={copy.shareLabel}
               fileName={`tickets-${eventSlug}`}
               onError={setError}
+              poster={sharePoster}
             />
           )}
 

@@ -25,6 +25,13 @@ jest.mock('@/lib/organizerWorkspace', () => ({
   upsertWorkspaceProductPromotion: jest.fn(),
 }))
 
+jest.mock('@/lib/organizerEvents', () => ({
+  fetchOrganizerEventDetail: jest.fn().mockResolvedValue({
+    ok: true,
+    event: { slug: 'mi-fiesta', cover_image_url: 'https://x/y.jpg' },
+  }),
+}))
+
 const eventId = '00000000-0000-0000-0000-000000000001'
 
 const mockCategories = [{ id: 'c1', name: 'Bebidas', sort_order: 0, is_active: true }]

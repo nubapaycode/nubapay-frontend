@@ -4,6 +4,7 @@ import { AlertTriangle, Check, Copy, Download, ExternalLink, QrCode } from 'luci
 import { QRCodeCanvas } from 'qrcode.react'
 import { useRef, useState } from 'react'
 
+import { type QrPosterData, downloadQrPoster } from '@/lib/shareQrPoster'
 import { cn } from '@/lib/utils'
 
 /** Link público de tickets con copiar, abrir y un QR descargable (para flyers, redes o la puerta). */
@@ -14,6 +15,7 @@ export function ShareLinkCard({
   fileName,
   onError,
   stacked = false,
+  poster,
   className,
 }: {
   url: string
@@ -23,8 +25,11 @@ export function ShareLinkCard({
   onError: (msg: string) => void
   /** Columna angosta (panel lateral): link arriba y botones abajo, sin pasar a fila en pantallas anchas. */
   stacked?: boolean
+  /** Datos para el cartel para imprimir (nombre del evento y rótulo). Sin esto se descarga solo el QR. */
+  poster?: Omit<QrPosterData, 'url'>
   className?: string
 }) {
+  const [posterBusy, setPosterBusy] = useState(false)
   const [copied, setCopied] = useState(false)
   const [qrOpen, setQrOpen] = useState(false)
   const qrRef = useRef<HTMLCanvasElement>(null)
@@ -46,6 +51,18 @@ export function ShareLinkCard({
     a.href = canvas.toDataURL('image/png')
     a.download = `${fileName}-qr.png`
     a.click()
+  }
+
+  const downloadPoster = async () => {
+    if (!poster) return
+    setPosterBusy(true)
+    try {
+      await downloadQrPoster({ ...poster, url }, `${fileName}-qr.png`)
+    } catch {
+      onError('No se pudo generar el cartel. Probá descargar solo el QR.')
+    } finally {
+      setPosterBusy(false)
+    }
   }
 
   const display = url.replace(/^https?:\/\//, '')
@@ -104,15 +121,31 @@ export function ShareLinkCard({
           </div>
           <div className={cn('flex-1 text-center', !stacked && 'sm:text-left')}>
             <p className="text-[13px] font-medium text-gray-900">Escaneá para comprar</p>
-            <p className="mt-0.5 text-[12px] text-gray-500">Usalo en flyers, historias o en la puerta del evento.</p>
-            <button
-              type="button"
-              onClick={downloadQr}
-              className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-lg bg-gray-900 px-3 text-[12px] font-medium text-white transition-colors hover:bg-gray-800"
-            >
-              <Download size={14} strokeWidth={1.75} aria-hidden />
-              Descargar PNG
-            </button>
+            <p className="mt-0.5 text-[12px] text-gray-500">
+              {poster
+                ? 'Un cartel A4 en blanco y negro, listo para imprimir en cualquier impresora o achicar a A5 o A6 para las mesas.'
+                : 'Usalo en flyers, historias o en la puerta del evento.'}
+            </p>
+            <div className={cn('mt-3 flex flex-wrap items-center justify-center gap-1.5', !stacked && 'sm:justify-start')}>
+              <button
+                type="button"
+                onClick={poster ? () => void downloadPoster() : downloadQr}
+                disabled={posterBusy}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-gray-900 px-3 text-[12px] font-medium text-white transition-colors hover:bg-gray-800 disabled:opacity-60"
+              >
+                <Download size={14} strokeWidth={1.75} aria-hidden />
+                {poster ? (posterBusy ? 'Generando…' : 'Descargar cartel') : 'Descargar PNG'}
+              </button>
+              {poster && (
+                <button
+                  type="button"
+                  onClick={downloadQr}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 text-[12px] font-medium text-gray-700 transition-colors hover:bg-gray-50 hover:text-gray-900"
+                >
+                  Solo el QR
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}

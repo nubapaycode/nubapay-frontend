@@ -162,7 +162,8 @@ describe('TicketsView', () => {
     render(<TicketsView eventId={eventId} />)
     await userEvent.click(await screen.findByRole('button', { name: 'QR' }))
     expect(screen.getByLabelText('Código QR del link de tickets')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Descargar PNG/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Descargar cartel/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Solo el QR' })).toBeInTheDocument()
   })
 
   it('duplica un ticket pausado', async () => {

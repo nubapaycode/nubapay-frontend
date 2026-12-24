@@ -57,7 +57,7 @@ export default function OrganizerDashboardEntryPage() {
   }, [router])
 
   return (
-    <div className="flex min-h-[50vh] items-center justify-center bg-white">
+    <div className="flex min-h-screen items-center justify-center bg-white">
       <NubapayLoader />
     </div>
   )
