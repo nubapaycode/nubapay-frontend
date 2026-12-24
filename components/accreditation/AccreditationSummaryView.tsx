@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowUpRight, Check, Clock, Copy, FileSpreadsheet, type LucideIcon, RefreshCw, UserCheck, UserPlus } from 'lucide-react'
+import { ArrowUpRight, Check, Clock, Copy, FileSpreadsheet, type LucideIcon, Play, RefreshCw, UserCheck, UserPlus } from 'lucide-react'
 import Link from 'next/link'
 import { type CSSProperties, useCallback, useEffect, useMemo, useState } from 'react'
 
@@ -63,6 +63,7 @@ export function AccreditationSummaryView() {
   }, [event.id])
 
   const base = `${ACCREDITATION_HOME}/${event.id}`
+  const ended = accreditationEnded(event)
 
   return (
     <div className="mx-auto max-w-6xl pb-16">
@@ -72,9 +73,21 @@ export function AccreditationSummaryView() {
         title="Resumen"
         inline
         actions={
-          <Btn variant="secondary" className="h-10 sm:h-9" onClick={() => void refresh()} loading={refreshing} disabled={!data}>
-            {!refreshing && <RefreshCw size={14} strokeWidth={1.75} aria-hidden />} Actualizar
-          </Btn>
+          <div className="flex items-center gap-2">
+            {/* El cierre animado, cuando el evento ya terminó y alguien vino */}
+            {ended && (data?.counts.checked_in ?? 0) > 0 && (
+              <Link
+                href={`${base}/cierre`}
+                className="inline-flex h-10 items-center gap-2 rounded-xl bg-gray-900 px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-gray-800 sm:h-9"
+              >
+                <Play size={14} strokeWidth={1.75} aria-hidden />
+                Ver el cierre
+              </Link>
+            )}
+            <Btn variant="secondary" className="h-10 sm:h-9" onClick={() => void refresh()} loading={refreshing} disabled={!data}>
+              {!refreshing && <RefreshCw size={14} strokeWidth={1.75} aria-hidden />} Actualizar
+            </Btn>
+          </div>
         }
       />
       <ErrorNote>{error}</ErrorNote>
@@ -98,6 +111,17 @@ export function AccreditationSummaryView() {
       )}
     </div>
   )
+}
+
+/**
+ * Terminó: finalizado a mano, o ya pasó el fin (o, sin fin, un día desde el inicio). Las fechas de una
+ * acreditación vienen en hora de Argentina, sin zona.
+ */
+function accreditationEnded(e: { status: string; starts_at: string | null; ends_at: string | null }): boolean {
+  if (e.status === 'finished') return true
+  const ar = (s: string) => new Date(`${s.slice(0, 19)}-03:00`).getTime()
+  if (e.ends_at) return ar(e.ends_at) < Date.now()
+  return e.starts_at ? ar(e.starts_at) + 24 * 3600_000 < Date.now() : false
 }
 
 // ─── Números ─────────────────────────────────────────────────────────────────────────

@@ -4,6 +4,8 @@
  *
  * `pattern` puede ser una regexp o una función que recibe los segmentos del path.
  */
+import { RECAP_DEMO } from '@/components/organizer/recap/recapDemo'
+import type { EventRecapResponse } from '@/lib/eventRecap'
 import {
   MOCK_EVENT_ID,
   mockBlocks,
@@ -234,6 +236,13 @@ const routes: MockRoute[] = [
     method: 'GET',
     match: (s) => s[0] === 'events' && s[2] === 'dashboard' && !s[3],
     handler: () => mockDashboard,
+  },
+
+  // ── Cierre del evento: la demo principal, en el formato del backend ─────────
+  {
+    method: 'GET',
+    match: (s) => s[0] === 'events' && s[2] === 'recap' && !s[3],
+    handler: () => recapDemoAsApi(),
   },
 
   // ── Orders ────────────────────────────────────────────────────────────────
@@ -722,5 +731,32 @@ export function resolveMock(
     if (err instanceof MockHttpError) return { status: err.status, json: err.json }
     console.error('[MOCK] Error en handler:', err)
     return { status: 500, json: { error: 'Error en mock handler' } }
+  }
+}
+
+/** `RECAP_DEMO` en snake_case, como lo devuelve `GET /api/events/<id>/recap`. */
+function recapDemoAsApi(): EventRecapResponse {
+  const d = RECAP_DEMO
+  const att = (a: typeof d.tickets) => (a ? { sold: a.sold, capacity: a.capacity, checked_in: a.checkedIn } : null)
+  return {
+    kind: d.kind ?? 'catalog',
+    event: { name: d.event.name, venue: d.event.venue ?? null, starts_at: d.event.startsAt, cover_url: d.event.coverUrl ?? null },
+    total_revenue: d.totalRevenue,
+    order_count: d.orderCount,
+    delivered_orders: d.deliveredOrders,
+    presale: d.presale ?? null,
+    hours: d.hours.map(h => ({
+      day: h.day ?? d.event.startsAt.slice(0, 10),
+      start: h.start,
+      revenue: h.revenue,
+      orders: h.orders,
+      check_ins: h.checkIns ?? 0,
+      ...(h.prevRevenue != null ? { prev_revenue: h.prevRevenue } : {}),
+    })),
+    top_products: d.topProducts.map(p => ({ name: p.name, quantity: p.quantity, revenue: p.revenue, image_url: p.imageUrl ?? null })),
+    comparison: d.comparison ? { event_name: d.comparison.eventName, total_revenue: d.comparison.totalRevenue, order_count: d.comparison.orderCount } : null,
+    tickets: att(d.tickets),
+    parking: att(d.parking ?? null),
+    accreditation: att(d.accreditation ?? null),
   }
 }

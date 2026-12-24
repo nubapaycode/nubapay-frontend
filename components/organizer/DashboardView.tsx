@@ -1,6 +1,7 @@
 'use client'
 
-import { BarChart3, Eye, EyeOff, RotateCw, Table2 } from 'lucide-react'
+import { BarChart3, Eye, EyeOff, Play, RotateCw, Table2 } from 'lucide-react'
+import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { AnimatedCount, AnimatedMoney, DeltaBadge, Money, deltaPct, formatCount } from '@/components/organizer/dashboard/AnimatedNumber'
@@ -388,6 +389,16 @@ export function DashboardView({ eventId }: { eventId: string }) {
           </h1>
         </div>
         <div className="flex shrink-0 items-center gap-1.5 @3xl:pt-0.5">
+          {/* El cierre animado, cuando el evento ya terminó */}
+          {summary.timeline?.phase === 'ended' && (
+            <Link
+              href={`/eventos/${eventId}/cierre`}
+              className="mr-1 inline-flex h-9 items-center gap-2 rounded-xl bg-gray-900 px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-gray-800"
+            >
+              <Play size={14} strokeWidth={1.75} aria-hidden />
+              Ver el cierre
+            </Link>
+          )}
           {lastUpdated && (
             <span className="mr-1 text-[12px] tabular-nums text-gray-400">
               Actualizado {lastUpdated.toLocaleTimeString('es-AR', { timeZone: AR_TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}
