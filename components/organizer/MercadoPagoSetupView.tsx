@@ -2,7 +2,21 @@
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { InheritedPaymentsNotice } from '@/components/organizer/InheritedPaymentsNotice'
-import { CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, ExternalLink, Trash2 } from 'lucide-react'
+import {
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  LayoutList,
+  Plus,
+  Sparkles,
+  Trash2,
+} from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 
@@ -26,409 +40,329 @@ const MpLogoMock = () => (
   </svg>
 )
 
+// ── Maqueta del panel de Mercado Pago Developers ──────────────────────────
+// Miniaturas ilustrativas (no interactivas) del panel tal como se ve hoy:
+// encabezado blanco con el logo, botones índigo y el asistente "Crear aplicación".
+
+const MP_INDIGO = '#434CE4'
+const MP_INK = '#282834'
+
+const MP_MOCK_CSS = `
+  @keyframes mp-spring {
+    0%   { transform: scale(1); }
+    40%  { transform: scale(1.1); }
+    70%  { transform: scale(0.97); }
+    85%  { transform: scale(1.03); }
+    100% { transform: scale(1); }
+  }
+  @keyframes mp-ring {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(67,76,228,0.35); }
+    50%      { box-shadow: 0 0 0 3px rgba(67,76,228,0.12); }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .mp-spring { animation: mp-spring 2.2s ease-in-out infinite; animation-delay: 0.8s; }
+    .mp-ring   { animation: mp-ring 2s ease-in-out infinite; }
+  }
+`
+
+/** Marco de la maqueta: encabezado del panel y el contenido debajo. */
+function MpFrame({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div className="pointer-events-none w-full max-w-[560px] select-none overflow-hidden rounded-xl border border-gray-200 bg-white" aria-hidden>
+      <style>{MP_MOCK_CSS}</style>
+      <div className="flex items-center justify-between gap-2 border-b border-gray-100 px-3 py-1.5">
+        <div className="flex items-center gap-1.5">
+          <span className="flex size-[18px] items-center justify-center rounded-[5px]" style={{ background: '#FFE600' }}>
+            <MpLogoMock />
+          </span>
+          <span className="text-[6.5px] font-medium tracking-[0.12em]" style={{ color: MP_INK }}>DEVELOPERS</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="rounded-md border border-gray-200 px-1.5 py-0.5 text-[6px]" style={{ color: MP_INK }}>Integraciones</span>
+          <span className="size-3 rounded-full bg-gray-200" />
+        </div>
+      </div>
+      <div className={className}>{children}</div>
+    </div>
+  )
+}
+
+function MpButton({ children, pulse }: { children: React.ReactNode; pulse?: boolean }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-0.5 rounded-[5px] px-2 py-1 text-[6.5px] font-medium text-white ${pulse ? 'mp-spring' : ''}`}
+      style={{ background: MP_INDIGO }}
+    >
+      {children}
+    </span>
+  )
+}
+
+function MpRadio({ label, hint, checked }: { label: string; hint: string; checked?: boolean }) {
+  return (
+    <div className={`flex items-start gap-1.5 rounded-md px-1.5 py-1 ${checked ? 'mp-ring' : ''}`} style={checked ? { background: '#EEF0FD' } : undefined}>
+      <span
+        className="mt-[1px] flex size-[8px] shrink-0 items-center justify-center rounded-full border"
+        style={{ borderColor: checked ? MP_INDIGO : '#C4C4CC' }}
+      >
+        {checked && <span className="size-[4px] rounded-full" style={{ background: MP_INDIGO }} />}
+      </span>
+      <span className="min-w-0">
+        <span className="block text-[6.5px] font-medium" style={{ color: MP_INK }}>{label}</span>
+        <span className="block text-[5.5px] text-gray-500">{hint}</span>
+      </span>
+    </div>
+  )
+}
+
+/** Paso del asistente plegado: título y la opción ya elegida. */
+function MpDoneSection({ title, value }: { title: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between border-b border-gray-100 py-1.5">
+      <div>
+        <p className="text-[6.5px] font-medium" style={{ color: MP_INK }}>{title}</p>
+        <p className="text-[5.5px] text-gray-500">{value}</p>
+      </div>
+      <ChevronDown size={7} className="text-gray-400" />
+    </div>
+  )
+}
+
+const strong = 'font-medium text-gray-800'
+const codeClass = 'rounded bg-gray-100 px-1.5 py-0.5 font-mono text-xs'
+
 // ── Pasos ──────────────────────────────────────────────────────────────────
 
 type Step = { title: string; body: React.ReactNode }
 
 const MP_STEPS: Step[] = [
   {
-    title: 'Accedé al panel de developers',
-    body: (
-      <p className="text-sm text-gray-600 leading-relaxed">
-        Entrá a{' '}
-        <a
-          href="https://www.mercadopago.com.ar/developers/panel/app"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 text-blue-600 hover:underline font-medium"
-        >
-          mercadopago.com/developers
-          <ExternalLink size={11} aria-hidden />
-        </a>
-        {' '}con tu cuenta de Mercado Pago. Si todavía no tenés una, podés crearla gratis desde el mismo sitio.
-      </p>
-    ),
-  },
-  {
-    title: 'Creá una aplicación',
+    title: 'Entrá a tus integraciones',
     body: (
       <div className="space-y-3">
-        <p className="text-sm text-gray-600 leading-relaxed">
-          Hacé clic en <strong className="text-gray-800">Crear aplicación</strong>. Poné cualquier nombre, seleccioná{' '}
-          <strong className="text-gray-800">Pagos online</strong> como modelo de integración y guardá.
+        <p className="text-sm leading-relaxed text-gray-600">
+          Entrá a{' '}
+          <a
+            href="https://www.mercadopago.com.ar/developers/panel/app"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 font-medium text-blue-600 hover:underline"
+          >
+            mercadopago.com.ar/developers
+            <ExternalLink size={11} aria-hidden />
+          </a>{' '}
+          con la cuenta de Mercado Pago donde querés recibir el dinero. En <strong className={strong}>Gestión de integraciones</strong>, tocá{' '}
+          <strong className={strong}>Crear aplicación</strong>.
         </p>
-        <style>{`
-          @keyframes mp-spring {
-            0%   { transform: scale(1); }
-            40%  { transform: scale(1.13); }
-            70%  { transform: scale(0.97); }
-            85%  { transform: scale(1.04); }
-            93%  { transform: scale(0.99); }
-            100% { transform: scale(1); }
-          }
-          .mp-spring-btn { animation: mp-spring 2.2s ease-in-out infinite; animation-delay: 0.8s; }
-        `}</style>
-        <div className="rounded-xl overflow-hidden border border-gray-200 select-none pointer-events-none" style={{ fontSize: 0 }}>
-          <div className="flex items-center justify-between px-3 py-1.5 gap-2" style={{ background: '#FFE600' }}>
-            <div className="flex items-center gap-1.5">
-              <MpLogoMock />
-              <span style={{ fontSize: '7px', fontWeight: 500, color: '#333', letterSpacing: '-0.02em', lineHeight: 1 }}>mercado pago</span>
-              <span style={{ fontSize: '6px', color: '#666', lineHeight: 1, marginLeft: '2px' }}>| Developers</span>
-            </div>
-            <div className="rounded px-2 py-0.5" style={{ background: '#3483FA', fontSize: '7px', fontWeight: 500, color: '#fff', lineHeight: '14px' }}>Crear aplicación</div>
+        <MpFrame className="space-y-2 bg-white px-4 py-3">
+          <div className="flex items-center justify-between">
+            <p className="text-[9px] font-medium" style={{ color: MP_INK }}>Gestión de integraciones</p>
+            <MpButton pulse>
+              <Plus size={6} strokeWidth={2.5} />
+              Crear aplicación
+            </MpButton>
           </div>
-          <div className="px-4 py-3" style={{ background: '#EBEBEB' }}>
-            <p style={{ fontSize: '10px', fontWeight: 500, color: '#1a1a1a', marginBottom: '2px' }}>Integraciones</p>
-            <p style={{ fontSize: '7px', color: '#666', marginBottom: '8px' }}>Gestioná tus aplicaciones y credenciales de acceso.</p>
-            <div className="flex gap-3 mb-2" style={{ borderBottom: '1px solid #ccc', paddingBottom: '4px' }}>
-              <span style={{ fontSize: '7px', color: '#3483FA', fontWeight: 500, borderBottom: '1.5px solid #3483FA', paddingBottom: '3px' }}>Tus aplicaciones</span>
-              <span style={{ fontSize: '7px', color: '#666' }}>Aplicaciones de otras cuentas</span>
+          <div className="overflow-hidden rounded-md border border-gray-200">
+            <div className="grid grid-cols-3 bg-gray-50 px-2 py-1 text-[5.5px] text-gray-500">
+              <span>Nombre</span>
+              <span>Número de la aplicación</span>
+              <span>Producto</span>
             </div>
-            <div className="rounded-lg flex flex-col items-center py-3 gap-1.5" style={{ background: '#fff' }}>
-              <svg width="28" height="22" viewBox="0 0 28 22" fill="none"><ellipse cx="12" cy="16" rx="8" ry="4" fill="#eee"/><circle cx="16" cy="8" r="6" fill="#e8e8e8" stroke="#ccc" strokeWidth="1"/><path d="M13 8c0-1.5 1-2.5 2.5-2.5" stroke="#aaa" strokeWidth="1" strokeLinecap="round"/><path d="M10 14c1-2 3-3 5-3" stroke="#bbb" strokeWidth="0.8" strokeLinecap="round"/></svg>
-              <p style={{ fontSize: '8px', fontWeight: 500, color: '#1a1a1a' }}>Creá tu primera aplicación</p>
-              <p style={{ fontSize: '6.5px', color: '#888', marginBottom: '2px' }}>Empezá a integrar con Mercado Pago.</p>
-              <div className="mp-spring-btn rounded px-3 py-1" style={{ background: '#3483FA', fontSize: '7.5px', fontWeight: 500, color: '#fff' }}>Crear aplicación</div>
-            </div>
+            <div className="px-2 py-2 text-center text-[5.5px] text-gray-400">Todavía no tenés aplicaciones</div>
           </div>
-        </div>
+        </MpFrame>
       </div>
     ),
   },
   {
-    title: 'Configurá el tipo de integración',
+    title: 'Elegí crearla desde el panel',
     body: (
       <div className="space-y-3">
-        <p className="text-sm text-gray-600 leading-relaxed">
-          Seleccioná <strong className="text-gray-800">Pagos online</strong>, luego{' '}
-          <strong className="text-gray-800">A través de una plataforma</strong>. La URL de la tienda es opcional, podés dejarlo vacío.
+        <p className="text-sm leading-relaxed text-gray-600">
+          Mercado Pago te ofrece dos caminos. Elegí <strong className={strong}>Crear en el panel de integración</strong>, no{' '}
+          “Crear con IA”.
         </p>
-        <style>{`
-          @keyframes mp-card-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(52,131,250,0.3); } 50% { box-shadow: 0 0 0 3px rgba(52,131,250,0.15); } }
-          .mp-selected-card { animation: mp-card-pulse 2s ease-in-out infinite; }
-        `}</style>
-        <div className="rounded-xl overflow-hidden border border-gray-200 select-none pointer-events-none">
-          {/* Navbar */}
-          <div className="flex items-center justify-between px-3 py-1.5 gap-2" style={{ background: '#FFE600' }}>
-            <div className="flex items-center gap-1.5">
-              <MpLogoMock />
-              <span style={{ fontSize: '7px', fontWeight: 500, color: '#333', letterSpacing: '-0.02em', lineHeight: 1 }}>mercado pago</span>
-              <span style={{ fontSize: '6px', color: '#666', lineHeight: 1, marginLeft: '2px' }}>| Developers</span>
+        <MpFrame className="grid grid-cols-[1fr_1.1fr] items-center gap-3 bg-white px-4 py-4">
+          <div className="space-y-1 rounded-md bg-gray-900 p-2">
+            {[70, 50, 85, 40, 60].map((w, i) => (
+              <div key={i} className="h-[3px] rounded-full bg-white/20" style={{ width: `${w}%` }} />
+            ))}
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-[7.5px] font-medium leading-tight" style={{ color: MP_INK }}>
+              Creá una aplicación para empezar a integrar con Mercado Pago
+            </p>
+            <div className="flex items-center gap-1.5 rounded-md px-1 py-1">
+              <span className="flex size-3 items-center justify-center rounded-full" style={{ background: MP_INDIGO }}>
+                <Sparkles size={6} className="text-white" />
+              </span>
+              <span className="flex-1 text-[6px] text-gray-500">Crear con IA</span>
+              <ChevronRight size={7} className="text-gray-300" />
             </div>
-            <div className="flex items-center gap-2">
-              <div className="flex gap-2">
-                {['Inicio', 'Documentación ▾', 'Recursos ▾', 'Partners ▾', 'Comunidad ▾'].map(item => (
-                  <span key={item} style={{ fontSize: '5.5px', color: '#444' }}>{item}</span>
-                ))}
-              </div>
-              <div className="rounded px-1.5 py-0.5" style={{ background: '#3483FA', fontSize: '6px', fontWeight: 500, color: '#fff', lineHeight: '13px' }}>Crear aplicación</div>
-              <span style={{ fontSize: '5.5px', color: '#444' }}>Tu cuenta ▾</span>
+            <div className="mp-ring flex items-center gap-1.5 rounded-md px-1 py-1" style={{ background: '#EEF0FD' }}>
+              <span className="flex size-3 items-center justify-center rounded-full" style={{ background: MP_INDIGO }}>
+                <LayoutList size={6} className="text-white" />
+              </span>
+              <span className="flex-1">
+                <span className="block text-[6px] font-medium" style={{ color: MP_INK }}>Crear en el panel de integración</span>
+                <span className="block text-[5px] text-gray-500">Creás la aplicación y accedés a las credenciales.</span>
+              </span>
+              <ChevronRight size={7} style={{ color: MP_INDIGO }} />
             </div>
           </div>
-
-          {/* Content */}
-          <div className="px-5 py-3 space-y-2.5" style={{ background: '#F0F0F0' }}>
-            {/* Title row */}
-            <div className="flex items-center justify-between">
-              <p style={{ fontSize: '9px', fontWeight: 500, color: '#1a1a1a' }}>Elegí el tipo de pago que querés integrar</p>
-              <span style={{ fontSize: '6.5px', color: '#888' }}>2 de 4</span>
-            </div>
-
-            {/* Cards */}
-            <div className="flex gap-2">
-              {/* Pagos online - seleccionado */}
-              <div className="mp-selected-card flex-1 rounded-lg p-2 bg-white" style={{ border: '1.5px solid #3483FA' }}>
-                <svg width="11" height="9" viewBox="0 0 22 17" fill="none" style={{ marginBottom: '3px' }}>
-                  <rect x="1" y="1" width="20" height="12" rx="2" stroke="#333" strokeWidth="1.5"/>
-                  <path d="M1 15h20" stroke="#333" strokeWidth="1.5" strokeLinecap="round"/>
-                </svg>
-                <p style={{ fontSize: '7px', fontWeight: 500, color: '#1a1a1a', marginBottom: '1px' }}>Pagos online</p>
-                <p style={{ fontSize: '5.5px', color: '#666', marginBottom: '3px', lineHeight: 1.4 }}>Recibí pagos en una tienda en línea.</p>
-                <div className="flex gap-1 flex-wrap">
-                  {['Checkout', 'Bricks', 'Suscripciones'].map(tag => (
-                    <span key={tag} style={{ fontSize: '4.5px', color: '#3483FA', background: '#EBF3FF', borderRadius: '3px', padding: '1px 3px' }}>{tag}</span>
-                  ))}
-                </div>
-              </div>
-
-              {/* Pagos presenciales */}
-              <div className="flex-1 rounded-lg p-2 bg-white" style={{ border: '1px solid #ddd' }}>
-                <svg width="11" height="11" viewBox="0 0 20 20" fill="none" style={{ marginBottom: '3px' }}>
-                  <rect x="1" y="1" width="7" height="7" rx="1" stroke="#555" strokeWidth="1.3"/>
-                  <rect x="3" y="3" width="3" height="3" fill="#555"/>
-                  <rect x="12" y="1" width="7" height="7" rx="1" stroke="#555" strokeWidth="1.3"/>
-                  <rect x="14" y="3" width="3" height="3" fill="#555"/>
-                  <rect x="1" y="12" width="7" height="7" rx="1" stroke="#555" strokeWidth="1.3"/>
-                  <rect x="3" y="14" width="3" height="3" fill="#555"/>
-                  <path d="M12 12h3M12 15h2M12 18h3M15 15h3M18 12v3M18 18h-3v-3" stroke="#555" strokeWidth="1.3" strokeLinecap="round"/>
-                </svg>
-                <p style={{ fontSize: '7px', fontWeight: 500, color: '#1a1a1a', marginBottom: '1px' }}>Pagos presenciales</p>
-                <p style={{ fontSize: '5.5px', color: '#666', marginBottom: '3px', lineHeight: 1.4 }}>Recibí pagos en una tienda física.</p>
-                <div className="flex gap-1">
-                  {['Código QR', 'Point'].map(tag => (
-                    <span key={tag} style={{ fontSize: '4.5px', color: '#3483FA', background: '#EBF3FF', borderRadius: '3px', padding: '1px 3px' }}>{tag}</span>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* ¿Cómo hiciste la tienda? */}
-            <div>
-              <p style={{ fontSize: '7px', fontWeight: 500, color: '#1a1a1a', marginBottom: '4px' }}>¿Cómo hiciste la tienda?</p>
-              <div className="flex gap-2">
-                <div className="flex-1 rounded-lg px-2 py-1.5 bg-white" style={{ border: '1px solid #ddd' }}>
-                  <p style={{ fontSize: '6.5px', color: '#444' }}>Con un desarrollo propio</p>
-                </div>
-                <div className="flex-1 rounded-lg px-2 py-1.5 bg-white" style={{ border: '1.5px solid #3483FA' }}>
-                  <p style={{ fontSize: '6.5px', color: '#3483FA', fontWeight: 500 }}>A través de una plataforma</p>
-                </div>
-              </div>
-            </div>
-
-            {/* URL */}
-            <div>
-              <p style={{ fontSize: '6.5px', color: '#444', marginBottom: '3px' }}>URL de la tienda (opcional)</p>
-              <div className="rounded-lg px-2.5 py-1.5 bg-white" style={{ border: '1px solid #ccc' }}>
-                <p style={{ fontSize: '6px', color: '#bbb' }}>https://example.com</p>
-              </div>
-            </div>
-
-            {/* Botones */}
-            <div className="flex items-center justify-end gap-2 pt-0.5">
-              <span style={{ fontSize: '7px', color: '#3483FA', fontWeight: 500 }}>Volver</span>
-              <div className="rounded px-3 py-1" style={{ background: '#3483FA', fontSize: '7px', fontWeight: 500, color: '#fff' }}>Continuar</div>
-            </div>
-          </div>
-        </div>
+        </MpFrame>
       </div>
     ),
   },
   {
-    title: 'Seleccioná la plataforma',
+    title: 'Elegí la solución',
     body: (
       <div className="space-y-3">
-        <p className="text-sm text-gray-600 leading-relaxed">
-          En la grilla de plataformas, ignorá las opciones de la lista. Bajá hasta el campo{' '}
-          <strong className="text-gray-800">Otra plataforma</strong> y escribí:{' '}
+        <p className="text-sm leading-relaxed text-gray-600">
+          En <strong className={strong}>Elegí una solución para integrar</strong>, marcá{' '}
+          <strong className={strong}>Plataforma de e-commerce</strong>.
+        </p>
+        <MpFrame className="bg-white px-5 py-3">
+          <p className="mb-1.5 text-[9px] font-medium" style={{ color: MP_INK }}>Crear aplicación</p>
+          <p className="mb-1 text-[6.5px] font-medium" style={{ color: MP_INK }}>Elegí una solución para integrar</p>
+          <div className="space-y-0.5">
+            <MpRadio label="Checkout Pro" hint="Usa un checkout listo que redirige a Mercado Pago." />
+            <MpRadio label="Checkout API" hint="Construye tu checkout desde cero o con Bricks." />
+            <MpRadio label="Suscripciones" hint="Automatiza cobros recurrentes en tu sitio." />
+            <MpRadio label="Plataforma de e-commerce" hint="Integra con WooCommerce, Shopify u otra plataforma." checked />
+            <MpRadio label="QR Code" hint="Genera cobros con código QR." />
+          </div>
+        </MpFrame>
+      </div>
+    ),
+  },
+  {
+    title: 'Elegí “Otra plataforma” y escribí Nubapay',
+    body: (
+      <div className="space-y-3">
+        <p className="text-sm leading-relaxed text-gray-600">
+          No elijas ninguna de las plataformas con logo. En el desplegable <strong className={strong}>Otra plataforma</strong>, elegí{' '}
+          <strong className={strong}>Otra plataforma</strong> (está al final de la lista). Después, en{' '}
+          <strong className={strong}>Nombre de la plataforma</strong>, escribí{' '}
           <span className="inline-flex items-center gap-1 align-middle">
-            <code className="bg-gray-100 px-1.5 py-0.5 rounded text-xs font-mono">Nubapay</code>
+            <code className={codeClass}>Nubapay</code>
             <CopyNubapayButton />
-          </span>.
+          </span>
+          .
         </p>
-        <div className="rounded-xl overflow-hidden border border-gray-200 select-none pointer-events-none">
-          {/* Navbar */}
-          <div className="flex items-center justify-between px-3 py-1.5 gap-2" style={{ background: '#FFE600' }}>
-            <div className="flex items-center gap-1.5">
-              <MpLogoMock />
-              <span style={{ fontSize: '7px', fontWeight: 500, color: '#333', letterSpacing: '-0.02em', lineHeight: 1 }}>mercado pago</span>
-              <span style={{ fontSize: '6px', color: '#666', lineHeight: 1, marginLeft: '2px' }}>| Developers</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="flex gap-2">
-                {['Inicio', 'Documentación ▾', 'Recursos ▾', 'Partners ▾', 'Comunidad ▾'].map(item => (
-                  <span key={item} style={{ fontSize: '5.5px', color: '#444' }}>{item}</span>
-                ))}
-              </div>
-              <div className="rounded px-1.5 py-0.5" style={{ background: '#3483FA', fontSize: '6px', fontWeight: 500, color: '#fff', lineHeight: '13px' }}>Crear aplicación</div>
-              <span style={{ fontSize: '5.5px', color: '#444' }}>Tu cuenta ▾</span>
-            </div>
+        <MpFrame className="bg-white px-5 py-3">
+          <MpDoneSection title="Elegí una solución para integrar" value="Plataforma de e-commerce" />
+          <p className="mb-1 mt-1.5 text-[6.5px] font-medium" style={{ color: MP_INK }}>Elegí la plataforma</p>
+          <div className="grid grid-cols-3 gap-1">
+            {['Shopify', 'WooCommerce', 'Tiendanube', 'VTEX', 'Loja Integrada', 'PrestaShop'].map(name => (
+              <span key={name} className="rounded-md border border-gray-200 px-1.5 py-1 text-[5.5px] text-gray-400">{name}</span>
+            ))}
           </div>
-
-          {/* Content */}
-          <div className="px-5 py-3 space-y-2.5" style={{ background: '#F0F0F0' }}>
-            {/* Title row */}
-            <div className="flex items-center justify-between">
-              <p style={{ fontSize: '9px', fontWeight: 500, color: '#1a1a1a' }}>Seleccioná la plataforma donde harás la integración</p>
-              <span style={{ fontSize: '6.5px', color: '#888' }}>3 de 4</span>
-            </div>
-
-            {/* Platform grid */}
-            <div className="rounded-lg bg-white p-2.5 space-y-1.5" style={{ border: '1px solid #e5e5e5' }}>
-              {[
-                [
-                  { label: 'WooCommerce', color: '#7f54b3', letter: 'W' },
-                  { label: 'Shopify',     color: '#96bf48', letter: 'S' },
-                  { label: 'Tiendanube', color: '#4a90d9', letter: 'T' },
-                  { label: 'VTEX',        color: '#f71963', letter: 'V' },
-                ],
-                [
-                  { label: 'Adobe Commerce', color: '#e02020', letter: 'A' },
-                  { label: 'Prestashop',     color: '#df0067', letter: 'P' },
-                  { label: 'Wix',            color: '#1a1a1a', letter: 'W' },
-                  { label: 'Salesforce',     color: '#00a1e0', letter: 'S' },
-                ],
-              ].map((row, ri) => (
-                <div key={ri} className="grid grid-cols-4 gap-1.5">
-                  {row.map(({ label, color, letter }) => (
-                    <div key={label} className="rounded-md bg-white flex flex-col items-center justify-center py-1.5 gap-0.5" style={{ border: '1px solid #eee' }}>
-                      <div className="flex items-center justify-center rounded" style={{ width: 14, height: 14, background: color }}>
-                        <span style={{ fontSize: '7px', fontWeight: 500, color: '#fff', lineHeight: 1 }}>{letter}</span>
-                      </div>
-                      <span style={{ fontSize: '5px', color: '#555', textAlign: 'center', lineHeight: 1.2 }}>{label}</span>
-                    </div>
-                  ))}
-                </div>
-              ))}
-
-              {/* Otra plataforma */}
-              <div className="pt-1">
-                <p style={{ fontSize: '6.5px', color: '#444', marginBottom: '3px' }}>Otra plataforma</p>
-                <div className="rounded-lg px-2.5 py-1.5 bg-white flex items-center" style={{ border: '1.5px solid #3483FA' }}>
-                  <span style={{ fontSize: '7px', color: '#1a1a1a' }}>nubapay</span>
-                  <span style={{ fontSize: '7px', color: '#3483FA', borderLeft: '1.5px solid #3483FA', marginLeft: '1px', paddingLeft: '1px', lineHeight: '10px' }}>&nbsp;</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Botones */}
-            <div className="flex items-center justify-end gap-2 pt-0.5">
-              <span style={{ fontSize: '7px', color: '#3483FA', fontWeight: 500 }}>Volver</span>
-              <div className="rounded px-3 py-1" style={{ background: '#3483FA', fontSize: '7px', fontWeight: 500, color: '#fff' }}>Continuar</div>
-            </div>
+          <p className="mb-0.5 mt-1.5 text-[5.5px] text-gray-500">Otra plataforma</p>
+          <div className="flex items-center justify-between rounded-md border px-1.5 py-1" style={{ borderColor: MP_INDIGO }}>
+            <span className="text-[6px]" style={{ color: MP_INK }}>Otra plataforma</span>
+            <ChevronDown size={7} className="text-gray-400" />
           </div>
-        </div>
+          <p className="mb-0.5 mt-1.5 text-[5.5px] text-gray-500">Nombre de la plataforma</p>
+          <div className="mp-ring flex items-center rounded-md border px-1.5 py-1" style={{ borderColor: MP_INDIGO }}>
+            <span className="text-[6px]" style={{ color: MP_INK }}>Nubapay</span>
+            <span className="ml-px h-[7px] w-px" style={{ background: MP_INDIGO }} />
+          </div>
+        </MpFrame>
       </div>
     ),
   },
   {
-    title: 'Activá las credenciales de producción',
+    title: 'Aceptá y creá la aplicación',
     body: (
       <div className="space-y-3">
-        <p className="text-sm text-gray-600 leading-relaxed">
-          Dentro de la app, andá a <strong className="text-gray-800">Credenciales de producción</strong> en el menú lateral. Si aparecen desactivadas, activalas siguiendo los pasos que indica MP.
+        <p className="text-sm leading-relaxed text-gray-600">
+          El <strong className={strong}>Nombre de la aplicación</strong> ya viene completo: podés dejarlo o poner algo como “Nubapay”. Marcá la casilla de
+          autorización (es la de Mercado Pago, sobre tus datos y sus términos) y tocá <strong className={strong}>Crear aplicación</strong>.
         </p>
-        <style>{`
-          @keyframes mp-sidebar-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
-          .mp-sidebar-highlight { animation: mp-sidebar-pulse 2s ease-in-out infinite; }
-        `}</style>
-        <div className="rounded-xl overflow-hidden border border-gray-200 select-none pointer-events-none flex flex-col">
-          <div className="flex items-center justify-between px-3 py-1.5" style={{ background: '#FFE600' }}>
-            <div className="flex items-center gap-1.5">
-              <MpLogoMock />
-              <span style={{ fontSize: '7px', fontWeight: 500, color: '#333', letterSpacing: '-0.02em', lineHeight: 1 }}>mercado pago</span>
-              <span style={{ fontSize: '6px', color: '#666', lineHeight: 1, marginLeft: '2px' }}>| Developers</span>
-            </div>
-            <span style={{ fontSize: '6px', color: '#444' }}>Tu cuenta ▾</span>
+        <MpFrame className="bg-white px-5 py-3">
+          <MpDoneSection title="Elegí la plataforma" value="Otra plataforma" />
+          <p className="mb-1 mt-1.5 text-[6.5px] font-medium" style={{ color: MP_INK }}>Otros datos</p>
+          <p className="mb-0.5 text-[5.5px] text-gray-500">Nombre de la aplicación</p>
+          <div className="flex items-center justify-between rounded-md border border-gray-300 px-1.5 py-1">
+            <span className="text-[6px]" style={{ color: MP_INK }}>App-Otra-plataforma</span>
+            <Check size={7} className="text-emerald-600" />
           </div>
-          <div className="flex" style={{ background: '#F5F5F5', minHeight: '110px' }}>
-            <div className="shrink-0 py-2 px-2.5 space-y-2.5" style={{ width: '110px', background: '#fff', borderRight: '1px solid #eee' }}>
-              <div>
-                <p style={{ fontSize: '5.5px', fontWeight: 500, color: '#999', letterSpacing: '0.04em', marginBottom: '3px' }}>PRUEBAS</p>
-                {['Credenciales de prueba', 'Cuentas de prueba', 'Tarjetas de prueba'].map(item => (
-                  <p key={item} style={{ fontSize: '6.5px', color: '#555', padding: '1.5px 0' }}>{item}</p>
-                ))}
-              </div>
-              <div>
-                <p style={{ fontSize: '5.5px', fontWeight: 500, color: '#999', letterSpacing: '0.04em', marginBottom: '3px' }}>NOTIFICACIONES</p>
-                {['Webhooks', 'IPN'].map(item => (
-                  <p key={item} style={{ fontSize: '6.5px', color: '#555', padding: '1.5px 0' }}>{item}</p>
-                ))}
-              </div>
-              <div>
-                <p style={{ fontSize: '5.5px', fontWeight: 500, color: '#999', letterSpacing: '0.04em', marginBottom: '3px' }}>PRODUCCIÓN</p>
-                <div className="mp-sidebar-highlight flex items-center gap-1 rounded" style={{ background: '#EBF3FF', padding: '2.5px 4px' }}>
-                  <p style={{ fontSize: '6.5px', color: '#3483FA', fontWeight: 500 }}>Credenciales de producción</p>
-                </div>
-              </div>
-              <div>
-                <p style={{ fontSize: '5.5px', fontWeight: 500, color: '#999', letterSpacing: '0.04em', marginBottom: '3px' }}>EVALUACIÓN</p>
-                {['Información de integración', 'Calidad de integración'].map(item => (
-                  <p key={item} style={{ fontSize: '6.5px', color: '#555', padding: '1.5px 0' }}>{item}</p>
-                ))}
-              </div>
-            </div>
-            <div className="flex-1 p-3 space-y-1.5">
-              <p style={{ fontSize: '7px', color: '#aaa' }}>4 tareas pendientes</p>
-              <div className="flex items-center justify-between">
-                <p style={{ fontSize: '8.5px', fontWeight: 500, color: '#1a1a1a' }}>Realizar integración</p>
-                <div className="rounded px-2 py-0.5" style={{ background: '#3483FA', fontSize: '6px', fontWeight: 500, color: '#fff' }}>Comenzar ›</div>
-              </div>
-              {['Probar la integración', 'Salir a producción'].map(item => (
-                <div key={item} className="flex items-center justify-between rounded" style={{ background: '#fff', padding: '4px 6px' }}>
-                  <p style={{ fontSize: '6.5px', color: '#888' }}>{item}</p>
-                  <span style={{ fontSize: '7px', color: '#bbb' }}>›</span>
-                </div>
-              ))}
-            </div>
+          <div className="mt-1.5 flex items-start gap-1">
+            <span className="mt-[1px] flex size-[8px] shrink-0 items-center justify-center rounded-[2px]" style={{ background: MP_INDIGO }}>
+              <Check size={6} strokeWidth={3} className="text-white" />
+            </span>
+            <span className="text-[5.5px] leading-snug text-gray-500">
+              Autorizo el uso de mis datos personales conforme a la Declaración de Privacidad y certifico que mi cuenta usa las herramientas de
+              Mercado Pago de acuerdo con los Términos y condiciones.
+            </span>
           </div>
-        </div>
+          <div className="mt-2">
+            <MpButton pulse>Crear aplicación</MpButton>
+          </div>
+        </MpFrame>
       </div>
     ),
   },
   {
-    title: 'Copiá tu Access Token',
+    title: 'Copiá el Access Token de producción',
     body: (
       <div className="space-y-3">
-        <p className="text-sm text-gray-600 leading-relaxed">
-          Una vez activadas, vas a ver tu <strong className="text-gray-800">Access Token</strong> de producción. Siempre empieza con{' '}
-          <code className="bg-gray-100 px-1.5 py-0.5 rounded text-xs font-mono">APP_USR-</code>.{' '}
-          No uses el de prueba (<code className="bg-gray-100 px-1.5 py-0.5 rounded text-xs font-mono">TEST-</code>) o los pagos no se acreditarán.
+        <p className="text-sm leading-relaxed text-gray-600">
+          Dentro de la aplicación, en el menú de la izquierda, entrá a <strong className={strong}>Credenciales de producción</strong> (sección
+          Producción). Copiá el <strong className={strong}>Access Token</strong> con el botón de copiar: empieza con{' '}
+          <code className={codeClass}>APP_USR-</code>. No uses los de “Credenciales de prueba” o los pagos no se acreditan. Si Mercado Pago te pide
+          activarlas primero, seguí sus pasos.
         </p>
-        <style>{`
-          @keyframes mp-copy-spring {
-            0%   { transform: scale(1); }
-            40%  { transform: scale(1.13); }
-            70%  { transform: scale(0.97); }
-            85%  { transform: scale(1.04); }
-            93%  { transform: scale(0.99); }
-            100% { transform: scale(1); }
-          }
-          .mp-copy-btn { animation: mp-copy-spring 2.2s ease-in-out infinite; animation-delay: 0.8s; }
-        `}</style>
-        <div className="rounded-xl overflow-hidden border border-gray-200 select-none pointer-events-none">
-          <div className="flex items-center justify-between px-3 py-1.5" style={{ background: '#FFE600' }}>
-            <div className="flex items-center gap-1.5">
-              <MpLogoMock />
-              <span style={{ fontSize: '7px', fontWeight: 500, color: '#333', letterSpacing: '-0.02em', lineHeight: 1 }}>mercado pago</span>
-              <span style={{ fontSize: '6px', color: '#666', lineHeight: 1, marginLeft: '2px' }}>| Developers</span>
+        <MpFrame className="flex bg-white">
+          <div className="w-[96px] shrink-0 space-y-2 border-r border-gray-100 px-2.5 py-2">
+            <div>
+              <p className="text-[6.5px] font-medium" style={{ color: MP_INK }}>Mi aplicación</p>
+              <p className="text-[5px] text-gray-400">Integración con Otras plataformas</p>
             </div>
-            <span style={{ fontSize: '6px', color: '#444' }}>Tu cuenta ▾</span>
+            <p className="text-[5.5px] text-gray-500">Información general</p>
+            <div>
+              <p className="mb-0.5 text-[5px] font-medium tracking-[0.06em] text-gray-400">PRUEBAS</p>
+              {['Credenciales de prueba', 'Cuentas de prueba'].map(item => (
+                <p key={item} className="py-px text-[5.5px] text-gray-500">{item}</p>
+              ))}
+            </div>
+            <div>
+              <p className="mb-0.5 text-[5px] font-medium tracking-[0.06em] text-gray-400">PRODUCCIÓN</p>
+              <p className="rounded px-1 py-0.5 text-[5.5px] font-medium" style={{ background: '#EEF0FD', color: MP_INDIGO }}>
+                Credenciales de producción
+              </p>
+            </div>
           </div>
-          <div className="flex" style={{ background: '#F5F5F5' }}>
-            <div className="shrink-0 py-2 px-2.5 space-y-2" style={{ width: '90px', background: '#fff', borderRight: '1px solid #eee' }}>
-              <div>
-                <p style={{ fontSize: '7px', fontWeight: 500, color: '#1a1a1a' }}>testeo4 ›</p>
-                <p style={{ fontSize: '5.5px', color: '#999', marginTop: '1px' }}>Integración con CódigoQR</p>
+          <div className="flex-1 space-y-1.5 px-3 py-2.5">
+            <p className="text-[8.5px] font-medium" style={{ color: MP_INK }}>Credenciales de producción</p>
+            <div className="divide-y divide-gray-100 rounded-md border border-gray-200">
+              <div className="px-2 py-1">
+                <p className="text-[5.5px] text-gray-500">Public Key</p>
+                <p className="font-mono text-[5.5px] text-gray-700">APP_USR-8f3a···</p>
               </div>
-              <p style={{ fontSize: '6px', color: '#555' }}>Configuración de la aplicación</p>
-              <div style={{ borderTop: '1px solid #eee', paddingTop: '6px' }}>
-                <p style={{ fontSize: '5.5px', fontWeight: 500, color: '#999', letterSpacing: '0.04em', marginBottom: '3px' }}>PRUEBAS</p>
-                {['Credenciales de prueba', 'Cuentas de prueba'].map(item => (
-                  <p key={item} style={{ fontSize: '6px', color: '#555', padding: '1px 0' }}>{item}</p>
-                ))}
-              </div>
-              <div>
-                <p style={{ fontSize: '5.5px', fontWeight: 500, color: '#999', letterSpacing: '0.04em', marginBottom: '3px' }}>PRODUCCIÓN</p>
-                <p style={{ fontSize: '6px', color: '#3483FA', fontWeight: 500 }}>Credenciales de producción</p>
-              </div>
-            </div>
-            <div className="flex-1 px-3 py-2.5 space-y-1.5">
-              <p style={{ fontSize: '9px', fontWeight: 500, color: '#1a1a1a' }}>Credenciales de producción</p>
-              <p style={{ fontSize: '5.5px', color: '#666', marginBottom: '6px', lineHeight: 1.4 }}>Las credenciales <strong>sirven para recibir pagos reales</strong>.</p>
-              <div className="rounded-lg px-2.5 py-1.5" style={{ background: '#fff', border: '1px solid #eee' }}>
-                <p style={{ fontSize: '6px', color: '#888', marginBottom: '2px' }}>Public Key</p>
-                <p style={{ fontSize: '5.5px', color: '#333', fontFamily: 'var(--font-geist-sans), sans-serif', fontVariantNumeric: 'tabular-nums' }}>APP_USR-635dba9b···</p>
-              </div>
-              <div className="rounded-lg px-2.5 py-1.5" style={{ background: '#EBF3FF', border: '1.5px solid #3483FA' }}>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1">
-                    <p style={{ fontSize: '6px', fontWeight: 500, color: '#3483FA' }}>Access Token</p>
-                    <svg width="8" height="8" viewBox="0 0 14 10" fill="none"><path d="M1 5C2.5 2 4.5 1 7 1s4.5 1 6 4c-1.5 3-3.5 4-6 4S2.5 8 1 5z" stroke="#3483FA" strokeWidth="1.3"/><circle cx="7" cy="5" r="1.8" stroke="#3483FA" strokeWidth="1.3"/></svg>
-                  </div>
-                  <div className="mp-copy-btn rounded" style={{ background: '#3483FA', padding: '2px 5px', display: 'flex', alignItems: 'center', gap: '2px' }}>
-                    <svg width="7" height="7" viewBox="0 0 10 10" fill="none"><rect x="3" y="3" width="6" height="6" rx="1" stroke="#fff" strokeWidth="1.2"/><path d="M1 7V2a1 1 0 011-1h5" stroke="#fff" strokeWidth="1.2" strokeLinecap="round"/></svg>
-                    <span style={{ fontSize: '5.5px', color: '#fff', fontWeight: 500 }}>Copiar</span>
-                  </div>
+              <div className="mp-ring px-2 py-1" style={{ background: '#F6F7FE' }}>
+                <p className="flex items-center gap-0.5 text-[5.5px] font-medium" style={{ color: MP_INDIGO }}>
+                  Access Token
+                  <Eye size={6} />
+                </p>
+                <div className="mt-0.5 flex items-center gap-1">
+                  <span className="h-[5px] flex-1 rounded-sm bg-gray-400" />
+                  <span className="mp-spring flex size-[10px] items-center justify-center rounded-[3px]" style={{ background: MP_INDIGO }}>
+                    <Copy size={6} className="text-white" />
+                  </span>
                 </div>
-                <p style={{ fontSize: '5.5px', color: '#999', fontFamily: 'var(--font-geist-sans), sans-serif', fontVariantNumeric: 'tabular-nums', marginTop: '2px', letterSpacing: '0.5px' }}>••••••••••••••••••••••••••••••••</p>
-              </div>
-              <div className="rounded-lg px-2.5 py-1.5" style={{ background: '#fff', border: '1px solid #eee' }}>
-                <p style={{ fontSize: '6px', color: '#888', marginBottom: '2px' }}>Client ID</p>
-                <p style={{ fontSize: '5.5px', color: '#333', fontFamily: 'var(--font-geist-sans), sans-serif', fontVariantNumeric: 'tabular-nums' }}>750377788699931</p>
               </div>
             </div>
+            <div className="rounded-md border border-gray-200 px-2 py-1">
+              <p className="text-[5.5px] text-gray-500">Client ID</p>
+              <p className="font-mono text-[5.5px] text-gray-700">1234···</p>
+            </div>
           </div>
-        </div>
+        </MpFrame>
+        <p className="text-xs leading-relaxed text-gray-400">
+          En la misma pantalla está la Public Key: la vas a necesitar si después activás “Tarjeta en el sitio”.
+        </p>
       </div>
     ),
   },

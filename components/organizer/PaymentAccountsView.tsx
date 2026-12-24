@@ -25,9 +25,9 @@ import { cn, formatPrice } from '@/lib/utils'
 const inputClass =
   'w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-[14px] text-gray-900 outline-none transition-[border-color,box-shadow] placeholder:text-gray-400 focus:border-gray-400 focus:shadow-[0_0_0_3px_rgba(17,24,39,0.06)]'
 const primaryBtn =
-  'inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-gray-900 px-4 text-[13px] font-semibold text-white transition-colors hover:bg-gray-800 disabled:opacity-50'
+  'inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-gray-900 px-4 text-[13px] font-medium text-white transition-colors hover:bg-gray-800 disabled:opacity-50'
 const ghostBtn =
-  'inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white px-4 text-[13px] font-semibold text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50'
+  'inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white px-4 text-[13px] font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50'
 const iconBtn =
   'inline-flex size-8 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 disabled:opacity-30 disabled:hover:bg-transparent'
 
@@ -40,7 +40,7 @@ function capToInput(cap: number | null): string {
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[12px] font-semibold text-gray-700">{label}</span>
+      <span className="mb-1.5 block text-[12px] font-medium text-gray-700">{label}</span>
       {children}
       {hint && <span className="mt-1 block text-[12px] text-gray-400">{hint}</span>}
     </label>
@@ -250,7 +250,7 @@ function AccountRow({
       <div className="flex items-start gap-3">
         <span
           className={cn(
-            'mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold tabular-nums',
+            'mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-[12px] font-medium tabular-nums',
             account.is_current ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-500',
           )}
           aria-label={`Orden ${index + 1}`}
@@ -259,16 +259,16 @@ function AccountRow({
         </span>
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <p className={cn('text-[14px] font-semibold', account.is_active ? 'text-gray-900' : 'text-gray-400')}>
+            <p className={cn('text-[14px] font-medium', account.is_active ? 'text-gray-900' : 'text-gray-400')}>
               {account.label}
             </p>
             {account.is_current && (
-              <span className="rounded-full border border-green-200 bg-green-50 px-2 py-0.5 text-[11px] font-semibold text-green-700">
+              <span className="rounded-full border border-green-200 bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700">
                 Cobrando ahora
               </span>
             )}
             {!account.is_active && (
-              <span className="rounded-full bg-gray-200 px-2 py-0.5 text-[11px] font-semibold text-gray-600">
+              <span className="rounded-full bg-gray-200 px-2 py-0.5 text-[11px] font-medium text-gray-600">
                 Pausada
               </span>
             )}
@@ -410,7 +410,7 @@ function AddAccountForm({
 
   return (
     <div className="space-y-3 border-t border-gray-100 bg-gray-50/60 px-5 py-4">
-      <p className="text-[13px] font-semibold text-gray-900">Nueva cuenta</p>
+      <p className="text-[13px] font-medium text-gray-900">Nueva cuenta</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Nombre">
           <input
@@ -476,7 +476,7 @@ function ProviderSection({
     <section className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
       <header className="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-4">
         <div>
-          <h2 className="text-[15px] font-semibold text-gray-900">{summary.label}</h2>
+          <h2 className="text-[15px] font-medium text-gray-900">{summary.label}</h2>
           <p className="mt-0.5 text-[12px] text-gray-500">
             {summary.primary_connected
               ? `${summary.accounts.length} ${summary.accounts.length === 1 ? 'cuenta' : 'cuentas'} · se llenan en este orden`

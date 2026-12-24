@@ -1,12 +1,33 @@
 'use client'
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
-import { Check, ChevronDown, ChevronUp, Copy, Globe, Lock, Palette, Pencil, ShoppingCart } from 'lucide-react'
+import {
+  Check,
+  CheckCheck,
+  ChevronDown,
+  CircleAlert,
+  CircleHelp,
+  Copy,
+  Globe,
+  ImageIcon,
+  Link2,
+  Lock,
+  Palette,
+  Pencil,
+  ShoppingCart,
+  Sparkles,
+  Trash2,
+  Type,
+  X,
+} from 'lucide-react'
 import { useParams, useRouter } from 'next/navigation'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
-import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeading'
+import { DrawerField, fieldClass } from '@/components/organizer/catalog/CatalogDrawerParts'
+import { ORGANIZER_MOTION_CSS } from '@/components/organizer/motionStyles'
+import { usePageTitleClass } from '@/components/organizer/PageTitleContext'
+import { SaveBar, SettingsSection } from '@/components/organizer/settings/SettingsParts'
 import { Spinner } from '@/components/ui/Spinner'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { useToast } from '@/components/ui/Toast'
@@ -21,13 +42,10 @@ import {
   suggestedContrastOnAccentHex,
   wcagContrastBetweenHex,
 } from '@/lib/accentContrastText'
-import { organizerAccentColorsFromDraft } from '@/lib/organizerAccentCss'
+import { organizerAccentFilledButtonStyle } from '@/lib/organizerAccentCss'
+import { cn } from '@/lib/utils'
 import { FormCardSkeleton, SkeletonRegion } from '@/components/organizer/skeletons'
 
-const inputClass =
-  'w-full rounded-xl border border-gray-200 px-3.5 py-3 text-sm text-gray-900 placeholder:text-gray-300 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-gray-900 focus:border-transparent transition'
-
-const textareaClass = `${inputClass} min-h-[88px] resize-y leading-relaxed`
 
 type TenantDomainRow = {
   id: string
@@ -60,10 +78,10 @@ function dnsNameLabel(hostname: string): string {
 
 function DnsRow({ type, name, value }: { type: string; name: string; value: string }) {
   return (
-    <div className="rounded-xl border border-gray-100 overflow-hidden text-[11px]">
+    <div className="overflow-hidden rounded-xl border border-gray-200 text-[12px]">
       {([['Tipo', type], ['Nombre', name], ['Valor', value]] as [string, string][]).map(([label, val], i) => (
         <div key={label} className={`flex items-center ${i < 2 ? 'border-b border-gray-100' : ''}`}>
-          <div className="w-20 shrink-0 px-3 py-2 font-medium text-gray-400 bg-gray-50 border-r border-gray-100 self-stretch flex items-center">
+          <div className="flex w-20 shrink-0 items-center self-stretch border-r border-gray-100 bg-gray-50 px-3 py-2 text-gray-500">
             {label}
           </div>
           <div className="flex-1 px-3 py-2 flex items-center justify-between gap-2 bg-white min-w-0">
@@ -150,6 +168,7 @@ function ColorInput({
   onChange: (v: string) => void
 }) {
   const [open, setOpen] = useState(false)
+  const inputId = useId()
   const [popoverPos, setPopoverPos] = useState<{ top: number; left: number } | null>(null)
   const swatchRef = useRef<HTMLButtonElement>(null)
   const popoverRef = useRef<HTMLDivElement>(null)
@@ -240,7 +259,7 @@ function ColorInput({
         <div className="shrink-0 h-8 w-8 rounded-lg border border-gray-200" style={{ backgroundColor: canon ?? '#e5e7eb' }} />
         <input
           type="text"
-          className={inputClass + ' font-mono h-8 py-0 text-[12px]'}
+          className={cn(fieldClass(), 'h-8 font-mono text-[12px]')}
           value={value}
           onChange={e => { onChange(e.target.value) }}
           placeholder="#000000"
@@ -250,20 +269,21 @@ function ColorInput({
   ) : null
 
   return (
-    <div className="block">
-      <span className="text-sm font-medium text-gray-700">{label}</span>
-      <div className="mt-2 flex items-center gap-2">
+    <div className="min-w-0">
+      <label htmlFor={inputId} className="mb-1.5 block text-[12px] font-medium text-gray-700">{label}</label>
+      <div className="flex items-center gap-2">
         <button
           ref={swatchRef}
           type="button"
-          aria-label="Abrir selector de color"
+          aria-label={`Elegir ${label.toLowerCase()}`}
           onClick={openPicker}
-          className="shrink-0 h-10 w-10 rounded-lg border border-gray-200 shadow-sm transition hover:scale-105 focus:outline-none focus:ring-2 focus:ring-gray-900"
+          className="size-10 shrink-0 rounded-xl border border-gray-200 transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-gray-900/10"
           style={{ backgroundColor: canon ?? '#e5e7eb' }}
         />
         <input
           type="text"
-          className={inputClass + ' font-mono'}
+          id={inputId}
+          className={cn(fieldClass(), 'font-mono')}
           value={value}
           onChange={e => { onChange(e.target.value) }}
           placeholder="#000000"
@@ -289,10 +309,9 @@ function CopyButton({ text }: { text: string }) {
     <button
       type="button"
       onClick={() => void handleCopy()}
-      className="ml-1 inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-gray-600 hover:bg-gray-100 transition"
-      title="Copiar"
+      className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[12px] font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
     >
-      {copied ? <Check size={12} className="text-green-600" /> : <Copy size={12} />}
+      {copied ? <Check size={12} className="text-emerald-600" aria-hidden /> : <Copy size={12} aria-hidden />}
       {copied ? 'Copiado' : 'Copiar'}
     </button>
   )
@@ -301,7 +320,7 @@ function CopyButton({ text }: { text: string }) {
 const FAQS = [
   {
     q: '¿Puedo cambiar el nombre después?',
-    a: 'Sí, podés cambiarlo cuando quieras desde esta misma pantalla usando el ícono de lápiz.',
+    a: 'Sí, podés cambiarlo cuando quieras desde esta misma pantalla, con el botón “Cambiar” junto a tu dirección.',
   },
   {
     q: '¿Qué ven mis compradores con mi marca?',
@@ -317,6 +336,102 @@ const FAQS = [
   },
 ]
 
+const BRAND_FEATURES = [
+  {
+    icon: <Palette size={15} strokeWidth={1.8} />,
+    title: 'Colores y logo propios',
+    body: 'Los botones, el encabezado y la pestaña del navegador toman tu identidad.',
+  },
+  {
+    icon: <ShoppingCart size={15} strokeWidth={1.8} />,
+    title: 'Catálogo con tu nombre',
+    body: 'Tus compradores ven tu organización en cada paso de la compra.',
+  },
+  {
+    icon: <Globe size={15} strokeWidth={1.8} />,
+    title: 'Tu propio dominio',
+    body: 'Opcional: conectá una dirección como pedidos.tumarca.com.',
+  },
+]
+
+const DNS_STEPS: ReactNode[] = [
+  <>Escribí tu dominio en “Dirección web” y tocá <span className="font-medium text-gray-900">Agregar</span>. Te mostramos los registros DNS que tenés que cargar.</>,
+  'Cargalos en el panel de tu proveedor de dominio (GoDaddy, Namecheap, Cloudflare, etc.).',
+  <>Volvé acá y tocá <span className="font-medium text-gray-900">Verificar</span>. La propagación puede tardar hasta 48 h.</>,
+  'Guardá el código TXT antes de cerrar la página: por seguridad no lo volvemos a mostrar.',
+]
+
+/** Despliega o pliega el contenido con una transición de alto. */
+function Reveal({ open, children }: { open: boolean; children: ReactNode }) {
+  return (
+    <div
+      className="grid transition-[grid-template-rows,opacity] duration-300 ease-out"
+      style={{ gridTemplateRows: open ? '1fr' : '0fr', opacity: open ? 1 : 0 }}
+      aria-hidden={!open}
+    >
+      <div className="min-h-0 overflow-hidden">{children}</div>
+    </div>
+  )
+}
+
+/** Cómo se ve el título en una pestaña del navegador. */
+function BrowserTabPreview({ title, host }: { title: string; host: string }) {
+  return (
+    <div className="overflow-hidden rounded-xl border border-gray-200 bg-gray-100" aria-hidden>
+      <div className="flex items-end gap-0.5 px-2 pt-2">
+        <div className="flex min-w-0 max-w-[240px] items-center gap-1.5 rounded-t-lg border border-b-0 border-gray-200 bg-white px-3 py-1.5">
+          <div className="size-3.5 shrink-0 rounded-sm bg-gray-200" />
+          <span className="truncate text-[11px] leading-none text-gray-800">{title}</span>
+          <X size={9} className="ml-1 shrink-0 text-gray-400" />
+        </div>
+        <div className="flex min-w-0 max-w-[160px] items-center gap-1.5 rounded-t-lg px-3 py-1.5 opacity-60">
+          <div className="size-3.5 shrink-0 rounded-sm bg-gray-300" />
+          <span className="truncate text-[11px] leading-none text-gray-500">Nueva pestaña</span>
+        </div>
+      </div>
+      <div className="flex items-center gap-2 border-t border-gray-200 bg-white px-3 py-1.5">
+        <div className="flex gap-1">
+          <div className="size-4 rounded-full bg-gray-100" />
+          <div className="size-4 rounded-full bg-gray-100" />
+          <div className="size-4 rounded-full bg-gray-100" />
+        </div>
+        <div className="flex flex-1 items-center gap-1 rounded-full bg-gray-100 px-2.5 py-1">
+          <Lock size={9} className="shrink-0 text-gray-400" />
+          <span className="truncate font-mono text-[10px] text-gray-500">{host}</span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Cómo se ve el link compartido en un chat de WhatsApp. */
+function WhatsAppPreview({ title, description, host }: { title: string; description: string; host: string }) {
+  return (
+    <div className="rounded-xl border border-gray-200 bg-[#0B141A] px-4 py-3" aria-hidden>
+      <p className="mb-2 text-[11px] text-[#8696A0]">Vista previa en WhatsApp</p>
+      <div className="flex justify-end">
+        <div className="w-full max-w-[290px] overflow-hidden rounded-[10px] bg-[#005C4B] px-1 pb-1 pt-1">
+          <div className="mb-1 rounded-lg bg-[#025144] px-3 py-2.5">
+            <p className="mb-1 line-clamp-2 text-[12px] font-medium leading-snug text-white">{title}</p>
+            <p className="mb-2 line-clamp-3 text-[11px] leading-relaxed text-[#A8C2BB]">{description}</p>
+            <div className="flex items-center gap-1.5 text-[11px] text-[#A8C2BB]">
+              <Link2 size={11} className="shrink-0" />
+              <span className="truncate">{host}</span>
+            </div>
+          </div>
+          <div className="flex items-center justify-between px-2">
+            <span className="truncate text-[11px] text-[#53BDEB]">https://{host}</span>
+            <span className="ml-2 flex shrink-0 items-center gap-0.5 text-[10px] text-[#A8C2BB]">
+              12:34
+              <CheckCheck size={13} className="text-[#53BDEB]" />
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function FaqItem({ q, a }: { q: string; a: string }) {
   const [open, setOpen] = useState(false)
 
@@ -325,32 +440,19 @@ function FaqItem({ q, a }: { q: string; a: string }) {
       <button
         type="button"
         onClick={() => { setOpen(v => !v) }}
-        className="flex w-full items-center justify-between py-3.5 text-left text-sm font-medium text-gray-800 hover:text-gray-900 transition"
+        aria-expanded={open}
+        className="flex w-full items-center justify-between gap-3 py-3 text-left text-[13.5px] font-medium text-gray-900 transition-colors hover:text-gray-600"
       >
         <span>{q}</span>
         <ChevronDown
           size={15}
-          className="shrink-0 text-gray-400 transition-transform duration-300"
-          style={{ transform: open ? 'rotate(180deg)' : 'rotate(0deg)' }}
+          className={cn('shrink-0 text-gray-400 transition-transform duration-300', open && 'rotate-180')}
+          aria-hidden
         />
       </button>
-      <div
-        className="grid transition-all duration-300 ease-in-out"
-        style={{ gridTemplateRows: open ? '1fr' : '0fr' }}
-      >
-        <div className="overflow-hidden">
-          <p className="pb-4 text-sm text-gray-500 leading-relaxed">{a}</p>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function FaqSection() {
-  return (
-    <div className="rounded-2xl border border-gray-100 bg-gray-50 px-4 mt-2 mb-6">
-      <p className="pt-4 pb-1 text-xs font-medium text-gray-400">Preguntas frecuentes</p>
-      {FAQS.map(f => <FaqItem key={f.q} q={f.q} a={f.a} />)}
+      <Reveal open={open}>
+        <p className="pb-3 text-[12.5px] leading-relaxed text-gray-500">{a}</p>
+      </Reveal>
     </div>
   )
 }
@@ -389,6 +491,9 @@ export function PartnerBrandView() {
   const [leaveOpen, setLeaveOpen] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const [showDnsGuide, setShowDnsGuide] = useState(false)
+  /** Se intentó guardar: desde ahí se marcan los campos obligatorios vacíos. */
+  const [tried, setTried] = useState(false)
+  const pageTitleClass = usePageTitleClass()
 
 
   const refreshAuthProfile = useCallback(async () => {
@@ -446,10 +551,21 @@ export function PartnerBrandView() {
     return ratio !== null && ratio < 3
   }, [primaryBackdropLive, accentContrastText])
 
-  const brandAccentBtn = useMemo(
-    () => organizerAccentColorsFromDraft(primaryColor, accentContrastText),
-    [primaryColor, accentContrastText],
-  )
+  /** Hay cambios respecto de lo guardado: muestra la barra de guardado. */
+  const brandDirty = useMemo(() => {
+    if (!tenant) return false
+    const b = tenant.branding ?? {}
+    return (
+      displayName !== strField(b.displayName) ||
+      seoTitleSuffix !== strField(b.seoTitleSuffix) ||
+      seoDescription !== strField(b.seoDescription) ||
+      primaryColor !== strField(b.primaryColor) ||
+      secondaryColor !== strField(b.secondaryColor) ||
+      logoUrl !== strField(b.logoUrl) ||
+      faviconUrl !== strField(b.faviconUrl) ||
+      accentContrastText !== strField(b.accentContrastText)
+    )
+  }, [tenant, displayName, seoTitleSuffix, seoDescription, primaryColor, secondaryColor, logoUrl, faviconUrl, accentContrastText])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -699,17 +815,28 @@ export function PartnerBrandView() {
     }
   }
 
+  const pageHeading = (title: string, description?: string) => (
+    <header className="mb-6">
+      <h1 className={cn('text-[26px] font-medium tracking-tight text-gray-900', pageTitleClass)}>{title}</h1>
+      {description ? <p className="mt-1 text-[13px] text-gray-500">{description}</p> : null}
+    </header>
+  )
+
   if (loading) {
     return (
-      <div className="mx-auto max-w-3xl px-4">
-        <SkeletonRegion label="Cargando marca" className="space-y-6">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {[0, 1, 2].map(i => (
-              <Skeleton key={i} className="h-12 rounded-2xl" />
-            ))}
-          </div>
-          <FormCardSkeleton header={false} fields={1} />
-          <FormCardSkeleton fields={3} />
+      <div className="mx-auto w-full max-w-[920px] pb-20">
+        <SkeletonRegion label="Cargando marca" className="space-y-8">
+          <Skeleton className="h-8 w-56" />
+          {[0, 1, 2].map(i => (
+            <div key={i} className="grid gap-4 md:grid-cols-[240px_minmax(0,1fr)] md:gap-10">
+              <div className="space-y-2">
+                <Skeleton className="size-8 rounded-lg" />
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-3 w-full max-w-[200px]" />
+              </div>
+              <FormCardSkeleton header={false} fields={i === 0 ? 1 : 2} />
+            </div>
+          ))}
         </SkeletonRegion>
         <ToastPortal />
       </div>
@@ -718,122 +845,104 @@ export function PartnerBrandView() {
 
   if (needsProvision) {
     const previewSubdomain = provisionSubdomain.trim().toLowerCase()
+    const nearLimit = previewSubdomain.length >= 18
+    const atLimit = previewSubdomain.length === 25
 
     return (
-      <div className="max-w-3xl mx-auto px-4 py-10">
-        <OrganizerToolHeading
-          prefix={<Palette size={24} strokeWidth={1.75} />}
-          title={isEditingSubdomain ? 'Cambiar subdominio' : 'Personalizá tu marca'}
-          description={
-            isEditingSubdomain
-              ? 'Elegí el nuevo nombre corto para tu espacio en Nubapay.'
-              : 'Agregá el logo, los colores y el nombre de tu organización. Tus compradores los van a ver en el catálogo.'
-          }
-        />
-
-        {!isEditingSubdomain && (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3 text-sm text-gray-600">
-            {[
-              { icon: <Palette size={16} strokeWidth={1.75} />, label: 'Colores y logo propios' },
-              { icon: <Globe size={16} strokeWidth={1.75} />, label: 'Tu propio dominio web' },
-              { icon: <ShoppingCart size={16} strokeWidth={1.75} />, label: 'Catálogo con tu identidad' },
-            ].map(({ icon, label }) => (
-              <div key={label} className="flex items-center gap-2.5 rounded-2xl border border-gray-100 bg-gray-50 px-4 py-3">
-                <span className="text-gray-500 shrink-0">{icon}</span>
-                <span className="text-[14px] font-medium text-gray-700">{label}</span>
-              </div>
-            ))}
-          </div>
+      <div className="mx-auto w-full max-w-[920px] pb-20">
+        <style>{ORGANIZER_MOTION_CSS}</style>
+        {pageHeading(
+          isEditingSubdomain ? 'Cambiar subdominio' : 'Marca y dominios',
+          isEditingSubdomain
+            ? 'Elegí el nuevo nombre corto para tu espacio en Nubapay.'
+            : 'Agregá el logo, los colores y el nombre de tu organización. Tus compradores los van a ver en el catálogo.',
         )}
 
-        <div className="mb-8 rounded-2xl border border-gray-200 bg-white px-4 py-5">
-          <p className="text-sm font-medium text-gray-900 mb-4">
-            {isEditingSubdomain ? 'Nuevo nombre de subdominio' : 'Primero, elegí un nombre corto para tu organización.'}
-          </p>
-          <div className="flex flex-col gap-1">
-            <span className="text-sm font-medium text-gray-700">Nombre de tu organización</span>
-            <div className="flex gap-2 items-center">
-              <input
-                className={`${inputClass} font-mono`}
-                value={provisionSubdomain}
-                onChange={e => { setProvisionSubdomain(e.target.value.toLowerCase().replace(/\s/g, '-').slice(0, 25)) }}
-                placeholder="ej. festival-costa"
-                autoComplete="off"
-              />
-              {isEditingSubdomain && (
-                <button
-                  type="button"
-                  onClick={() => { setNeedsProvision(false); setIsEditingSubdomain(false) }}
-                  disabled={provisioning}
-                  className="inline-flex items-center justify-center shrink-0 rounded-xl px-5 h-11 text-[13px] font-medium border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:opacity-40 transition"
-                >
-                  Cancelar
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => void handleProvision()}
-                disabled={provisioning || previewSubdomain.length < 2}
-                className="inline-flex items-center justify-center shrink-0 rounded-xl px-5 h-11 text-[13px] font-medium bg-[var(--organizer-accent,#C6FF00)] text-[var(--organizer-accent-ink,#0A0F00)] hover:brightness-95 disabled:opacity-40 transition"
-              >
-                {provisioning ? (isEditingSubdomain ? 'Guardando…' : 'Configurando…') : 'Confirmar'}
-              </button>
-            </div>
-            <p className="text-[11px] text-gray-400">
-              Letras minúsculas, números y guiones. Mínimo 2 caracteres.
-            </p>
-            <div
-              className="grid transition-all duration-300 ease-in-out"
-              style={{ gridTemplateRows: previewSubdomain.length >= 18 ? '1fr' : '0fr' }}
+        <div>
+          <SettingsSection
+            icon={<Globe size={15} strokeWidth={1.8} />}
+            title="Tu dirección"
+            description={
+              isEditingSubdomain
+                ? 'Los links que ya compartiste con el nombre anterior pueden dejar de funcionar.'
+                : 'Primero, un nombre corto para tu organización. Es la dirección de tu catálogo en Nubapay.'
+            }
+          >
+            <form
+              noValidate
+              onSubmit={e => {
+                e.preventDefault()
+                void handleProvision()
+              }}
             >
-              <div className="overflow-hidden">
-                <div className="flex flex-col gap-1 pt-1">
-                  <div className="flex items-center justify-between">
-                    <span className={`text-[11px] font-medium transition-colors duration-300 ${previewSubdomain.length === 25 ? 'text-red-500' : 'text-amber-500'}`}>
-                      {previewSubdomain.length === 25 ? 'Límite alcanzado' : `Te quedan ${25 - previewSubdomain.length} caracteres`}
-                    </span>
-                    <span className={`text-[11px] tabular-nums font-mono transition-colors duration-300 ${previewSubdomain.length === 25 ? 'text-red-500' : 'text-amber-500'}`}>
+              <DrawerField
+                label={isEditingSubdomain ? 'Nuevo nombre' : 'Nombre de tu organización'}
+                htmlFor="brand-subdomain"
+                hint={
+                  <span className="flex justify-between gap-3">
+                    <span>Letras minúsculas, números y guiones. Mínimo 2 caracteres.</span>
+                    <span
+                      className={cn(
+                        'tabular-nums transition-colors',
+                        atLimit ? 'text-red-500' : nearLimit ? 'text-amber-600' : '',
+                      )}
+                    >
                       {previewSubdomain.length}/25
                     </span>
-                  </div>
-                  <div className="h-1 w-full rounded-full bg-gray-100 overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-300 ${previewSubdomain.length === 25 ? 'bg-red-400' : 'bg-amber-400'}`}
-                      style={{ width: `${(previewSubdomain.length / 25) * 100}%` }}
-                    />
-                  </div>
+                  </span>
+                }
+              >
+                <div className="flex items-center gap-2">
+                  <input
+                    id="brand-subdomain"
+                    className={cn(fieldClass(), 'font-mono')}
+                    value={provisionSubdomain}
+                    onChange={e => { setProvisionSubdomain(e.target.value.toLowerCase().replace(/\s/g, '-').slice(0, 25)) }}
+                    placeholder="ej. festival-costa"
+                    autoComplete="off"
+                  />
+                  {isEditingSubdomain && (
+                    <button
+                      type="button"
+                      onClick={() => { setNeedsProvision(false); setIsEditingSubdomain(false) }}
+                      disabled={provisioning}
+                      className="h-10 shrink-0 rounded-xl border border-gray-200 px-4 text-[13px] font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-40"
+                    >
+                      Cancelar
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={provisioning || previewSubdomain.length < 2}
+                    style={organizerAccentFilledButtonStyle()}
+                    className="h-10 shrink-0 rounded-xl px-4 text-[13px] font-medium shadow-[0_1px_2px_rgba(16,24,40,0.08)] transition-[filter,opacity] hover:brightness-95 disabled:opacity-40"
+                  >
+                    {provisioning ? (isEditingSubdomain ? 'Guardando…' : 'Configurando…') : 'Confirmar'}
+                  </button>
                 </div>
-              </div>
-            </div>
-          </div>
+              </DrawerField>
+            </form>
 
-          <div
-            className="grid transition-all duration-300 ease-in-out"
-            style={{ gridTemplateRows: previewSubdomain.length >= 2 ? '1fr' : '0fr' }}
-          >
-            <div className="overflow-hidden">
-              <div className="mt-3 rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden">
-                {/* Chrome bar */}
+            <Reveal open={previewSubdomain.length >= 2}>
+              <div className="mt-4 overflow-hidden rounded-xl border border-gray-200 bg-white">
                 <div className="flex items-center gap-2 border-b border-gray-100 bg-gray-50 px-3 py-2">
-                  <div className="flex gap-1.5 shrink-0">
-                    <span className="h-2.5 w-2.5 rounded-full bg-red-400" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-yellow-400" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-green-400" />
+                  <div className="flex shrink-0 gap-1.5" aria-hidden>
+                    <span className="size-2.5 rounded-full bg-gray-200" />
+                    <span className="size-2.5 rounded-full bg-gray-200" />
+                    <span className="size-2.5 rounded-full bg-gray-200" />
                   </div>
-                  {/* Address bar */}
-                  <div className="flex flex-1 items-center gap-1.5 rounded-md bg-white border border-gray-200 px-2.5 py-1 min-w-0">
-                    <Lock size={10} className="shrink-0 text-gray-400" />
-                    <span className="text-[11px] font-mono text-gray-500 truncate">
+                  <div className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md border border-gray-200 bg-white px-2.5 py-1">
+                    <Lock size={10} className="shrink-0 text-gray-400" aria-hidden />
+                    <span className="truncate font-mono text-[11px] text-gray-500">
                       <span className="text-gray-400">https://</span>
-                      <span className="font-medium text-gray-800">{previewSubdomain}</span>
-                      <span className="text-gray-500">.nubapay.app</span>
+                      <span className="font-medium text-gray-900">{previewSubdomain}</span>
+                      .nubapay.app
                     </span>
                   </div>
                 </div>
-                {/* Page skeleton */}
-                <div className="px-4 py-3 flex flex-col gap-2">
+                <div className="flex flex-col gap-2 px-4 py-3" aria-hidden>
                   <div className="flex items-center gap-2">
-                    <div className="h-6 w-6 rounded-md bg-gray-100 shrink-0" />
+                    <div className="size-6 shrink-0 rounded-md bg-gray-100" />
                     <div className="h-3 w-28 rounded-full bg-gray-100" />
                   </div>
                   <div className="mt-1 h-2.5 w-3/4 rounded-full bg-gray-100" />
@@ -845,11 +954,41 @@ export function PartnerBrandView() {
                   </div>
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
+            </Reveal>
+          </SettingsSection>
 
-        {!isEditingSubdomain && <FaqSection />}
+          {!isEditingSubdomain && (
+            <>
+              <SettingsSection
+                icon={<Sparkles size={15} strokeWidth={1.8} />}
+                title="Qué incluye"
+                description="Todo se configura después de elegir el nombre."
+              >
+                <ul className="divide-y divide-gray-100">
+                  {BRAND_FEATURES.map(({ icon, title, body }) => (
+                    <li key={title} className="flex gap-3 py-3 first:pt-0 last:pb-0">
+                      <span className="mt-0.5 shrink-0 text-gray-400" aria-hidden>{icon}</span>
+                      <div>
+                        <p className="text-[13.5px] font-medium text-gray-900">{title}</p>
+                        <p className="mt-0.5 text-[12.5px] leading-relaxed text-gray-500">{body}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </SettingsSection>
+
+              <SettingsSection
+                icon={<CircleHelp size={15} strokeWidth={1.8} />}
+                title="Preguntas frecuentes"
+                description="Lo que más nos consultan antes de empezar."
+              >
+                <div className="-my-2">
+                  {FAQS.map(f => <FaqItem key={f.q} q={f.q} a={f.a} />)}
+                </div>
+              </SettingsSection>
+            </>
+          )}
+        </div>
         <ToastPortal />
       </div>
     )
@@ -857,425 +996,368 @@ export function PartnerBrandView() {
 
   if (blocked || !tenant) {
     return (
-      <div className="max-w-3xl mx-auto px-4 py-10">
-        <OrganizerToolHeading
-          prefix={<Palette size={24} strokeWidth={1.75} />}
-          title="Marca y dominios"
-          description="Gestión de identidad para tu cuenta."
-        />
-        <p className="text-sm text-gray-600">{blocked ?? 'No disponible.'}</p>
+      <div className="mx-auto w-full max-w-[920px] pb-20">
+        {pageHeading('Marca y dominios')}
+        <div className="flex items-start gap-3 rounded-2xl border border-line bg-white p-5 shadow-card">
+          <CircleAlert size={16} className="mt-0.5 shrink-0 text-gray-400" aria-hidden />
+          <p className="text-[13px] text-gray-600">{blocked ?? 'No disponible.'}</p>
+        </div>
         <ToastPortal />
       </div>
     )
   }
 
   const whitelabelOff = !tenant.partner_whitelabel_enabled
+  const titleErr = !seoTitleSuffix.trim() ? 'Escribí el título que va a mostrar la pestaña.' : ''
+  const descErr = !seoDescription.trim() ? 'Escribí una descripción corta.' : ''
+  const brandInvalid = !!titleErr || !!descErr
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-10">
-      <OrganizerToolHeading
-        prefix={<Palette size={24} strokeWidth={1.75} />}
-        title="Tu marca"
-        description="Personalizá cómo ven tu organización los compradores: colores, logo y nombre."
-      />
+    <div className="mx-auto w-full max-w-[920px] pb-20">
+      <style>{ORGANIZER_MOTION_CSS}</style>
+      {pageHeading('Marca y dominios', 'Cómo ven tu organización los compradores: nombre, colores, logo y dirección.')}
 
       {whitelabelOff && (
-        <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-          Tu marca todavía no está visible al público. Podés configurarla ahora y se activará cuando el equipo de Nubapay habilite tu cuenta.
+        <div className="nb-rise mb-8 flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-950">
+          <CircleAlert size={15} className="mt-0.5 shrink-0 text-amber-600" aria-hidden />
+          <p>Tu marca todavía no está visible al público. Podés configurarla ahora y se activa cuando el equipo de Nubapay habilite tu cuenta.</p>
         </div>
       )}
 
-      <div className="mb-10 rounded-2xl border border-gray-200 bg-gray-50/60 px-4 py-3 text-xs text-gray-600">
-        <div className="flex items-center justify-between">
-          <div>
-            <span className="font-medium text-gray-900">Tu dirección en Nubapay:</span>{' '}
-            <code className="rounded-md bg-white px-1.5 py-0.5 border border-gray-200">{tenant.subdomain}.nubapay.app</code>
-          </div>
-          <div className="ml-3 flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={() => { setLeaveOpen(true) }}
-              className="rounded-lg px-2 py-1.5 text-[11px] font-medium text-gray-500 hover:text-gray-800 hover:bg-gray-200 transition"
-            >
-              Usar solo nubapay.app
-            </button>
+      <div>
+        <SettingsSection
+          icon={<Globe size={15} strokeWidth={1.8} />}
+          title="Tu dirección"
+          description="Donde vive tu catálogo en Nubapay. Funciona desde el primer momento."
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <code className="min-w-0 flex-1 truncate rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 font-mono text-[13px] text-gray-900">
+              {tenant.subdomain}.nubapay.app
+            </code>
+            <CopyButton text={`https://${tenant.subdomain}.nubapay.app`} />
             <button
               type="button"
               aria-label="Cambiar nombre"
               onClick={() => { setProvisionSubdomain(tenant.subdomain); setIsEditingSubdomain(true); setNeedsProvision(true) }}
-              className="rounded-lg p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-200 transition"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-[12.5px] font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
             >
-              <Pencil size={13} />
+              <Pencil size={13} aria-hidden />
+              Cambiar
             </button>
           </div>
-        </div>
-      </div>
-
-      {/* ── Identidad visual ── */}
-      <section className="flex flex-col gap-8 mb-14">
-        <h2 className="text-sm font-medium text-gray-400">Identidad visual</h2>
-
-        {/* Subsección: Texto */}
-        <div className="flex flex-col gap-4">
-          <p className="text-xs font-medium text-gray-400 border-b border-gray-100 pb-2">Nombre y descripción</p>
-
-          <label className="block">
-            <span className="text-sm font-medium text-gray-700">Nombre visible</span>
-            <input className={`${inputClass} mt-2`} value={displayName} onChange={e => { setDisplayName(e.target.value) }} />
-          </label>
-
-          <label className="block">
-            <span className="text-sm font-medium text-gray-700">Título en el navegador</span>
-            <input className={`${inputClass} mt-2`} value={seoTitleSuffix} onChange={e => { setSeoTitleSuffix(e.target.value) }} placeholder="ej. · Festival Costa" />
-            {/* Tab bar preview */}
-            <div
-              className="grid transition-all duration-500 ease-in-out"
-              style={{ gridTemplateRows: seoTitleSuffix.trim() ? '1fr' : '0fr' }}
+          <div className="mt-4 flex items-center justify-between gap-4 border-t border-gray-100 pt-4">
+            <p className="text-[12.5px] leading-relaxed text-gray-500">¿Preferís no tener subdominio propio?</p>
+            <button
+              type="button"
+              onClick={() => { setLeaveOpen(true) }}
+              className="shrink-0 rounded-lg px-2 py-1.5 text-[12.5px] font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
             >
-            <div className="overflow-hidden"><div className="mt-2 rounded-xl border border-gray-200 bg-[#e8eaed] overflow-hidden">
-              {/* Tab strip */}
-              <div className="flex items-end px-2 pt-2 gap-0.5">
-                {/* Active tab */}
-                <div className="relative flex items-center gap-1.5 bg-white rounded-t-lg px-3 py-1.5 min-w-0 max-w-[240px] shadow-sm border border-b-0 border-gray-200">
-                  {/* Favicon placeholder */}
-                  <div className="shrink-0 h-3.5 w-3.5 rounded-sm bg-gray-200" />
-                  <span className="text-[11px] text-gray-800 truncate font-medium leading-none">
-                    {seoTitleSuffix.trim()}
-                  </span>
-                  <button type="button" tabIndex={-1} className="ml-1 shrink-0 rounded-full p-0.5 text-gray-400 hover:bg-gray-100 pointer-events-none">
-                    <svg width="8" height="8" viewBox="0 0 8 8" fill="none"><path d="M1 1l6 6M7 1L1 7" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/></svg>
-                  </button>
-                </div>
-                {/* Inactive tab */}
-                <div className="flex items-center gap-1.5 rounded-t-lg px-3 py-1.5 min-w-0 max-w-[160px] opacity-60">
-                  <div className="shrink-0 h-3.5 w-3.5 rounded-sm bg-gray-300" />
-                  <span className="text-[11px] text-gray-500 truncate leading-none">Nueva pestaña</span>
-                </div>
-              </div>
-              {/* Address bar row */}
-              <div className="bg-white border-t border-gray-200 px-3 py-1.5 flex items-center gap-2">
-                <div className="flex gap-1">
-                  <div className="h-4 w-4 rounded-full bg-gray-100" />
-                  <div className="h-4 w-4 rounded-full bg-gray-100" />
-                  <div className="h-4 w-4 rounded-full bg-gray-100" />
-                </div>
-                <div className="flex-1 flex items-center gap-1 rounded-full bg-gray-100 px-2.5 py-1">
-                  <Lock size={9} className="text-gray-400 shrink-0" />
-                  <span className="text-[10px] text-gray-500 font-mono truncate">{tenant.subdomain}.nubapay.app</span>
-                </div>
-              </div>
-            </div></div></div>
-          </label>
-
-          <label className="block">
-            <span className="text-sm font-medium text-gray-700">Descripción</span>
-            <textarea
-              className={`${textareaClass} mt-2`}
-              value={seoDescription}
-              onChange={e => { setSeoDescription(e.target.value) }}
-              rows={3}
-              placeholder="Describí brevemente tu organización o evento."
-            />
-            {/* WhatsApp preview */}
-            <div
-              className="grid transition-all duration-500 ease-in-out"
-              style={{ gridTemplateRows: seoDescription.trim() ? '1fr' : '0fr' }}
-            >
-              <div className="overflow-hidden">
-                <div className="mt-2 rounded-xl border border-gray-200 bg-[#0a0a0a] px-4 py-3">
-                  <p className="text-[10px] text-[#7a9b7e] mb-2 font-medium">Vista previa en WhatsApp</p>
-                  <div className="flex justify-end">
-                    <div className="max-w-[290px] w-full overflow-hidden shadow-sm bg-[#004E36] px-3 pt-1 pb-1" style={{ borderRadius: '10px' }}>
-                      <div className="bg-[#003F2C] px-3 py-2.5 mb-1 border border-[#005a3f] mx-[-9px]" style={{ borderRadius: '8px' }}>
-                        <p className="text-[12px] font-medium text-white leading-snug line-clamp-2 mb-1">
-                          {seoTitleSuffix.trim() || displayName.trim() || tenant.subdomain}
-                        </p>
-                        <p className="text-[11px] text-[#a8b8aa] leading-relaxed line-clamp-3 mb-2">
-                          {seoDescription.trim()}
-                        </p>
-                        <div className="flex items-center gap-1.5">
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" className="text-[#a8b8aa] shrink-0"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                          <span className="text-[11px] text-[#a8b8aa]">{tenant.subdomain}.nubapay.app</span>
-                        </div>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] text-[#25d366] truncate">https://{tenant.subdomain}.nubapay.app</span>
-                        <div className="flex items-center gap-1 ml-2 shrink-0">
-                          <span className="text-[10px] text-[#a8b8aa]">12:34</span>
-                          <svg width="16" height="11" viewBox="0 0 18 11" fill="none" className="text-[#53bdeb]">
-                            <path d="M1 5.5l3.5 3.5L11 1" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
-                            <path d="M5 5.5l3.5 3.5L16 1" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
-                          </svg>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </label>
-        </div>
-
-        {/* Subsección: Colores — aparece cuando hay nombre, título y descripción */}
-        <div
-          className="grid transition-all duration-500 ease-in-out"
-          style={{ gridTemplateRows: displayName.trim() && seoTitleSuffix.trim() && seoDescription.trim() ? '1fr' : '0fr' }}
-        >
-          <div className="overflow-hidden">
-            <div className="flex flex-col gap-4 pt-1">
-              <p className="text-xs font-medium text-gray-400 border-b border-gray-100 pb-2">Colores</p>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <ColorInput label="Color principal" value={primaryColor} onChange={setPrimaryColor} />
-                <ColorInput label="Color secundario" value={secondaryColor} onChange={setSecondaryColor} />
-              </div>
-
-              <div className="rounded-2xl border border-gray-200 bg-white overflow-hidden">
-                {/* Preview row */}
-                <div className="flex items-center justify-between px-4 py-3 gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className="shrink-0 h-10 rounded-xl flex items-center justify-center px-4 shadow-sm ring-1 ring-black/5"
-                      style={{ backgroundColor: primaryBackdropLive || '#e5e7eb' }}
-                    >
-                      <span className="text-sm font-medium whitespace-nowrap" style={{ color: accentEffectiveHex }}>
-                        Texto de ejemplo
-                      </span>
-                    </div>
-                    <code className="text-[11px] font-mono text-gray-400 shrink-0">{accentEffectiveHex}</code>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => { setShowAdvancedAccent(v => !v) }}
-                    className="flex items-center gap-1 text-[11px] font-medium text-gray-400 hover:text-gray-700 transition shrink-0"
-                  >
-                    Ajustar {showAdvancedAccent ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-                  </button>
-                </div>
-
-                {/* Advanced panel */}
-                <div
-                  className="grid transition-all duration-300 ease-in-out"
-                  style={{ gridTemplateRows: showAdvancedAccent ? '1fr' : '0fr' }}
-                >
-                  <div className="overflow-hidden">
-                    <div className="flex flex-col gap-3 px-4 pb-4 pt-1 border-t border-gray-100">
-                      <p className="text-[11px] text-gray-500 leading-relaxed">
-                        El color del texto se elige automáticamente para garantizar legibilidad
-                        {accentAutoHex && (
-                          <> — sugerido <code className="rounded bg-gray-100 px-1 py-0.5 font-mono text-[10px]">{accentAutoHex}</code></>
-                        )}. Podés sobreescribirlo con cualquier hex.
-                      </p>
-                      <label className="block">
-                        <span className="text-[11px] font-medium text-gray-600 mb-1.5 block">Color manual</span>
-                        <input
-                          type="text"
-                          className={`${inputClass} font-mono`}
-                          value={accentContrastText}
-                          onChange={e => { setAccentContrastText(e.target.value) }}
-                          placeholder="Vacío = automático"
-                          autoComplete="off"
-                        />
-                      </label>
-                      {accentManualLowContrast && (
-                        <p className="text-[11px] text-orange-900 bg-orange-50 border border-orange-200 rounded-xl px-3 py-2 leading-relaxed">
-                          El contraste con el fondo es bajo (menos de 3:1 según WCAG). Si es intencional como parte de tu marca, está bien — pero revisá cómo se ve en pantalla.
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+              Usar solo nubapay.app
+            </button>
           </div>
-        </div>
+        </SettingsSection>
 
-        {/* Subsección: Imágenes — aparece cuando hay color principal */}
-        <div
-          className="grid transition-all duration-500 ease-in-out"
-          style={{ gridTemplateRows: coerceBrandHex(primaryColor) ? '1fr' : '0fr' }}
-        >
-          <div className="overflow-hidden">
-            <div className="flex flex-col gap-4 pt-1">
-              <p className="text-xs font-medium text-gray-400 border-b border-gray-100 pb-2">Imágenes</p>
-
-              <label className="block">
-                <span className="text-sm font-medium text-gray-700">Logo</span>
+          <SettingsSection
+            icon={<Type size={15} strokeWidth={1.8} />}
+            title="Nombre y descripción"
+            description="Se ven en el catálogo, en la pestaña del navegador y cuando alguien comparte el link."
+          >
+            <div className="space-y-4">
+              <DrawerField label="Nombre visible" htmlFor="brand-name" optional>
                 <input
-                  className={`${inputClass} mt-2`}
+                  id="brand-name"
+                  className={fieldClass()}
+                  value={displayName}
+                  onChange={e => { setDisplayName(e.target.value) }}
+                  placeholder="Festival Costa"
+                />
+              </DrawerField>
+
+              <DrawerField label="Título en el navegador" htmlFor="brand-title" error={tried && titleErr}>
+                <input
+                  id="brand-title"
+                  className={fieldClass(tried && !!titleErr)}
+                  value={seoTitleSuffix}
+                  onChange={e => { setSeoTitleSuffix(e.target.value) }}
+                  placeholder="ej. · Festival Costa"
+                />
+              </DrawerField>
+              <Reveal open={!!seoTitleSuffix.trim()}>
+                <BrowserTabPreview title={seoTitleSuffix.trim()} host={`${tenant.subdomain}.nubapay.app`} />
+              </Reveal>
+
+              <DrawerField label="Descripción" htmlFor="brand-desc" error={tried && descErr}>
+                <textarea
+                  id="brand-desc"
+                  rows={3}
+                  className={cn(fieldClass(tried && !!descErr), 'h-auto resize-none py-2.5 leading-relaxed')}
+                  value={seoDescription}
+                  onChange={e => { setSeoDescription(e.target.value) }}
+                  placeholder="Describí brevemente tu organización o evento."
+                />
+              </DrawerField>
+              <Reveal open={!!seoDescription.trim()}>
+                <WhatsAppPreview
+                  title={seoTitleSuffix.trim() || displayName.trim() || tenant.subdomain}
+                  description={seoDescription.trim()}
+                  host={`${tenant.subdomain}.nubapay.app`}
+                />
+              </Reveal>
+            </div>
+          </SettingsSection>
+
+          <SettingsSection
+            icon={<Palette size={15} strokeWidth={1.8} />}
+            title="Colores"
+            description="El principal pinta botones y detalles del catálogo. El texto encima se elige solo para que se lea bien."
+          >
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <ColorInput label="Color principal" value={primaryColor} onChange={setPrimaryColor} />
+              <ColorInput label="Color secundario" value={secondaryColor} onChange={setSecondaryColor} />
+            </div>
+
+            <div className="mt-4 overflow-hidden rounded-xl border border-gray-200">
+              <div className="flex items-center justify-between gap-3 px-3 py-2.5">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div
+                    className="flex h-9 shrink-0 items-center justify-center rounded-xl px-4 ring-1 ring-black/5"
+                    style={{ backgroundColor: primaryBackdropLive || '#e5e7eb' }}
+                  >
+                    <span className="whitespace-nowrap text-[13px] font-medium" style={{ color: accentEffectiveHex }}>
+                      Texto de ejemplo
+                    </span>
+                  </div>
+                  <code className="shrink-0 font-mono text-[11px] text-gray-400">{accentEffectiveHex}</code>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { setShowAdvancedAccent(v => !v) }}
+                  aria-expanded={showAdvancedAccent}
+                  className="flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[12px] font-medium text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900"
+                >
+                  Ajustar
+                  <ChevronDown
+                    size={13}
+                    className={cn('transition-transform duration-200', showAdvancedAccent && 'rotate-180')}
+                    aria-hidden
+                  />
+                </button>
+              </div>
+
+              <Reveal open={showAdvancedAccent}>
+                <div className="flex flex-col gap-3 border-t border-gray-100 px-3 pb-3 pt-3">
+                  <p className="text-[12px] leading-relaxed text-gray-500">
+                    El color del texto se elige automáticamente para que se lea bien
+                    {accentAutoHex && (
+                      <>
+                        {' '}(sugerido{' '}
+                        <code className="rounded bg-gray-100 px-1 py-0.5 font-mono text-[11px]">{accentAutoHex}</code>)
+                      </>
+                    )}
+                    . Podés reemplazarlo por cualquier hex.
+                  </p>
+                  <DrawerField label="Color manual" htmlFor="brand-accent-text" optional>
+                    <input
+                      id="brand-accent-text"
+                      className={cn(fieldClass(), 'font-mono')}
+                      value={accentContrastText}
+                      onChange={e => { setAccentContrastText(e.target.value) }}
+                      placeholder="Vacío = automático"
+                      autoComplete="off"
+                    />
+                  </DrawerField>
+                  {accentManualLowContrast && (
+                    <p className="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-[12px] leading-relaxed text-amber-900">
+                      <CircleAlert size={13} className="mt-0.5 shrink-0 text-amber-600" aria-hidden />
+                      El contraste con el fondo es bajo (menos de 3:1 según WCAG). Si es parte de tu marca, está bien, pero revisá cómo se ve en pantalla.
+                    </p>
+                  )}
+                </div>
+              </Reveal>
+            </div>
+          </SettingsSection>
+
+          <SettingsSection
+            icon={<ImageIcon size={15} strokeWidth={1.8} />}
+            title="Imágenes"
+            description="Pegá la dirección de cada imagen. PNG o SVG con fondo transparente se ven mejor."
+          >
+            <div className="space-y-4">
+              <DrawerField label="Logo" htmlFor="brand-logo" optional>
+                <input
+                  id="brand-logo"
+                  className={fieldClass()}
                   value={logoUrl}
                   onChange={e => { setLogoUrl(e.target.value) }}
                   placeholder="https://..."
                 />
-                <p className="mt-1.5 text-[11px] text-gray-500">Pegá la dirección de tu logo (PNG o SVG recomendado).</p>
                 <ImagePreview url={logoUrl} label="Logo" />
-              </label>
-
-              <label className="block">
-                <span className="text-sm font-medium text-gray-700">Ícono de la pestaña</span>
+              </DrawerField>
+              <DrawerField
+                label="Ícono de la pestaña"
+                htmlFor="brand-favicon"
+                optional
+                hint="La imagen chica que aparece en la pestaña del navegador (favicon)."
+              >
                 <input
-                  className={`${inputClass} mt-2`}
+                  id="brand-favicon"
+                  className={fieldClass()}
                   value={faviconUrl}
                   onChange={e => { setFaviconUrl(e.target.value) }}
                   placeholder="https://..."
                 />
-                <p className="mt-1.5 text-[11px] text-gray-500">La imagen pequeña que aparece en la pestaña del navegador (favicon).</p>
                 <ImagePreview url={faviconUrl} label="Favicon" />
-              </label>
+              </DrawerField>
             </div>
-          </div>
-        </div>
+          </SettingsSection>
 
-        {/* Guardar — aparece cuando hay imágenes o color */}
-        <div
-          className="grid transition-all duration-500 ease-in-out"
-          style={{ gridTemplateRows: coerceBrandHex(primaryColor) ? '1fr' : '0fr' }}
+
+        <SettingsSection
+          icon={<Link2 size={15} strokeWidth={1.8} />}
+          title="Tu propio dominio"
+          description="Opcional. Conectá una dirección como pedidos.tumarca.com para que tu catálogo salga bajo tu dominio."
         >
-          <div className="overflow-hidden">
-            <div className="flex justify-end pt-2">
-              <button
-                type="button"
-                onClick={() => void handleSaveBranding()}
-                disabled={savingBrand}
-                className="inline-flex items-center justify-center rounded-xl px-5 h-9 text-[13px] font-medium hover:brightness-95 disabled:opacity-50 transition"
-                style={{ backgroundColor: brandAccentBtn.bg, color: brandAccentBtn.fg }}
-              >
-                {savingBrand ? 'Guardando…' : 'Guardar marca'}
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Dominios externos ── */}
-      <section className="flex flex-col gap-4 mb-24">
-        <h2 className="text-sm font-medium text-gray-400">Tu propio dominio</h2>
-
-        <p className="text-sm text-gray-600">
-          Si tenés un dominio propio (ej. <code className="text-xs bg-gray-100 rounded px-1">pedidos.tumarca.com</code>), podés conectarlo para que tu catálogo aparezca bajo esa dirección.
-        </p>
-
-        {/* Guía DNS colapsable */}
-        <div className="rounded-2xl border border-gray-100 bg-gray-50">
-          <button
-            type="button"
-            onClick={() => { setShowDnsGuide(v => !v) }}
-            className="flex w-full items-center justify-between px-4 py-3 text-[14px] font-medium text-gray-700 hover:text-gray-900 transition"
+          <form
+            noValidate
+            className="flex flex-col gap-2 sm:flex-row sm:items-end"
+            onSubmit={e => {
+              e.preventDefault()
+              void handleAddDomain()
+            }}
           >
-            <span>¿Cómo conecto mi dominio?</span>
-            {showDnsGuide ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-          </button>
-          {showDnsGuide && (
-            <div className="px-4 pb-4 flex flex-col gap-3 text-[14px] text-gray-600 leading-relaxed border-t border-gray-100 pt-3">
-              <ol className="flex flex-col gap-3">
-                <li className="flex gap-2.5">
-                  <span className="shrink-0 flex h-5 w-5 items-center justify-center rounded-full bg-gray-200 text-[10px] font-medium text-gray-600">1</span>
-                  <span>Ingresá tu dominio en el campo de abajo y hacé click en <strong>Agregar</strong>. Te vamos a dar los registros DNS que tenés que configurar en tu proveedor.</span>
-                </li>
-                <li className="flex gap-2.5">
-                  <span className="shrink-0 flex h-5 w-5 items-center justify-center rounded-full bg-gray-200 text-[10px] font-medium text-gray-600">2</span>
-                  <span>Ingresá esos registros en el panel de tu proveedor de dominio (GoDaddy, Namecheap, Cloudflare, etc.).</span>
-                </li>
-                <li className="flex gap-2.5">
-                  <span className="shrink-0 flex h-5 w-5 items-center justify-center rounded-full bg-gray-200 text-[10px] font-medium text-gray-600">3</span>
-                  <span>Volvé acá y presioná <strong>Verificar</strong>. La propagación puede tardar hasta 48 hs.</span>
-                </li>
-              </ol>
-              <p className="text-[11px] text-gray-900 bg-gray-200 rounded-lg px-3 py-2">
-                Guardá el código de verificación antes de cerrar la página — no lo volvemos a mostrar por seguridad.
-              </p>
+            <div className="flex-1">
+              <DrawerField label="Dirección web" htmlFor="brand-hostname">
+                <input
+                  id="brand-hostname"
+                  className={fieldClass()}
+                  value={hostnameDraft}
+                  onChange={e => { setHostnameDraft(e.target.value) }}
+                  placeholder="pedidos.tumarca.com"
+                  autoComplete="off"
+                />
+              </DrawerField>
             </div>
+            <button
+              type="submit"
+              disabled={creatingDomain}
+              style={organizerAccentFilledButtonStyle()}
+              className="h-10 shrink-0 rounded-xl px-4 text-[13px] font-medium shadow-[0_1px_2px_rgba(16,24,40,0.08)] transition-[filter,opacity] hover:brightness-95 disabled:opacity-50"
+            >
+              {creatingDomain ? 'Agregando…' : 'Agregar'}
+            </button>
+          </form>
+
+          {tenant.domains.length > 0 && (
+            <ul className="mt-4 flex flex-col gap-3">
+              {tenant.domains.map(d => (
+                <li key={d.id} className="overflow-hidden rounded-xl border border-gray-200">
+                  <div className="flex items-center justify-between gap-2 px-3 py-2.5">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span
+                        className={cn('size-1.5 shrink-0 rounded-full', d.verified ? 'bg-emerald-500' : 'bg-amber-400')}
+                        aria-hidden
+                      />
+                      <span className="truncate text-[13px] font-medium text-gray-900">{d.hostname}</span>
+                      <span
+                        className={cn(
+                          'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium',
+                          d.verified ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800',
+                        )}
+                      >
+                        {d.verified ? 'Activo' : 'Pendiente'}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => { setDeleteTarget(d) }}
+                      aria-label={`Eliminar ${d.hostname}`}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-[12px] font-medium text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600"
+                    >
+                      <Trash2 size={13} aria-hidden />
+                      Eliminar
+                    </button>
+                  </div>
+
+                  {!d.verified && (
+                    <>
+                      <div className="flex flex-col gap-2 border-t border-gray-100 px-3 py-3">
+                        <p className="text-[12px] font-medium text-gray-700">Registros DNS a configurar</p>
+                        <DnsRow
+                          type={isApex(d.hostname) ? 'A' : 'CNAME'}
+                          name={dnsNameLabel(d.hostname)}
+                          value={isApex(d.hostname) ? '216.198.79.1' : 'cname.vercel-dns.com'}
+                        />
+                        {isApex(d.hostname) && <DnsRow type="CNAME" name="www" value="cname.vercel-dns.com" />}
+                        {challengeByHostname[d.hostname] ? (
+                          <DnsRow type="TXT" name={dnsNameLabel(d.hostname)} value={challengeByHostname[d.hostname]} />
+                        ) : (
+                          <p className="text-[12px] text-gray-400">
+                            El valor TXT se muestra una sola vez, al agregar el dominio. Si lo perdiste, eliminalo y agregalo de nuevo.
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between gap-3 border-t border-gray-100 bg-gray-50/60 px-3 py-2.5">
+                        <p className="text-[12px] leading-relaxed text-gray-500">Cuando cargues los registros, verificá. Puede tardar hasta 48 h.</p>
+                        <button
+                          type="button"
+                          onClick={() => void handleVerifyDomain(d.id)}
+                          disabled={verifyingId === d.id}
+                          style={organizerAccentFilledButtonStyle()}
+                          className="h-8 shrink-0 rounded-xl px-3.5 text-[12.5px] font-medium transition-[filter,opacity] hover:brightness-95 disabled:opacity-50"
+                        >
+                          {verifyingId === d.id ? 'Verificando…' : 'Verificar'}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
           )}
-        </div>
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-          <label className="block flex-1">
-            <span className="text-sm font-medium text-gray-700">Dirección web</span>
-            <input
-              className={`${inputClass} mt-2`}
-              value={hostnameDraft}
-              onChange={e => { setHostnameDraft(e.target.value) }}
-              placeholder="pedidos.tumarca.com"
-            />
-          </label>
-          <button
-            type="button"
-            onClick={() => void handleAddDomain()}
-            disabled={creatingDomain}
-            className="inline-flex items-center justify-center rounded-xl px-5 h-11 text-[13px] font-medium bg-[var(--organizer-accent,#C6FF00)] text-[var(--organizer-accent-ink,#0A0F00)] hover:brightness-95 disabled:opacity-50 shrink-0"
-          >
-            {creatingDomain ? '…' : 'Agregar'}
-          </button>
-        </div>
+          <div className="mt-4 border-t border-gray-100 pt-3">
+            <button
+              type="button"
+              onClick={() => { setShowDnsGuide(v => !v) }}
+              aria-expanded={showDnsGuide}
+              className="flex w-full items-center justify-between gap-3 py-1 text-left text-[13px] font-medium text-gray-700 transition-colors hover:text-gray-900"
+            >
+              ¿Cómo conecto mi dominio?
+              <ChevronDown
+                size={14}
+                className={cn('shrink-0 text-gray-400 transition-transform duration-200', showDnsGuide && 'rotate-180')}
+                aria-hidden
+              />
+            </button>
+            <Reveal open={showDnsGuide}>
+              <ol className="flex flex-col gap-3 pb-1 pt-3 text-[12.5px] leading-relaxed text-gray-600">
+                {DNS_STEPS.map((step, i) => (
+                  <li key={i} className="flex gap-2.5">
+                    <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-gray-100 text-[11px] font-medium text-gray-600">
+                      {i + 1}
+                    </span>
+                    <span>{step}</span>
+                  </li>
+                ))}
+              </ol>
+            </Reveal>
+          </div>
+        </SettingsSection>
 
-        <ul className="flex flex-col gap-3 mt-2">
-          {tenant.domains.map(d => (
-            <li key={d.id} className="rounded-2xl border border-gray-200 bg-white overflow-hidden">
-              {/* Header */}
-              <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <Globe size={14} className={`shrink-0 ${d.verified ? 'text-green-600' : 'text-amber-500'}`} />
-                  <span className="text-sm font-medium text-gray-900 truncate">{d.hostname}</span>
-                  <span className={`shrink-0 text-[10px] font-medium px-2 py-0.5 rounded-full ${d.verified ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'}`}>
-                    {d.verified ? 'Activo' : 'Pendiente'}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => { setDeleteTarget(d) }}
-                  className="shrink-0 ml-2 text-[11px] font-medium text-red-500 hover:text-red-700 transition"
-                >
-                  Eliminar
-                </button>
-              </div>
+        <SaveBar
+          visible={brandDirty}
+          message={tried && brandInvalid ? 'Revisá los campos marcados.' : 'Tenés cambios sin guardar.'}
+          saving={savingBrand}
+          onDiscard={() => { applyTenant(tenant); setTried(false) }}
+          onSave={() => {
+            setTried(true)
+            if (brandInvalid) return
+            void handleSaveBranding()
+          }}
+          saveLabel="Guardar marca"
+        />
+      </div>
 
-              {/* DNS records */}
-              {!d.verified && (
-                <div className="px-4 py-3 flex flex-col gap-2">
-                  <p className="text-[11px] font-medium text-gray-400 mb-1">Registros DNS a configurar</p>
-                  <DnsRow
-                    type={isApex(d.hostname) ? 'A' : 'CNAME'}
-                    name={dnsNameLabel(d.hostname)}
-                    value={isApex(d.hostname) ? '216.198.79.1' : 'cname.vercel-dns.com'}
-                  />
-                  {isApex(d.hostname) && (
-                    <DnsRow type="CNAME" name="www" value="cname.vercel-dns.com" />
-                  )}
-                  {challengeByHostname[d.hostname] ? (
-                    <DnsRow
-                      type="TXT"
-                      name={dnsNameLabel(d.hostname)}
-                      value={challengeByHostname[d.hostname]}
-                    />
-                  ) : (
-                    <p className="text-[11px] text-gray-400 italic mt-1">
-                      Recargá la página para volver a ver el valor TXT (guardalo antes de cerrar).
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {/* Verificar footer */}
-              {!d.verified && (
-                <div className="px-4 py-3 border-t border-gray-100 flex items-center justify-between gap-3">
-                  <p className="text-[11px] text-gray-400 leading-relaxed">Una vez cargados los registros, presioná verificar.</p>
-                  <button
-                    type="button"
-                    onClick={() => void handleVerifyDomain(d.id)}
-                    disabled={verifyingId === d.id}
-                    className="inline-flex items-center justify-center shrink-0 rounded-xl px-4 h-8 text-[12.5px] font-medium hover:brightness-95 disabled:opacity-50 transition"
-                    style={{ backgroundColor: brandAccentBtn.bg, color: brandAccentBtn.fg }}
-                  >
-                    {verifyingId === d.id ? 'Verificando…' : 'Verificar'}
-                  </button>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {/* Modal confirmación eliminar dominio */}
       <ConfirmDialog
         isOpen={deleteTarget !== null}
         onClose={() => setDeleteTarget(null)}

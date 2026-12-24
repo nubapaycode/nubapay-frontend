@@ -214,7 +214,7 @@ export function CatalogItemRow({
             )}
             {item.is_active && item.paused_by && (
               <span
-                className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700"
+                className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700"
                 title={item.paused_by === item.name ? 'Llegó al tope. En la tienda se ve como Agotado; con el interruptor lo ocultás.' : `${item.paused_by} llegó a su tope. En la tienda este combo se ve como Agotado.`}
               >
                 {item.paused_by === item.name ? 'Agotado' : `Agotado: falta ${item.paused_by}`}
