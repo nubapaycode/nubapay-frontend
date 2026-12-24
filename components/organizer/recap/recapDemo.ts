@@ -3,7 +3,7 @@ import type { EventRecapData, EventRecapHour, EventRecapPresale } from './types'
 /** Fotos de producto de prueba: las mismas que usa el mock del proyecto (mocks/data.ts). La limonada queda sin foto a propósito. */
 const PHOTO = 'https://images.unsplash.com/'
 
-/** Noche de prueba para ver el cierre sin backend (página /cierre-del-evento). */
+/** Noche de prueba para ver el cierre sin backend (página /cierre-del-evento, solo en desarrollo, y modo mock). */
 const HOURS: EventRecapHour[] = [
   { start: '21:00', revenue: 618_400, orders: 74, prevRevenue: 540_200 },
   { start: '22:00', revenue: 1_482_900, orders: 176, prevRevenue: 1_301_000 },

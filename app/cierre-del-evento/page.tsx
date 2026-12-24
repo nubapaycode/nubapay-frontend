@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
 
 import { EventRecap } from '@/components/organizer/recap/EventRecap'
 import {
@@ -32,7 +33,7 @@ const CASES = {
 }
 
 /**
- * Vista previa del cierre con noches de prueba, sin login ni backend.
+ * Vista previa del cierre con noches de prueba, sin login ni backend. Solo en desarrollo: en producción da 404.
  * `?caso=primero` (sin evento anterior ni entradas), `?caso=pocos` (sin cierre), `?caso=preventa` (preventa
  * desde dos días antes), `?caso=festival` (tres jornadas y una semana de preventa), `?caso=entradas`, `?caso=parking`,
  * `?caso=acreditaciones` (solo eso cada uno) o `?caso=completo` (consumiciones, entradas y parking);
@@ -43,6 +44,7 @@ export default async function CierreDelEventoPage({
 }: {
   searchParams: Promise<{ caso?: string; color?: string }>
 }) {
+  if (process.env.NODE_ENV === 'production') notFound()
   const { caso, color } = await searchParams
   const data = (caso && CASES[caso as keyof typeof CASES]) || RECAP_DEMO
   const accent = color && /^[0-9a-f]{6}$/i.test(color) ? `#${color}` : null
