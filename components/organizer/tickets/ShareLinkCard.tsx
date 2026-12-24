@@ -4,6 +4,7 @@ import { AlertTriangle, Check, Copy, Download, ExternalLink, QrCode } from 'luci
 import { QRCodeCanvas } from 'qrcode.react'
 import { useRef, useState } from 'react'
 
+import { QrSocialShareButton } from '@/components/organizer/tickets/QrSocialShareButton'
 import { type QrPosterData, downloadQrPoster } from '@/lib/shareQrPoster'
 import { cn } from '@/lib/utils'
 
@@ -144,6 +145,14 @@ export function ShareLinkCard({
                 >
                   Solo el QR
                 </button>
+              )}
+              {poster && (
+                <QrSocialShareButton
+                  data={{ ...poster, url }}
+                  fileName={fileName}
+                  onError={onError}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 text-[12px] font-medium text-gray-700 transition-colors hover:bg-gray-50 hover:text-gray-900"
+                />
               )}
             </div>
           </div>

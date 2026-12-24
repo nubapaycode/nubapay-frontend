@@ -22,6 +22,8 @@ export type QrPosterData = {
   cta?: string
   /** Tercer paso de la guía ("Pedí y pagá online"). */
   lastStep?: string
+  /** Portada del evento: la usa la imagen para redes (el cartel para imprimir no). */
+  coverUrl?: string | null
 }
 
 /** Píxeles finales (A4 a 300 dpi). Se dibuja en una grilla de 1000 × 1414 unidades. */
@@ -32,7 +34,7 @@ const H = 1414
 const INK = '#000000'
 
 /** Geist, tal como la registra next/font (`--font-geist-sans`), con el respaldo del sistema detrás. */
-function fontFamily(): string {
+export function fontFamily(): string {
   const geist = typeof document !== 'undefined'
     ? getComputedStyle(document.documentElement).getPropertyValue('--font-geist-sans').trim()
     : ''
@@ -40,14 +42,14 @@ function fontFamily(): string {
 }
 
 /** El canvas no espera a las fuentes: se cargan los dos pesos que usa el cartel antes de dibujar. */
-async function loadFonts(font: string) {
+export async function loadFonts(font: string) {
   if (typeof document === 'undefined' || !document.fonts) return
   await Promise.all([document.fonts.load(`400 20px ${font}`, 'Aá1'), document.fonts.load(`500 20px ${font}`, 'Aá1')]).catch(() => {})
   await document.fonts.ready
 }
 
 /** Corta `text` al ancho dado agregando "…". */
-function ellipsize(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+export function ellipsize(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
   if (ctx.measureText(text).width <= maxWidth) return text
   let t = text
   while (t.length > 1 && ctx.measureText(`${t}…`).width > maxWidth) t = t.slice(0, -1)
@@ -55,7 +57,7 @@ function ellipsize(ctx: CanvasRenderingContext2D, text: string, maxWidth: number
 }
 
 /** Hasta `maxLines` líneas de ancho `maxWidth`; la última lleva "…" si no entra. */
-function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines: number): string[] {
+export function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines: number): string[] {
   const lines: string[] = []
   let line = ''
   for (const w of text.trim().split(/\s+/)) {
@@ -73,7 +75,7 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number
   return kept
 }
 
-function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+export function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath()
   ctx.moveTo(x + r, y)
   ctx.arcTo(x + w, y, x + w, y + h, r)
@@ -84,7 +86,7 @@ function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: n
 }
 
 /** Esquinas de escaneo (cuatro "L" redondeadas) alrededor de un cuadrado. */
-function drawScanCorners(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, arm: number, r: number) {
+export function drawScanCorners(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, arm: number, r: number) {
   const x2 = x + size
   const y2 = y + size
   ctx.beginPath()
@@ -104,7 +106,7 @@ function drawScanCorners(ctx: CanvasRenderingContext2D, x: number, y: number, si
 }
 
 /** Isotipo de Nubapay (dos medias lunas) de `size` de ancho. */
-function drawSymbol(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
+export function drawSymbol(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
   // Mismo dibujo que public/simbolo-nubapay.svg (viewBox 4 12 92 76).
   const s = size / 92
   ctx.save()

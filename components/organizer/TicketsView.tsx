@@ -334,6 +334,7 @@ export function TicketsView({
   const [inheritsParking, setInheritsParking] = useState(false)
   const [eventSlug, setEventSlug] = useState('')
   const [hasCover, setHasCover] = useState(true)
+  const [coverUrl, setCoverUrl] = useState<string | null>(null)
   const [eventName, setEventName] = useState('')
   const [mapsUrl, setMapsUrl] = useState<string | null>(null)
   const [mapsResolved, setMapsResolved] = useState<string | null>(null)
@@ -360,6 +361,7 @@ export function TicketsView({
       setEventSlug(res.event.slug)
       setInheritsParking(Boolean(res.event.parent_event_id))
       setHasCover(Boolean(res.event.cover_image_url))
+      setCoverUrl(res.event.cover_image_url ?? null)
       setEventName(res.event.name)
       setMapsUrl(res.event.parking_maps_url ?? null)
       setMapsResolved(res.event.parking_maps_resolved_url ?? null)
@@ -496,6 +498,7 @@ export function TicketsView({
     kicker: isParking ? 'Parking' : 'Tickets',
     cta: isParking ? 'Escaneá para reservar tu lugar' : 'Escaneá para comprar tu entrada',
     lastStep: isParking ? 'Reservá y pagá online' : 'Comprá y pagá online',
+    coverUrl,
   }
   const unlimitedParking = isParking ? tickets.filter(t => t.stock == null && t.is_active) : []
 

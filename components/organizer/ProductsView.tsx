@@ -257,6 +257,7 @@ export function ProductsView({ eventId }: { eventId: string }) {
   // Link público del catálogo (copiar, abrir y QR), igual que en Tickets y Parking.
   const [eventSlug, setEventSlug] = useState('')
   const [hasCover, setHasCover] = useState(true)
+  const [coverUrl, setCoverUrl] = useState<string | null>(null)
   const [eventName, setEventName] = useState('')
   const publicOrigin = usePublicOrigin()
   useEffect(() => {
@@ -265,6 +266,7 @@ export function ProductsView({ eventId }: { eventId: string }) {
       if (cancelled || !res.ok) return
       setEventSlug(res.event.slug)
       setHasCover(Boolean(res.event.cover_image_url))
+      setCoverUrl(res.event.cover_image_url ?? null)
       setEventName(res.event.name)
     })
     return () => {
@@ -1061,7 +1063,7 @@ export function ProductsView({ eventId }: { eventId: string }) {
           label="Link del catálogo"
           fileName={`catalogo-${eventSlug}`}
           onError={setError}
-          poster={{ title: eventName || 'Catálogo', kicker: 'Catálogo', cta: 'Escaneá para hacer tu pedido', lastStep: 'Pedí y pagá online' }}
+          poster={{ title: eventName || 'Catálogo', kicker: 'Catálogo', cta: 'Escaneá para hacer tu pedido', lastStep: 'Pedí y pagá online', coverUrl }}
         />
       )}
 

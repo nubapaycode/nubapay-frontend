@@ -5,6 +5,7 @@ import { QRCodeCanvas } from 'qrcode.react'
 import { useRef, useState, type ReactNode } from 'react'
 
 import { ParkingMapsCard } from '@/components/organizer/tickets/ParkingMapsCard'
+import { QrSocialShareButton } from '@/components/organizer/tickets/QrSocialShareButton'
 import { type QrPosterData, downloadQrPoster } from '@/lib/shareQrPoster'
 
 /** Sección con encabezado (ícono, título y bajada), como en Configuración › General. */
@@ -132,6 +133,9 @@ export function ParkingSettings({
                   <button type="button" onClick={downloadQr} className={actionClass}>
                     Solo el QR
                   </button>
+                )}
+                {poster && (
+                  <QrSocialShareButton data={{ ...poster, url: publicUrl }} fileName={fileName} onError={onError} className={actionClass} />
                 )}
               </div>
             </div>
