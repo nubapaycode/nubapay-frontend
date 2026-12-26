@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 
 import { Spinner } from '@/components/ui/Spinner'
+import { NubapayLoader } from '@/components/ui/NubapayLoader'
 import { BUYER_COLORS } from '@/lib/buyerUi'
 import {
   clearWalletSession,
@@ -545,8 +546,8 @@ export function MobbexWalletPanel({
   return (
     <div className="flex flex-col gap-4" style={{ color: BUYER_COLORS.text }}>
       {step === 'loading' && (
-        <div className="flex items-center justify-center gap-2.5 py-6 text-[13px]" style={{ color: BUYER_COLORS.muted }}>
-          <Spinner size="sm" /> {sendingCode ? 'Enviando el código…' : 'Cargando…'}
+        <div className="flex flex-col items-center gap-3 py-6 text-[13px]" style={{ color: BUYER_COLORS.mutedText }}>
+          <NubapayLoader size={34} /> {sendingCode ? 'Enviando el código…' : 'Cargando…'}
         </div>
       )}
 
@@ -623,7 +624,7 @@ export function MobbexWalletPanel({
 
       {step === 'confirming' && (
         <div className="flex flex-col items-center gap-3 py-6 text-center">
-          <Spinner size="md" />
+          <NubapayLoader size={34} />
           <p className="text-[14px] font-medium">Confirmando tu pago…</p>
           <p className="text-[12px]" style={{ color: BUYER_COLORS.muted }}>
             No cierres esta página.
@@ -830,8 +831,8 @@ export function MobbexWalletPanel({
             </button>
           )}
           {embedOpen && embedLoading && (
-            <div className="flex items-center justify-center gap-2.5 py-10 text-[13px]" style={{ color: BUYER_COLORS.muted }}>
-              <Spinner size="sm" /> Cargando…
+            <div className="flex flex-col items-center gap-3 py-10 text-[13px]" style={{ color: BUYER_COLORS.mutedText }}>
+              <NubapayLoader size={34} /> Cargando…
             </div>
           )}
           <div ref={embedSlot} className={embedOpen ? 'relative mt-2' : 'relative'}>

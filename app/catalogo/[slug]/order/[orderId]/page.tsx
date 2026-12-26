@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 
 import { OrderTracker } from '@/components/buyer/OrderTracker'
+import { BuyerPageSkeleton, OrderBodySkeleton } from '@/components/buyer/skeletons'
 import { fetchTenantThemeForRequest } from '@/lib/fetchTenantTheme'
 import { fetchPublicStorefront } from '@/lib/publicCatalog'
 import { BUYER_PRIVATE_ROBOTS, pageMeta } from '@/lib/seo'
@@ -33,7 +34,7 @@ export default async function CatalogoOrderPage({ params }: Props) {
   if (!data) notFound()
   return (
     <main className="min-h-screen bg-white">
-      <Suspense>
+      <Suspense fallback={<BuyerPageSkeleton title="Tu pedido"><OrderBodySkeleton /></BuyerPageSkeleton>}>
         <OrderTracker orderId={orderId} eventId={data.event.id} catalogSlug={slug} />
       </Suspense>
     </main>

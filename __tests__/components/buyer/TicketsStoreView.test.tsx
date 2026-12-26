@@ -255,3 +255,27 @@ describe('TicketsStoreView · parking', () => {
     expect(screen.getByRole('link', { name: /Comprá tus entradas/ })).toHaveAttribute('href', '/tickets/fiesta')
   })
 })
+
+describe('TicketsStoreView · barra superior', () => {
+  const producto = { id: 'p1', name: 'Gaseosa', description: '', price: 1, category: 'Bebidas', available: true }
+  const parking = [{ id: 'k1', kind: 'ticket' as const, name: 'Auto', description: '', price: 100, available: true }]
+  const full: Event = { ...baseEvent, products: [producto], parking, modules: ['catalogo', 'tickets', 'parking'] }
+
+  it('en tickets vuelve al catálogo y lleva a parking', () => {
+    render(<TicketsStoreView event={full} catalogSlug="fiesta" />)
+    expect(screen.getByRole('link', { name: 'Volver al catálogo' })).toHaveAttribute('href', '/catalogo/fiesta')
+    expect(screen.getByRole('link', { name: 'Parking' })).toHaveAttribute('href', '/parking/fiesta')
+    expect(screen.queryByRole('link', { name: 'Tickets' })).not.toBeInTheDocument()
+  })
+
+  it('en parking vuelve al catálogo y lleva a tickets', () => {
+    render(<TicketsStoreView event={full} catalogSlug="fiesta" kind="parking" />)
+    expect(screen.getByRole('link', { name: 'Volver al catálogo' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Tickets' })).toHaveAttribute('href', '/tickets/fiesta')
+  })
+
+  it('sin catálogo ni otras compras no aparece', () => {
+    render(<TicketsStoreView event={{ ...full, products: [], parking: [] }} catalogSlug="fiesta" />)
+    expect(screen.queryByText('Volver')).not.toBeInTheDocument()
+  })
+})

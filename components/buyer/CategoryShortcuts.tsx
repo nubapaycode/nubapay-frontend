@@ -11,9 +11,9 @@ interface CategoryShortcutsProps {
 
 export function CategoryShortcuts({ categories, onSelect, onViewAll }: CategoryShortcutsProps) {
   return (
-    <div className="mx-auto max-w-2xl px-4 pb-10 pt-6 md:px-6" style={{ fontFamily: BUYER_FONT }}>
+    <div className="mx-auto max-w-2xl px-4 pb-28 pt-6 md:px-6 md:pt-10" style={{ fontFamily: BUYER_FONT }}>
       <p
-        className="mb-4 text-center text-[15px] font-medium"
+        className="mb-4 text-center text-[17px] font-medium tracking-tight md:text-xl"
         style={{ color: BUYER_COLORS.text }}
       >
         ¿Qué estás buscando?
@@ -28,10 +28,10 @@ export function CategoryShortcuts({ categories, onSelect, onViewAll }: CategoryS
             className="flex w-full items-center justify-between gap-3 rounded-2xl px-5 py-4 text-left transition-opacity active:opacity-70"
             style={{ background: BUYER_COLORS.subtleFill }}
           >
-            <span className="text-[15px] font-medium" style={{ color: BUYER_COLORS.text }}>
+            <span className="min-w-0 break-words text-[15px] font-medium" style={{ color: BUYER_COLORS.text }}>
               {category}
             </span>
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden className="shrink-0">
               <path
                 d="M6 3.5L11 8l-5 4.5"
                 stroke={BUYER_COLORS.iconMuted}
@@ -47,8 +47,8 @@ export function CategoryShortcuts({ categories, onSelect, onViewAll }: CategoryS
       <button
         type="button"
         onClick={onViewAll}
-        className="mt-5 w-full text-center text-sm font-medium underline underline-offset-2"
-        style={{ color: BUYER_COLORS.muted }}
+        className="mt-3 flex min-h-11 w-full items-center justify-center text-sm font-medium underline underline-offset-2"
+        style={{ color: BUYER_COLORS.mutedText }}
       >
         <span className="inline-flex items-center gap-1">Ver todos los productos<ArrowRight size={14} aria-hidden /></span>
       </button>

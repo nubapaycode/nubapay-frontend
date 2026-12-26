@@ -6,10 +6,12 @@ export function cn(...inputs: ClassValue[]): string {
 }
 
 export function formatPrice(amount: number, currency = 'ARS'): string {
+  // Con centavos van siempre los dos ("$ 140,40", no "$ 140,4"); los montos enteros, sin decimales.
+  const hasCents = Math.round(Number(amount) * 100) % 100 !== 0
   return new Intl.NumberFormat('es-AR', {
     style: 'currency',
     currency,
-    minimumFractionDigits: 0,
+    minimumFractionDigits: hasCents ? 2 : 0,
   }).format(amount)
 }
 

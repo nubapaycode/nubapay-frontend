@@ -10,7 +10,7 @@ import { useRouter } from 'next/navigation'
 import { catalogPaths } from '@/lib/api/paths'
 import { browserFetch } from '@/lib/browserFetch'
 import { buyerFlowPath } from '@/lib/buyerRoutes'
-import { BUYER_COLORS, BUYER_FONT } from '@/lib/buyerUi'
+import { BUYER_BOTTOM_BAR, BUYER_COLORS, BUYER_FONT } from '@/lib/buyerUi'
 import { formatEventDateLong } from '@/lib/eventDate'
 import { saveOrder } from '@/lib/hooks/useOrderHistory'
 import { cartItemsKey, clearPendingOrder, loadPendingOrder, pendingIdempotencyKey, savePendingOrder } from '@/lib/pendingOrder'
@@ -21,6 +21,8 @@ import { cn, formatPrice, formatPriceOrFree } from '@/lib/utils'
 import type { Event } from '@/types'
 
 import { CARD_LOGO_METHOD_IDS, CardLogos, paymentMethods } from './paymentMethods'
+import { NubapayLoader } from '@/components/ui/NubapayLoader'
+import { TicketCheckoutBodySkeleton } from './skeletons'
 import { TICKET_PAGE_BG } from './TicketCard'
 
 interface TicketCheckoutViewProps {
@@ -509,7 +511,7 @@ export function TicketCheckoutView({ event, catalogSlug, availablePaymentMethods
     </div>
   )
 
-  if (!ready) return shell(null)
+  if (!ready) return shell(<TicketCheckoutBodySkeleton />)
 
   if (!leavingRef.current && (selected.length === 0 || expired)) {
     return shell(
@@ -632,7 +634,7 @@ export function TicketCheckoutView({ event, catalogSlug, availablePaymentMethods
     <>
       {loading && (
         <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-white/90 backdrop-blur-sm">
-          <div className="h-10 w-10 animate-spin rounded-full border-[3px] border-black/10 border-t-[#0A0A0F] motion-reduce:animate-none" />
+          <NubapayLoader label="Procesando tu compra" />
           <p className="text-sm font-medium" style={{ color: BUYER_COLORS.text }}>
             Procesando tu compra…
           </p>
@@ -820,7 +822,7 @@ export function TicketCheckoutView({ event, catalogSlug, availablePaymentMethods
 
       <div
         ref={bottomBarRef}
-        className="fixed inset-x-0 bottom-0 z-30 border-t bg-white px-4 pt-3 md:px-6"
+        className={cn(BUYER_BOTTOM_BAR, 'z-30 px-4 pt-3 md:px-6')}
         style={{ borderColor: BUYER_COLORS.border, paddingBottom: 'max(12px, env(safe-area-inset-bottom, 12px))' }}
       >
         <div className="mx-auto max-w-3xl">

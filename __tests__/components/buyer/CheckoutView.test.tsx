@@ -30,14 +30,17 @@ describe('CheckoutView — carrito vacío', () => {
     })
   })
 
-  it('muestra mensaje de carrito vacío', () => {
-    render(<CheckoutView eventId="demo" />)
-    expect(screen.getByText('No tenés items en el carrito')).toBeInTheDocument()
+  it('no muestra el formulario: avisa y lleva al catálogo', () => {
+    render(<CheckoutView eventId="e1" catalogSlug="demo" />)
+    expect(screen.getByText('Tu carrito está vacío')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ver el catálogo' })).toHaveAttribute('href', '/catalogo/demo')
+    expect(screen.queryByLabelText('Email')).not.toBeInTheDocument()
   })
 
-  it('botón confirmar está deshabilitado con texto "Carrito vacío"', () => {
+  it('mientras no se leyó el carrito guardado no dice que está vacío', () => {
+    ;(useCart as jest.Mock).mockReturnValue({ items: [], total: 0, clearCart: mockClearCart, isLoaded: false })
     render(<CheckoutView eventId="demo" />)
-    expect(screen.getByRole('button', { name: /Carrito vacío/ })).toBeDisabled()
+    expect(screen.queryByText('Tu carrito está vacío')).not.toBeInTheDocument()
   })
 })
 
@@ -73,14 +76,30 @@ describe('CheckoutView — con items', () => {
     expect(mockClearCart).not.toHaveBeenCalled()
   })
 
+  it('marca todos los campos con problemas y enfoca el primero', async () => {
+    render(<CheckoutView eventId="demo" />)
+    await userEvent.type(screen.getByLabelText('Email'), 'juan@')
+    await userEvent.click(screen.getByRole('button', { name: 'Pagar' }))
+    expect(screen.getByLabelText('Nombre y apellido')).toHaveFocus()
+    expect(screen.getByLabelText('Nombre y apellido')).toHaveAccessibleDescription('Ingresá tu nombre para continuar')
+    expect(screen.getByLabelText('Email')).toHaveAccessibleDescription('Ingresá un email válido')
+  })
+
+  it('con efectivo el botón confirma en vez de pagar', async () => {
+    render(<CheckoutView eventId="demo" availablePaymentMethods={['mp', 'cash']} />)
+    expect(screen.getByRole('radio', { name: /Mercado Pago/ })).toBeChecked()
+    await userEvent.click(screen.getByRole('radio', { name: /Efectivo/ }))
+    expect(screen.getByRole('button', { name: 'Confirmar' })).toBeEnabled()
+  })
+
   it('llama clearCart y navega a order tracking con nombre válido', async () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ order_id: 'test-order-uuid', checkout_url: null }),
     })
     render(<CheckoutView eventId="demo" />)
-    await userEvent.type(screen.getByLabelText('Tu nombre'), 'Juan Pérez')
-    await userEvent.type(screen.getByLabelText('Tu email'), 'juan@email.com')
+    await userEvent.type(screen.getByLabelText('Nombre y apellido'), 'Juan Pérez')
+    await userEvent.type(screen.getByLabelText('Email'), 'juan@email.com')
     await userEvent.click(screen.getByRole('button', { name: /Pagar/ }))
     await waitFor(() => expect(mockClearCart).toHaveBeenCalledTimes(1))
     expect(mockPush).toHaveBeenCalledWith(expect.stringMatching(/^\/demo\/order\/.+/))
@@ -101,57 +120,36 @@ describe('CheckoutView — WhatsApp', () => {
     return call ? JSON.parse(call[1].body) : null
   }
   const fillBuyer = async () => {
-    await userEvent.type(screen.getByLabelText('Tu nombre'), 'Juan Pérez')
-    await userEvent.type(screen.getByLabelText('Tu email'), 'juan@email.com')
+    await userEvent.type(screen.getByLabelText('Nombre y apellido'), 'Juan Pérez')
+    await userEvent.type(screen.getByLabelText('Email'), 'juan@email.com')
   }
 
   it('si el organizador no tiene WhatsApp, no ofrece nada', () => {
     render(<CheckoutView eventId="demo" />)
-    expect(screen.queryByLabelText(/QR por WhatsApp/)).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('Tu teléfono de WhatsApp')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Teléfono de WhatsApp')).not.toBeInTheDocument()
   })
 
-  it('con WhatsApp activo ofrece la casilla, sin marcar y sin pedir teléfono todavía', () => {
+  it('con WhatsApp activo pide el teléfono', () => {
     render(<CheckoutView eventId="demo" whatsappEnabled />)
-    expect(screen.getByLabelText(/Quiero recibir mi QR por WhatsApp/)).not.toBeChecked()
-    expect(screen.queryByLabelText('Tu teléfono de WhatsApp')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Teléfono de WhatsApp')).toBeInTheDocument()
   })
 
-  it('al tildar la casilla pide el teléfono', async () => {
-    render(<CheckoutView eventId="demo" whatsappEnabled />)
-    await userEvent.click(screen.getByLabelText(/Quiero recibir mi QR por WhatsApp/))
-    expect(screen.getByLabelText('Tu teléfono de WhatsApp')).toBeInTheDocument()
-  })
-
-  it('sin tildar, la compra no manda teléfono ni consentimiento', async () => {
+  it('con teléfono, la compra manda el teléfono y el consentimiento', async () => {
     render(<CheckoutView eventId="demo" whatsappEnabled />)
     await fillBuyer()
-    await userEvent.click(screen.getByRole('button', { name: /Pagar/ }))
-    await waitFor(() => expect(mockClearCart).toHaveBeenCalled())
-    const body = confirmBody()
-    expect(body).not.toBeNull()
-    expect(body).not.toHaveProperty('whatsapp_opt_in')
-    expect(body).not.toHaveProperty('customer_phone')
-  })
-
-  it('tildada y con teléfono, la compra manda el teléfono y el consentimiento', async () => {
-    render(<CheckoutView eventId="demo" whatsappEnabled />)
-    await fillBuyer()
-    await userEvent.click(screen.getByLabelText(/Quiero recibir mi QR por WhatsApp/))
-    await userEvent.type(screen.getByLabelText('Tu teléfono de WhatsApp'), '11 5555-1234')
+    await userEvent.type(screen.getByLabelText('Teléfono de WhatsApp'), '11 5555-1234')
     await userEvent.click(screen.getByRole('button', { name: /Pagar/ }))
     await waitFor(() => expect(mockClearCart).toHaveBeenCalled())
     expect(confirmBody()).toMatchObject({ customer_phone: '11 5555-1234', whatsapp_opt_in: true })
   })
 
-  it('tildada sin teléfono válido no deja pagar y marca el campo', async () => {
+  it('sin teléfono válido no deja pagar y marca el campo', async () => {
     render(<CheckoutView eventId="demo" whatsappEnabled />)
     await fillBuyer()
-    await userEvent.click(screen.getByLabelText(/Quiero recibir mi QR por WhatsApp/))
-    await userEvent.type(screen.getByLabelText('Tu teléfono de WhatsApp'), '123')
+    await userEvent.type(screen.getByLabelText('Teléfono de WhatsApp'), '123')
     await userEvent.click(screen.getByRole('button', { name: /Pagar/ }))
     expect(screen.getByText(/Ingresá un teléfono válido, con código de área/)).toBeInTheDocument()
-    expect(screen.getByLabelText('Tu teléfono de WhatsApp')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText('Teléfono de WhatsApp')).toHaveAttribute('aria-invalid', 'true')
     expect(mockClearCart).not.toHaveBeenCalled()
     expect(confirmBody()).toBeNull()
   })
@@ -165,11 +163,10 @@ describe('CheckoutView — WhatsApp', () => {
     })
     render(<CheckoutView eventId="demo" whatsappEnabled />)
     await fillBuyer()
-    await userEvent.click(screen.getByLabelText(/Quiero recibir mi QR por WhatsApp/))
-    await userEvent.type(screen.getByLabelText('Tu teléfono de WhatsApp'), '11 5555-1234')
+    await userEvent.type(screen.getByLabelText('Teléfono de WhatsApp'), '11 5555-1234')
     await userEvent.click(screen.getByRole('button', { name: /Pagar/ }))
     await screen.findByText(/para recibir tu QR por WhatsApp\./)
-    expect(screen.getByLabelText('Tu teléfono de WhatsApp')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText('Teléfono de WhatsApp')).toHaveAttribute('aria-invalid', 'true')
     expect(mockClearCart).not.toHaveBeenCalled()
   })
 })

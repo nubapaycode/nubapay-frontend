@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation'
 import { useState, useEffect } from 'react'
 import Image from 'next/image'
 import type { Product, Combo } from '@/types'
-import { BUYER_COLORS, BUYER_FONT } from '@/lib/buyerUi'
-import { formatPrice } from '@/lib/utils'
+import { BUYER_BOTTOM_BAR, BUYER_COLORS, BUYER_FONT } from '@/lib/buyerUi'
+import { cn, formatPrice } from '@/lib/utils'
 import { useCart } from '@/lib/hooks/useCart'
 
 type Item = Product | Combo
@@ -205,9 +205,8 @@ export function ProductDetailView({ item, paymentsEnabled = true, purchaseClosed
 
       {/* Footer fijo con acción */}
       <div
-        className="fixed bottom-0 left-0 right-0 z-20 border-t px-5 py-4 md:left-[50%]"
+        className={cn(BUYER_BOTTOM_BAR, 'z-20 px-5 py-4 md:left-[50%]')}
         style={{
-          background: BUYER_COLORS.bg,
           borderColor: BUYER_COLORS.border,
           paddingBottom: 'max(16px, env(safe-area-inset-bottom, 16px))',
         }}

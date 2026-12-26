@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect } from 'react'
-import { BUYER_COLORS, BUYER_FONT } from '@/lib/buyerUi'
+import { BUYER_COLORS } from '@/lib/buyerUi'
+import { BuyerSheet } from './BuyerSheet'
 
 interface CategorySheetProps {
   open: boolean
@@ -104,117 +104,53 @@ export function CategorySheet({ open, onClose, categories, active, onChange, cou
     cat => cat === 'all' || cat === active || (counts[cat] ?? 0) > 0,
   )
 
-  useEffect(() => {
-    if (!open) return
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => { document.body.style.overflow = prev }
-  }, [open])
-
-  useEffect(() => {
-    if (!open) return
-    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    document.addEventListener('keydown', handler)
-    return () => document.removeEventListener('keydown', handler)
-  }, [open, onClose])
-
   return (
-    <>
-      {/* Overlay */}
-      <div
-        className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] transition-opacity duration-300"
-        style={{ opacity: open ? 1 : 0, pointerEvents: open ? 'auto' : 'none' }}
-        onClick={onClose}
-        aria-hidden
-      />
+    <BuyerSheet open={open} onClose={onClose} title="Categorías" label="Seleccionar categoría">
+      {allOptions.map(cat => {
+        const isActive = active === cat
+        const label = LABELS[cat] ?? cat
+        const count = counts[cat] ?? 0
 
-      {/* Sheet */}
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Seleccionar categoría"
-        className="fixed inset-x-0 bottom-0 z-50 rounded-t-[28px] bg-white shadow-2xl transition-transform duration-300 ease-out"
-        style={{
-          fontFamily: BUYER_FONT,
-          maxHeight: '80dvh',
-          transform: open ? 'translateY(0)' : 'translateY(100%)',
-          display: 'flex',
-          flexDirection: 'column',
-        }}
-      >
-        {/* Handle */}
-        <div className="flex flex-shrink-0 justify-center pb-1 pt-3">
-          <div className="h-1 w-10 rounded-full bg-black/10" />
-        </div>
-
-        {/* Header */}
-        <div className="flex flex-shrink-0 items-center justify-between px-5 pb-4 pt-2">
-          <span className="text-[18px] font-medium" style={{ color: BUYER_COLORS.text, letterSpacing: '-0.02em' }}>
-            Categorías
-          </span>
+        return (
           <button
+            key={cat}
             type="button"
-            onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-full transition-colors"
-            style={{ background: BUYER_COLORS.subtleFill }}
-            aria-label="Cerrar"
+            onClick={() => { onChange(cat); onClose() }}
+            className="flex w-full items-center gap-4 px-5 py-2.5 transition-colors hover:bg-black/[0.03] active:bg-black/5"
           >
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
-              <path d="M2 2l10 10M12 2L2 12" stroke={BUYER_COLORS.text} strokeWidth="1.75" strokeLinecap="round" />
-            </svg>
-          </button>
-        </div>
+            {/* Icono */}
+            <div
+              className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-[14px] transition-colors"
+              style={{ background: isActive ? BUYER_COLORS.accent : BUYER_COLORS.subtleFill }}
+            >
+              <CategoryIcon category={cat} active={isActive} />
+            </div>
 
-        {/* Lista de categorías */}
-        <div className="overflow-y-auto pb-8">
-          {allOptions.map(cat => {
-            const isActive = active === cat
-            const label = LABELS[cat] ?? cat
-            const count = counts[cat] ?? 0
+            {/* Nombre */}
+            <span
+              className="min-w-0 flex-1 break-words text-left text-[15px] font-medium"
+              style={{ color: BUYER_COLORS.text }}
+            >
+              {label}
+            </span>
 
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => { onChange(cat); onClose() }}
-                className="flex w-full items-center gap-4 px-5 py-3 transition-colors active:bg-black/5"
+            {/* La elegida lleva el tilde; las demás, su cantidad */}
+            {isActive ? (
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden>
+                <circle cx="9" cy="9" r="9" fill={BUYER_COLORS.accent} />
+                <path d="M5 9l3 3 5-5" stroke={BUYER_COLORS.accentText} strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            ) : (
+              <span
+                className="rounded-full px-2 py-0.5 text-xs font-medium"
+                style={{ background: BUYER_COLORS.subtleFill, color: BUYER_COLORS.mutedText }}
               >
-                {/* Icono */}
-                <div
-                  className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-[14px] transition-colors"
-                  style={{ background: isActive ? BUYER_COLORS.accent : BUYER_COLORS.subtleFill }}
-                >
-                  <CategoryIcon category={cat} active={isActive} />
-                </div>
-
-                {/* Nombre */}
-                <span
-                  className="flex-1 text-left text-[15px] font-medium"
-                  style={{ color: BUYER_COLORS.text }}
-                >
-                  {label}
-                </span>
-
-                {/* Badge cantidad */}
-                <span
-                  className="rounded-full px-2 py-0.5 text-xs font-medium"
-                  style={{ background: BUYER_COLORS.subtleFill, color: BUYER_COLORS.muted }}
-                >
-                  {count}
-                </span>
-
-                {/* Checkmark */}
-                {isActive && (
-                  <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden>
-                    <circle cx="9" cy="9" r="9" fill={BUYER_COLORS.accent} />
-                    <path d="M5 9l3 3 5-5" stroke={BUYER_COLORS.accentText} strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                )}
-              </button>
-            )
-          })}
-        </div>
-      </div>
-    </>
+                {count}
+              </span>
+            )}
+          </button>
+        )
+      })}
+    </BuyerSheet>
   )
 }

@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 
 import { buyerFlowPath, parkingPath, ticketsPath } from '@/lib/buyerRoutes'
-import { BUYER_COLORS, BUYER_FONT } from '@/lib/buyerUi'
+import { BUYER_BOTTOM_BAR, BUYER_COLORS, BUYER_FONT } from '@/lib/buyerUi'
 import { eventDateParts } from '@/lib/eventDate'
 import { isGoogleMapsUrl } from '@/lib/googleMaps'
 import { hasModule } from '@/lib/modules'
@@ -15,6 +15,7 @@ import { startTicketHold, useTicketSelection } from '@/lib/ticketSelection'
 import { cn, formatPriceOrFree } from '@/lib/utils'
 import type { Event } from '@/types'
 
+import { CatalogTopBar } from './CatalogTopBar'
 import { ParkingMap } from './ParkingMap'
 import { ParkingOption } from './ParkingOption'
 import { TICKET_PAGE_BG, TicketCard } from './TicketCard'
@@ -63,6 +64,9 @@ export function TicketsStoreView({ event, catalogSlug, kind = 'ticket' }: Ticket
   const paymentsEnabled = event.paymentsEnabled
   const purchaseClosed = event.purchaseClosed ?? false
   const hasCatalog = event.products.length + event.combos.length + event.blocks.length > 0
+  const catalogHref = hasCatalog && hasModule(event.modules, 'catalogo') ? buyerFlowPath(event.id, { catalogSlug }) : undefined
+  const ticketsHref = isParking && hasModule(event.modules, 'tickets') && event.tickets.length > 0 ? ticketsPath(catalogSlug) : undefined
+  const parkingHref = !isParking && hasModule(event.modules, 'parking') && (event.parking?.length ?? 0) > 0 ? parkingPath(catalogSlug) : undefined
   const ticketFee = event.serviceFeePercent?.ticket ?? 0
   const date = eventDateParts(event.date)
   const venue = event.venue.trim()
@@ -87,6 +91,15 @@ export function TicketsStoreView({ event, catalogSlug, kind = 'ticket' }: Ticket
 
   return (
     <div style={{ minHeight: '100svh', background: TICKET_PAGE_BG, fontFamily: BUYER_FONT }}>
+      {(catalogHref || ticketsHref || parkingHref) && (
+        <CatalogTopBar
+          eventName={event.name}
+          backHref={catalogHref}
+          ticketsHref={ticketsHref}
+          parkingHref={parkingHref}
+          containerClassName={container}
+        />
+      )}
       <header className="relative h-[220px] overflow-hidden sm:h-[280px] md:h-[320px]">
         <Image
           src={heroSrc}
@@ -213,11 +226,11 @@ export function TicketsStoreView({ event, catalogSlug, kind = 'ticket' }: Ticket
           </>
         )}
 
-        {kind === 'ticket' && hasModule(event.modules, 'parking') && (event.parking?.length ?? 0) > 0 && (
-          <CrossLink href={parkingPath(catalogSlug)} title="Reservá tu estacionamiento" subtitle="Elegí tu tipo de vehículo y mirá dónde queda." />
+        {parkingHref && (
+          <CrossLink href={parkingHref} title="Reservá tu estacionamiento" subtitle="Elegí tu tipo de vehículo y mirá dónde queda." />
         )}
-        {isParking && hasModule(event.modules, 'tickets') && event.tickets.length > 0 && (
-          <CrossLink href={ticketsPath(catalogSlug)} title="Comprá tus entradas" subtitle="Elegí tu entrada para el evento." />
+        {ticketsHref && (
+          <CrossLink href={ticketsHref} title="Comprá tus entradas" subtitle="Elegí tu entrada para el evento." />
         )}
 
         {hasCatalog && (
@@ -252,7 +265,7 @@ export function TicketsStoreView({ event, catalogSlug, kind = 'ticket' }: Ticket
 
       {paymentsEnabled && count > 0 && (
         <div
-          className="fixed inset-x-0 bottom-0 z-40 border-t bg-white px-4 pt-3 md:px-6"
+          className={cn(BUYER_BOTTOM_BAR, 'z-40 px-4 pt-3 md:px-6')}
           style={{ borderColor: BUYER_COLORS.border, paddingBottom: 'max(12px, env(safe-area-inset-bottom, 12px))' }}
         >
           <div className={cn('mx-auto flex items-center justify-between gap-4', container)}>

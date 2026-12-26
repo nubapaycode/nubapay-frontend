@@ -102,3 +102,16 @@ it('sin presentación de categorías no aparece el botón ni toca la URL', () =>
   expect(gateTitle()).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Volver a categorías' })).not.toBeInTheDocument()
 })
+
+it('la barra superior lleva a los tickets, en la presentación y en el listado', async () => {
+  render(<CatalogView event={{ ...event, tickets: [{ id: 't1' }] as unknown as Event['tickets'] }} catalogSlug="fiesta" />)
+  const nav = () => screen.getByRole('navigation', { name: 'Otras compras' })
+  const link = () => nav().querySelector('a')
+  expect(link()).toHaveTextContent('Tickets')
+  expect(screen.queryByRole('button', { name: 'Volver a categorías' })).not.toBeInTheDocument()
+
+  await userEvent.click(screen.getByText(/Ver todos los productos/))
+  expect(link()).toHaveTextContent('Tickets')
+  expect(screen.getByRole('button', { name: 'Volver a categorías' })).toBeInTheDocument()
+  expect(screen.queryByText('Ver categorías')).not.toBeInTheDocument()
+})

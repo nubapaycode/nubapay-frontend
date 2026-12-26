@@ -1,6 +1,11 @@
 import { formatPrice, formatDate, cn } from '@/lib/utils'
 
 describe('formatPrice', () => {
+  it('con centavos muestra siempre dos decimales', () => {
+    expect(formatPrice(140.4)).toMatch(/140,40$/)
+    expect(formatPrice(140)).toMatch(/140$/)
+  })
+
   it('formatea pesos argentinos', () => {
     const result = formatPrice(1500)
     expect(result).toContain('1.500')

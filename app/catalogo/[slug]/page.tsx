@@ -56,7 +56,7 @@ export default async function CatalogoSlugPage({ params }: Props) {
   const event = mapStorefrontToEvent(data)
 
   return (
-    <main className="min-h-screen bg-white pb-32">
+    <main className="min-h-dvh bg-white">
       <CatalogView event={event} catalogSlug={slug} />
     </main>
   )

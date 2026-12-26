@@ -24,6 +24,8 @@ interface UseCart {
   clearCart: () => void
   total: number
   count: number
+  /** Ya se leyó el carrito guardado: hasta entonces, un carrito vacío no significa que lo esté. */
+  isLoaded: boolean
 }
 
 export function useCart(): UseCart {
@@ -121,5 +123,5 @@ export function useCart(): UseCart {
   const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0)
   const count = items.reduce((sum, item) => sum + item.quantity, 0)
 
-  return { items, addItem, removeItem, updateQuantity, clearCart, total, count }
+  return { items, addItem, removeItem, updateQuantity, clearCart, total, count, isLoaded }
 }

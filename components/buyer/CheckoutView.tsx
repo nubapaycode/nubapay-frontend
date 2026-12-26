@@ -1,14 +1,16 @@
 'use client'
 
+import { ShoppingCart } from 'lucide-react'
+import Link from 'next/link'
 import { buyBlockedLabel } from '@/lib/buyerAvailability'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type HTMLAttributes, type ReactNode } from 'react'
 
 import { useElementHeight } from '@/lib/hooks/useElementHeight'
 import { useRouter } from 'next/navigation'
 
 import { catalogPaths } from '@/lib/api/paths'
 import { buyerFlowPath } from '@/lib/buyerRoutes'
-import { BUYER_COLORS, BUYER_FONT } from '@/lib/buyerUi'
+import { BUYER_BOTTOM_BAR, BUYER_COLORS, BUYER_FONT } from '@/lib/buyerUi'
 import { useCart } from '@/lib/hooks/useCart'
 import { saveOrder } from '@/lib/hooks/useOrderHistory'
 import {
@@ -19,9 +21,12 @@ import {
   savePendingOrder,
 } from '@/lib/pendingOrder'
 import { computeCartTotals, orderLinePayload } from '@/lib/serviceFee'
-import { formatPrice } from '@/lib/utils'
+import { cn, formatPrice } from '@/lib/utils'
 import type { ServiceFeePercent } from '@/types'
 
+import { BuyerHeader } from './BuyerHeader'
+import { CheckoutBodySkeleton } from './skeletons'
+import { NubapayLoader } from '@/components/ui/NubapayLoader'
 import { CARD_LOGO_METHOD_IDS, CardLogos, paymentMethods } from './paymentMethods'
 
 interface CheckoutViewProps {
@@ -39,6 +44,68 @@ interface CheckoutViewProps {
   whatsappEnabled?: boolean
 }
 
+type BuyerField = 'name' | 'email' | 'phone'
+type FieldErrors = Partial<Record<BuyerField, string>>
+
+const DANGER = '#DC2626'
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section>
+      <h2 className="mb-3 text-[18px] font-medium tracking-tight" style={{ color: BUYER_COLORS.text }}>{title}</h2>
+      {children}
+    </section>
+  )
+}
+
+interface TextFieldProps {
+  id: string
+  label: string
+  value: string
+  onChange: (value: string) => void
+  onBlur?: () => void
+  error?: string
+  hint?: string
+  type?: string
+  inputMode?: HTMLAttributes<HTMLInputElement>['inputMode']
+  autoComplete: string
+  placeholder: string
+}
+
+function TextField({ id, label, value, onChange, onBlur, error, hint, type = 'text', inputMode, autoComplete, placeholder }: TextFieldProps) {
+  const note = error ?? hint
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium" style={{ color: BUYER_COLORS.text }}>{label}</label>
+      <input
+        id={id}
+        type={type}
+        inputMode={inputMode}
+        autoComplete={autoComplete}
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        onBlur={onBlur}
+        placeholder={placeholder}
+        aria-invalid={Boolean(error)}
+        aria-describedby={note ? `${id}-note` : undefined}
+        // text-[16px]: por debajo de 16px, iOS/Android hacen zoom automático al enfocar el input.
+        // scroll-m: al enfocarlo por un error, no queda detrás del encabezado ni de la barra de pagar.
+        className={cn(
+          'w-full scroll-mb-40 scroll-mt-28 rounded-[12px] border-[1.5px] bg-white px-4 py-3 text-[16px] outline-none transition-colors',
+          error ? 'border-[#DC2626]' : 'border-black/[0.12] focus:border-[#0A0A0F]',
+        )}
+        style={{ color: BUYER_COLORS.text }}
+      />
+      {note && (
+        <p id={`${id}-note`} className="mt-1.5 text-[13px]" style={{ color: error ? DANGER : BUYER_COLORS.mutedText }}>
+          {note}
+        </p>
+      )}
+    </div>
+  )
+}
+
 export function CheckoutView({
   eventId,
   catalogSlug,
@@ -50,18 +117,18 @@ export function CheckoutView({
 }: CheckoutViewProps) {
   const router = useRouter()
   const bottomBarRef = useRef<HTMLDivElement>(null)
-  const bottomBarHeight = useElementHeight(bottomBarRef)
-  const { items, total, clearCart } = useCart()
+  const { items, total, clearCart, isLoaded } = useCart()
   // Al pagar se vacía el carrito antes de que termine la navegación. Conservamos
   // los ítems de este render para no mostrar "carrito vacío" en el medio.
   const keptItemsRef = useRef(items)
   if (items.length > 0) keptItemsRef.current = items
   const displayItems = items.length > 0 ? items : keptItemsRef.current
+  const isEmpty = displayItems.length === 0
+  const bottomBarHeight = useElementHeight(bottomBarRef, !isEmpty)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   // WhatsApp: si el organizador lo tiene activo, el QR se manda siempre y el teléfono es obligatorio.
   const [phone, setPhone] = useState('')
-  const [phoneError, setPhoneError] = useState(false)
 
   // Los tickets no se pueden pagar en efectivo (el backend también lo rechaza).
   const hasTickets = displayItems.some(i => i.kind === 'ticket')
@@ -86,10 +153,7 @@ export function CheckoutView({
   }, [allowedMethodIds])
 
   const [error, setError] = useState('')
-  const [nameError, setNameError] = useState(false)
-  const [emailError, setEmailError] = useState(false)
-  const [focused, setFocused] = useState(false)
-  const [emailFocused, setEmailFocused] = useState(false)
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [loading, setLoading] = useState(false)
 
   // La orden se encola apenas hay ítems, con el medio de pago elegido, para que
@@ -190,23 +254,41 @@ export function CheckoutView({
   const listTotal = displayItems.reduce((s, i) => s + (i.listPrice ?? i.price) * i.quantity, 0)
   const hasDiscount = listTotal > total
 
-  const handleConfirm = async () => {
+  const clearFieldError = (field: BuyerField) => {
+    setFieldErrors(prev => ({ ...prev, [field]: undefined }))
+    if (error) setError('')
+  }
+
+  /** El teléfono rechazado se marca en su campo; cualquier otro error va junto al botón de pagar. */
+  const showServerError = (body: { error?: string; code?: string }, fallback: string) => {
+    const message = body.error ?? fallback
+    if (body.code !== 'invalid_whatsapp_phone') { setError(message); return }
+    setFieldErrors({ phone: message })
+    // Recién cuando se va el overlay de carga.
+    setTimeout(() => document.getElementById('checkout-phone')?.focus(), 0)
+  }
+
+  const handleConfirm = async (e: FormEvent) => {
+    e.preventDefault()
+    if (loading) return
     if (!paymentsEnabled) { setError(purchaseClosed ? 'La compra para este evento está cerrada.' : 'Compra inhabilitada. No es posible completar el pago en este momento.'); return }
     const trimmedName = name.trim()
     const trimmedEmail = email.trim()
-    const emailMalformed = !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)
-    // Ambos campos se marcan a la vez, aunque el mensaje respete la precedencia de siempre.
-    setNameError(trimmedName === '')
-    setEmailError(trimmedEmail === '' || emailMalformed)
-    if (trimmedName === '') { setError('Ingresá tu nombre para continuar'); return }
-    if (trimmedEmail === '') { setError('Ingresá tu email para continuar'); return }
-    if (emailMalformed) { setError('Ingresá un email válido'); return }
-    const wantsWhatsapp = whatsappEnabled
     const phoneDigits = phone.replace(/\D/g, '')
+    const wantsWhatsapp = whatsappEnabled
+    // Todos los campos con problemas se marcan a la vez y el foco va al primero.
+    const errors: FieldErrors = {}
+    if (trimmedName === '') errors.name = 'Ingresá tu nombre para continuar'
+    if (trimmedEmail === '') errors.email = 'Ingresá tu email para continuar'
+    else if (!EMAIL_RE.test(trimmedEmail)) errors.email = 'Ingresá un email válido'
     if (wantsWhatsapp && (phoneDigits.length < 8 || phoneDigits.length > 15)) {
-      setPhoneError(true)
-      setError('Ingresá un teléfono válido, con código de área, para recibir tu QR por WhatsApp')
-      document.getElementById('checkout-phone')?.focus()
+      errors.phone = 'Ingresá un teléfono válido, con código de área, para recibir tu QR por WhatsApp'
+    }
+    setFieldErrors(errors)
+    const firstInvalid = (['name', 'email', 'phone'] as const).find(field => errors[field])
+    if (firstInvalid) {
+      setError('')
+      document.getElementById(`checkout-${firstInvalid}`)?.focus()
       return
     }
     if (!paymentMethod) { setError('Seleccioná un método de pago'); return }
@@ -254,8 +336,7 @@ export function CheckoutView({
             orderId = null
           } else {
             const body = await res.json().catch(() => ({}))
-            if (body.code === 'invalid_whatsapp_phone') setPhoneError(true)
-            setError(body.error ?? 'Error al confirmar tus datos. Intentá de nuevo.')
+            showServerError(body, 'Error al confirmar tus datos. Intentá de nuevo.')
             return
           }
         }
@@ -279,8 +360,7 @@ export function CheckoutView({
 
         if (!res.ok) {
           const body = await res.json().catch(() => ({}))
-          if (body.code === 'invalid_whatsapp_phone') setPhoneError(true)
-          setError(body.error ?? 'Error al crear la orden. Intentá de nuevo.')
+          showServerError(body, 'Error al crear la orden. Intentá de nuevo.')
           return
         }
 
@@ -316,357 +396,250 @@ export function CheckoutView({
     }
   }
 
-  return (
-    <div
-      className="flex min-h-dvh flex-col"
-      style={{ background: BUYER_COLORS.bg, fontFamily: BUYER_FONT }}
-    >
+  const cartPath = buyerFlowPath(eventId, { catalogSlug, path: 'cart' })
+  const isCash = paymentMethod === 'cash'
 
-      {/* Loader overlay */}
-      {loading && (
-        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4"
-          style={{ background: 'rgba(255,255,255,0.92)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)' } as React.CSSProperties}
+  const shell = (children: ReactNode) => (
+    <div className="min-h-dvh" style={{ background: BUYER_COLORS.bg, color: BUYER_COLORS.text, fontFamily: BUYER_FONT }}>
+      <BuyerHeader title="Confirmar pedido" backHref={cartPath} backLabel="Volver al carrito" />
+      {children}
+    </div>
+  )
+
+  if (isEmpty) {
+    // Hasta leer el carrito guardado no se sabe si está vacío.
+    if (isLoaded === false) return shell(<CheckoutBodySkeleton />)
+    return shell(
+      <div className="flex flex-col items-center px-6 py-20 text-center">
+        <span
+          className="mb-4 flex h-[72px] w-[72px] items-center justify-center rounded-[24px]"
+          style={{ background: BUYER_COLORS.subtleFill, color: BUYER_COLORS.mutedText }}
         >
-          <div
-            className="h-10 w-10 rounded-full border-[3px]"
-            style={{
-              borderColor: BUYER_COLORS.border,
-              borderTopColor: BUYER_COLORS.text,
-              animation: 'spin 0.75s linear infinite',
-            }}
-          />
-          <p className="text-[14px] font-medium" style={{ color: BUYER_COLORS.text }}>
-            Procesando tu pedido...
-          </p>
-          <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+          <ShoppingCart size={30} strokeWidth={1.75} aria-hidden />
+        </span>
+        <p className="mb-1 text-[17px] font-medium tracking-tight">Tu carrito está vacío</p>
+        <p className="mb-5 text-sm" style={{ color: BUYER_COLORS.mutedText }}>Agregá productos para hacer tu pedido</p>
+        <Link
+          href={buyerFlowPath(eventId, { catalogSlug })}
+          className="flex h-12 items-center rounded-full px-8 text-base font-medium tracking-tight transition-opacity active:opacity-85"
+          style={{ background: BUYER_COLORS.accent, color: BUYER_COLORS.accentText }}
+        >
+          Ver el catálogo
+        </Link>
+      </div>,
+    )
+  }
+
+  return shell(
+    <>
+      {loading && (
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-white/90 backdrop-blur-sm">
+          <NubapayLoader label="Procesando tu pedido" />
+          <p className="text-sm font-medium">Procesando tu pedido…</p>
         </div>
       )}
 
-      {/* Header */}
-      <div
-        className="sticky top-0 z-10 flex h-[60px] items-center px-4"
-        style={{
-          background: 'rgba(255,255,255,0.92)',
-          backdropFilter: 'blur(12px)',
-          WebkitBackdropFilter: 'blur(12px)',
-          borderBottom: `1px solid ${BUYER_COLORS.border}`,
-        } as React.CSSProperties}
-      >
-        <button
-          type="button"
-          onClick={() => router.push(buyerFlowPath(eventId, { catalogSlug, path: 'cart' }))}
-          className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full transition-colors"
-          style={{ background: BUYER_COLORS.subtleFill }}
-          aria-label="Volver"
-        >
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden>
-            <path d="M11 4L6 9l5 5" stroke={BUYER_COLORS.text} strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-        <span
-          className="absolute left-1/2 -translate-x-1/2 text-[16px] font-medium tracking-tight"
-          style={{ color: BUYER_COLORS.text, letterSpacing: '-0.02em' }}
-        >
-          Confirmar pedido
-        </span>
-      </div>
-
-      {/* Contenido */}
-      <div
-        className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-4 px-4 py-5 pb-48"
+      <form
+        noValidate
+        onSubmit={handleConfirm}
         // La barra de abajo es fija y cambia de alto: el contenido deja ese espacio (+ aire) para no quedar tapado.
-        style={bottomBarHeight > 0 ? { paddingBottom: bottomBarHeight + 24 } : undefined}
+        style={{ '--bar': `${bottomBarHeight || 120}px` } as CSSProperties}
+        className="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-8 px-4 pb-[calc(var(--bar)+24px)] pt-5 md:px-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-12 lg:pb-16 lg:pt-10"
       >
-
-        {!paymentsEnabled && (
-          <div
-            className="rounded-[14px] px-4 py-3 text-center text-[13px] font-medium"
-            style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', color: '#DC2626' }}
-          >
-            {purchaseClosed
-              ? 'La compra para este evento está cerrada. Ya no es posible completar el pago.'
-              : 'Compra inhabilitada temporalmente. No es posible completar el pago en este momento.'}
-          </div>
-        )}
-
-        {/* Tu pedido */}
-        <p className="text-[18px] font-medium" style={{ color: BUYER_COLORS.text }}>Tu pedido</p>
-
-        {displayItems.length === 0 ? (
-          <p className="text-[14px]" style={{ color: BUYER_COLORS.muted }}>No tenés items en el carrito</p>
-        ) : (
-          <>
-            <div className="flex flex-col gap-3">
+        {/* Mobile: arriba de todo. Desktop: columna fija a la derecha. */}
+        <aside className="mx-auto w-full max-w-lg lg:sticky lg:top-[92px] lg:order-2 lg:max-w-none">
+          <Section title="Tu pedido">
+            <ul className="flex flex-col gap-3">
               {displayItems.map(item => (
-                <div
+                <li
                   key={item.productId}
-                  className="flex items-center justify-between rounded-[18px] bg-white px-4 py-3"
+                  className="flex items-center justify-between rounded-[18px] bg-white px-4 py-3 text-sm font-medium"
                   style={{ border: `1px solid ${BUYER_COLORS.border}` }}
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <span className="flex min-w-0 items-center gap-3">
                     <span
-                      className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-[8px] text-[13px] font-medium"
-                      style={{ background: BUYER_COLORS.subtleFill, color: BUYER_COLORS.text }}
+                      className="flex h-7 min-w-7 flex-shrink-0 items-center justify-center rounded-[8px] px-1.5 text-[13px] tabular-nums"
+                      style={{ background: BUYER_COLORS.subtleFill }}
                     >
                       {item.quantity}
                     </span>
-                    <span className="truncate text-[14px] font-medium" style={{ color: BUYER_COLORS.text }}>
-                      {item.name}
-                    </span>
-                  </div>
-                  <span className="ml-3 flex-shrink-0 text-[14px] font-medium" style={{ color: BUYER_COLORS.text }}>
-                    {formatPrice(item.price * item.quantity)}
+                    <span className="truncate">{item.name}</span>
                   </span>
-                </div>
+                  <span className="ml-3 flex-shrink-0 tabular-nums">{formatPrice(item.price * item.quantity)}</span>
+                </li>
               ))}
-            </div>
+            </ul>
 
-            {/* Resumen de costos */}
-            <div className="flex flex-col gap-2">
+            <div className="mt-4 flex flex-col gap-2 text-sm">
               {hasDiscount && (
-                <div className="flex items-center justify-between">
-                  <span className="text-[14px]" style={{ color: BUYER_COLORS.muted }}>Sin descuento</span>
-                  <span className="text-[14px] line-through" style={{ color: BUYER_COLORS.muted }}>
-                    {formatPrice(listTotal)}
-                  </span>
+                <div className="flex items-center justify-between" style={{ color: BUYER_COLORS.mutedText }}>
+                  <span>Sin descuento</span>
+                  <span className="line-through tabular-nums">{formatPrice(listTotal)}</span>
                 </div>
               )}
               <div className="flex items-center justify-between">
-                <span className="text-[14px]" style={{ color: BUYER_COLORS.muted }}>Cargo por servicio</span>
+                <span style={{ color: BUYER_COLORS.mutedText }}>Cargo por servicio</span>
                 {serviceFee > 0 ? (
-                  <span className="text-[14px] font-medium" style={{ color: BUYER_COLORS.text }}>
-                    {formatPrice(serviceFee)}
-                  </span>
+                  <span className="font-medium tabular-nums">{formatPrice(serviceFee)}</span>
                 ) : (
-                  <span className="text-[14px] font-medium" style={{ color: '#22C55E' }}>Gratis</span>
+                  <span className="font-medium" style={{ color: '#15803D' }}>Gratis</span>
                 )}
               </div>
+              {/* En mobile el total está siempre a la vista en la barra de abajo. */}
+              <div className="mt-1 hidden items-baseline justify-between border-t border-black/[0.07] pt-3 lg:flex">
+                <span className="text-base font-medium">Total</span>
+                <span className="text-xl font-medium tracking-tight tabular-nums">{formatPrice(grandTotal)}</span>
+              </div>
             </div>
-          </>
-        )}
+          </Section>
+        </aside>
 
-        {/* Nombre */}
-        <div>
-          <label
-            htmlFor="checkout-name"
-            className="mb-3 block text-[18px] font-medium"
-            style={{ color: BUYER_COLORS.text }}
-          >
-            Tu nombre
-          </label>
-          <input
-            id="checkout-name"
-            type="text"
-            value={name}
-            onChange={e => { setName(e.target.value); setNameError(false); if (error) setError('') }}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
-            placeholder="Ej: Juan Pérez"
-            aria-invalid={nameError}
-            // text-[16px]: por debajo de 16px, iOS/Android hacen zoom automático al enfocar el input
-            className="w-full rounded-[12px] px-4 py-3 text-[16px] outline-none transition-colors"
-            style={{
-              border: `1.5px solid ${nameError ? '#DC2626' : focused ? BUYER_COLORS.text : BUYER_COLORS.border}`,
-              background: '#fff',
-              color: BUYER_COLORS.text,
-              fontFamily: BUYER_FONT,
-            }}
-          />
-        </div>
+        <div className="mx-auto flex w-full max-w-lg flex-col gap-8 lg:order-1 lg:max-w-none">
+          {!paymentsEnabled && (
+            <div
+              className="rounded-[14px] px-4 py-3 text-center text-[13px] font-medium"
+              style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', color: DANGER }}
+            >
+              {purchaseClosed
+                ? 'La compra para este evento está cerrada. Ya no es posible completar el pago.'
+                : 'Compra inhabilitada temporalmente. No es posible completar el pago en este momento.'}
+            </div>
+          )}
 
-        {/* Email */}
-        <div>
-          <label
-            htmlFor="checkout-email"
-            className="mb-3 block text-[18px] font-medium"
-            style={{ color: BUYER_COLORS.text }}
-          >
-            Tu email
-          </label>
-          <input
-            id="checkout-email"
-            type="email"
-            inputMode="email"
-            value={email}
-            onChange={e => { setEmail(e.target.value); setEmailError(false); if (error) setError('') }}
-            onFocus={() => setEmailFocused(true)}
-            onBlur={() => setEmailFocused(false)}
-            placeholder="Ej: juan@email.com"
-            aria-invalid={emailError}
-            className="w-full rounded-[12px] px-4 py-3 text-[16px] outline-none transition-colors"
-            style={{
-              border: `1.5px solid ${emailError ? '#DC2626' : emailFocused ? BUYER_COLORS.text : BUYER_COLORS.border}`,
-              background: '#fff',
-              color: BUYER_COLORS.text,
-              fontFamily: BUYER_FONT,
-            }}
-          />
-        </div>
+          <Section title="Tus datos">
+            <div className="flex flex-col gap-4">
+              <TextField
+                id="checkout-name"
+                label="Nombre y apellido"
+                autoComplete="name"
+                placeholder="Ej: Juan Pérez"
+                value={name}
+                onChange={v => { setName(v); clearFieldError('name') }}
+                error={fieldErrors.name}
+              />
+              <TextField
+                id="checkout-email"
+                label="Email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                placeholder="Ej: juan@email.com"
+                value={email}
+                onChange={v => { setEmail(v); clearFieldError('email') }}
+                // Un email mal escrito se avisa al salir del campo, sin esperar a pagar: ahí llega el QR.
+                onBlur={() => {
+                  if (email.trim() && !EMAIL_RE.test(email.trim())) setFieldErrors(prev => ({ ...prev, email: 'Ingresá un email válido' }))
+                }}
+                error={fieldErrors.email}
+                hint={whatsappEnabled ? undefined : 'Te mandamos tu QR de retiro a este email.'}
+              />
+              {/* WhatsApp: solo si el organizador lo tiene activo. El QR se manda siempre, sin preguntar. */}
+              {whatsappEnabled && (
+                <TextField
+                  id="checkout-phone"
+                  label="Teléfono de WhatsApp"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  placeholder="Ej: 11 5555-1234"
+                  value={phone}
+                  onChange={v => { setPhone(v); clearFieldError('phone') }}
+                  error={fieldErrors.phone}
+                  hint="Te mandamos tu QR de retiro por WhatsApp y por email."
+                />
+              )}
+            </div>
+          </Section>
 
-        {/* WhatsApp: solo si el organizador lo tiene activo. El QR se manda siempre, sin preguntar. */}
-        {whatsappEnabled && (
-          <div>
-            <label htmlFor="checkout-phone" className="mb-3 block text-[18px] font-medium" style={{ color: BUYER_COLORS.text }}>
-              Tu teléfono de WhatsApp
-            </label>
-            <input
-              id="checkout-phone"
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
-              value={phone}
-              onChange={e => { setPhone(e.target.value); setPhoneError(false); if (error) setError('') }}
-              placeholder="Ej: 11 5555-1234"
-              aria-invalid={phoneError}
-              className="w-full rounded-[12px] px-4 py-3 text-[16px] outline-none transition-colors"
-              style={{
-                border: `1.5px solid ${phoneError ? '#DC2626' : BUYER_COLORS.border}`,
-                background: '#fff',
-                color: BUYER_COLORS.text,
-                fontFamily: BUYER_FONT,
-              }}
-            />
-            <p className="mt-2 text-[13px]" style={{ color: BUYER_COLORS.muted }}>
-              Te mandamos tu QR por WhatsApp, además del email.
-            </p>
-          </div>
-        )}
-
-        {/* Método de pago */}
-        <div>
-          <p className="mb-3 text-[18px] font-medium" style={{ color: BUYER_COLORS.text }}>
-            Método de pago
-          </p>
-          <div className="grid gap-2" style={{ gridAutoRows: '1fr' }}>
+          <Section title="Medio de pago">
             {cashBlocked && (
-              <p className="text-[13px]" style={{ color: BUYER_COLORS.muted }}>
+              <p className="mb-3 text-[13px]" style={{ color: BUYER_COLORS.mutedText }}>
                 Los tickets no se pueden pagar en efectivo.
               </p>
             )}
-            {noPaymentMethods && (
-              <p className="text-[13px]" style={{ color: BUYER_COLORS.muted }}>
+            {noPaymentMethods ? (
+              <p className="text-sm" style={{ color: BUYER_COLORS.mutedText }}>
                 Este evento todavía no tiene medios de pago habilitados.
               </p>
+            ) : (
+              <div className="grid gap-2.5" role="radiogroup" aria-label="Medio de pago">
+                {enabledMethods.map(method => {
+                  const checked = paymentMethod === method.id
+                  return (
+                    <label
+                      key={method.id}
+                      className={cn(
+                        'flex cursor-pointer items-center gap-4 rounded-[18px] p-4 transition-all has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2',
+                        checked ? 'border-2 border-black/25' : 'border-[1.5px] border-black/[0.07]',
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="payment-method"
+                        value={method.id}
+                        checked={checked}
+                        onChange={() => { setPaymentMethod(method.id); if (error) setError('') }}
+                        className="sr-only"
+                      />
+                      <span
+                        className="flex h-10 w-12 flex-shrink-0 items-center justify-center rounded-[12px]"
+                        style={{ background: BUYER_COLORS.subtleFill }}
+                      >
+                        {method.icon}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[15px] font-medium leading-snug tracking-tight">{method.label}</span>
+                        {method.sub && (
+                          <span className="mt-0.5 block text-[13px]" style={{ color: BUYER_COLORS.mutedText }}>{method.sub}</span>
+                        )}
+                        {CARD_LOGO_METHOD_IDS.includes(method.id) && <CardLogos methodId={method.id} />}
+                      </span>
+                    </label>
+                  )
+                })}
+              </div>
             )}
-            {enabledMethods.map(method => {
-              const selected = paymentMethod === method.id
-              return (
-                <button
-                  key={method.id}
-                  type="button"
-                  onClick={() => { setPaymentMethod(method.id); if (error) setError('') }}
-                  className="flex w-full items-center gap-4 rounded-[18px] px-4 py-4 text-left transition-all"
-                  style={{
-                    border: selected ? '2px solid rgba(0,0,0,0.25)' : `1.5px solid ${BUYER_COLORS.border}`,
-                    background: '#fff',
-                    fontFamily: BUYER_FONT,
-                  }}
-                >
-                  <span className="flex h-10 w-12 flex-shrink-0 items-center justify-center rounded-[12px]"
-                    style={{ background: BUYER_COLORS.subtleFill }}
-                  >
-                    {method.icon}
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[15px] font-medium tracking-tight" style={{ color: BUYER_COLORS.text }}>
-                      {method.label}
-                    </p>
-                    {method.sub && (
-                      <p className="mt-0.5 text-[13px]" style={{ color: BUYER_COLORS.muted }}>
-                        {method.sub}
-                      </p>
-                    )}
-                    {CARD_LOGO_METHOD_IDS.includes(method.id) && <CardLogos methodId={method.id} />}
-                  </div>
-                </button>
-              )
-            })}
-          </div>
-        </div>
+          </Section>
 
-        {/* Error */}
-        {error && (
+          {/* Mobile: barra fija abajo. Desktop: cierra el formulario (el total está en el resumen). */}
           <div
-            className="rounded-[12px] px-4 py-3 text-[13px]"
-            style={{ background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.15)', color: '#DC2626' }}
+            ref={bottomBarRef}
+            className={cn(BUYER_BOTTOM_BAR, 'z-20 border-black/[0.07] px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 md:px-6 lg:static lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none lg:backdrop-blur-none')}
           >
-            {error}
-          </div>
-        )}
-
-      </div>
-
-      {/* Bottom bar */}
-      <div
-        ref={bottomBarRef}
-        className="fixed bottom-0 left-0 right-0 z-20 border-t px-5 py-4"
-        style={{
-          background: BUYER_COLORS.bg,
-          borderColor: BUYER_COLORS.border,
-          paddingBottom: 'max(16px, env(safe-area-inset-bottom, 16px))',
-        }}
-      >
-        <div className="mx-auto max-w-lg">
-          {serviceFee > 0 && (
-            <div className="mb-2 flex items-center justify-between text-[14px]" style={{ color: BUYER_COLORS.muted }}>
-              <span>Costo de servicio</span>
-              <span className="font-medium">{formatPrice(serviceFee)}</span>
-            </div>
-          )}
-          <div className="mb-3 flex items-end justify-between">
-            <span className="text-[22px] font-medium" style={{ color: '#000000' }}>Total</span>
-            <div className="flex flex-col items-end">
-              {hasDiscount && (
-                <div className="flex items-center gap-2">
-                  <span
-                    className="flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12px] font-medium"
-                    style={{ background: '#CAFF00', color: '#000000' }}
-                  >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                      <path d="M5.8 11.3 2 22l10.7-3.79"/>
-                      <path d="M4 3h.01"/><path d="M22 8h.01"/>
-                      <path d="M15 2h.01"/><path d="M22 20h.01"/>
-                      <path d="m22 2-2.24.75a2.9 2.9 0 0 0-1.96 3.12c.1.86-.57 1.63-1.45 1.63h-.38c-.86 0-1.6.6-1.76 1.44L14 10"/>
-                      <path d="m22 13-.82-.33c-.86-.34-1.82.2-1.98 1.11c-.11.7-.72 1.22-1.43 1.22H17"/>
-                      <path d="m11 2 .33.82c.34.86-.2 1.82-1.11 1.98C9.52 4.9 9 5.52 9 6.23V7"/>
-                      <path d="M11 13c1.93 1.93 2.83 4.17 2 5-.83.83-3.07-.07-5-2-1.93-1.93-2.83-4.17-2-5 .83-.83 3.07.07 5 2Z"/>
-                    </svg>
-                    Ahorrás {formatPrice(listTotal - total)}
-                  </span>
-                  <span className="text-[14px] font-medium line-through" style={{ color: BUYER_COLORS.muted }}>
-                    {formatPrice(listTotal)}
-                  </span>
-                </div>
+            <div className="mx-auto max-w-lg lg:max-w-none">
+              {error && (
+                <p
+                  role="alert"
+                  className="mb-3 rounded-[12px] px-4 py-3 text-[13px]"
+                  style={{ background: '#FEF2F2', border: '1px solid rgba(239,68,68,0.2)', color: DANGER }}
+                >
+                  {error}
+                </p>
               )}
-              <span className="text-[22px] font-medium tracking-tight" style={{ color: BUYER_COLORS.text, letterSpacing: '-0.03em' }}>
-                {formatPrice(grandTotal)}
-              </span>
+              <div className="flex items-center justify-between gap-4">
+                <div className="min-w-0 lg:hidden">
+                  <p className="text-[13px] leading-tight" style={{ color: BUYER_COLORS.mutedText }}>Total</p>
+                  <p className="mt-0.5 truncate text-xl font-medium leading-tight tracking-tight tabular-nums">{formatPrice(grandTotal)}</p>
+                </div>
+                <button
+                  type="submit"
+                  disabled={loading || !paymentsEnabled || noPaymentMethods}
+                  className="h-[52px] flex-shrink-0 whitespace-nowrap rounded-full px-7 text-base font-medium tracking-tight transition-opacity active:opacity-85 disabled:opacity-40 min-[360px]:px-10 lg:w-full"
+                  style={{ background: BUYER_COLORS.accent, color: BUYER_COLORS.accentText }}
+                >
+                  {!paymentsEnabled
+                    ? buyBlockedLabel(purchaseClosed)
+                    : noPaymentMethods
+                    ? 'Sin medios de pago'
+                    : isCash
+                    ? 'Confirmar'
+                    : 'Pagar'}
+                </button>
+              </div>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={handleConfirm}
-            disabled={displayItems.length === 0 || loading || !paymentsEnabled || noPaymentMethods}
-            className="flex h-[54px] w-full items-center justify-center rounded-full text-[17px] font-medium tracking-tight transition-opacity active:opacity-85 disabled:opacity-40"
-            style={{
-              background: BUYER_COLORS.accent,
-              color: BUYER_COLORS.accentText,
-              fontFamily: BUYER_FONT,
-            }}
-          >
-            {!paymentsEnabled
-              ? buyBlockedLabel(purchaseClosed)
-              : loading
-              ? 'Procesando...'
-              : displayItems.length === 0
-              ? 'Carrito vacío'
-              : noPaymentMethods
-              ? 'Sin medios de pago'
-              : 'Pagar'}
-          </button>
         </div>
-      </div>
-
-    </div>
+      </form>
+    </>,
   )
 }

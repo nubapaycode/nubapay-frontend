@@ -8,13 +8,15 @@ import { useState } from 'react'
 
 import { catalogPaths } from '@/lib/api/paths'
 import { buyerFlowPath } from '@/lib/buyerRoutes'
-import { BUYER_COLORS, BUYER_FONT } from '@/lib/buyerUi'
+import { BUYER_BOTTOM_BAR, BUYER_COLORS, BUYER_FONT } from '@/lib/buyerUi'
 import { useCart } from '@/lib/hooks/useCart'
 import { cartItemsKey, loadPendingOrder, savePendingOrder } from '@/lib/pendingOrder'
 import { computeCartTotals, orderLinePayload } from '@/lib/serviceFee'
-import { formatPrice } from '@/lib/utils'
+import { cn, formatPrice } from '@/lib/utils'
 import type { Product, ServiceFeePercent } from '@/types'
 
+import { BuyerHeader } from './BuyerHeader'
+import { CartBodySkeleton } from './skeletons'
 import { CartItemRow } from './CartItemRow'
 
 interface CartViewProps {
@@ -41,7 +43,7 @@ export function CartView({
   serviceFeePercent,
 }: CartViewProps) {
   const router = useRouter()
-  const { items, addItem, updateQuantity, total } = useCart()
+  const { items, addItem, updateQuantity, total, isLoaded } = useCart()
   const [goingToCheckout, setGoingToCheckout] = useState(false)
   const catalogPath = buyerFlowPath(eventId, { catalogSlug })
   const checkoutPath = buyerFlowPath(eventId, { catalogSlug, path: 'checkout' })
@@ -95,6 +97,18 @@ export function CartView({
     }
   }
 
+  const header = <BuyerHeader title="Tu carrito" backHref={catalogPath} backLabel="Volver" />
+
+  // Hasta leer el carrito guardado no se sabe si está vacío.
+  if (isLoaded === false) {
+    return (
+      <div className="min-h-dvh" style={{ background: BUYER_COLORS.bg, fontFamily: BUYER_FONT }}>
+        {header}
+        <CartBodySkeleton />
+      </div>
+    )
+  }
+
   if (items.length === 0) {
     return (
       <div
@@ -144,34 +158,7 @@ export function CartView({
       className="flex min-h-dvh flex-col"
       style={{ background: BUYER_COLORS.bg, fontFamily: BUYER_FONT }}
     >
-      {/* Header */}
-      <div
-        className="sticky top-0 z-10 flex h-[60px] items-center px-4"
-        style={{
-          background: 'rgba(255,255,255,0.92)',
-          backdropFilter: 'blur(12px)',
-          WebkitBackdropFilter: 'blur(12px)',
-          borderBottom: `1px solid ${BUYER_COLORS.border}`,
-        } as React.CSSProperties}
-      >
-        <button
-          type="button"
-          onClick={() => router.push(catalogPath)}
-          className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full transition-colors"
-          style={{ background: BUYER_COLORS.subtleFill }}
-          aria-label="Volver"
-        >
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden>
-            <path d="M11 4L6 9l5 5" stroke={BUYER_COLORS.text} strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-        <span
-          className="absolute left-1/2 -translate-x-1/2 text-[16px] font-medium tracking-tight"
-          style={{ color: BUYER_COLORS.text, letterSpacing: '-0.02em' }}
-        >
-          Tu carrito
-        </span>
-      </div>
+      {header}
 
       {/* Contenido */}
       <div className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-3 px-4 py-4 pb-[180px]">
@@ -327,9 +314,8 @@ export function CartView({
 
       {/* Bottom bar */}
       <div
-        className="fixed bottom-0 left-0 right-0 z-20 border-t"
+        className={cn(BUYER_BOTTOM_BAR, 'z-20')}
         style={{
-          background: BUYER_COLORS.bg,
           borderColor: BUYER_COLORS.border,
         }}
       >

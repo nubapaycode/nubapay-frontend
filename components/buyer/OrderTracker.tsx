@@ -5,7 +5,10 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { QRCodeSVG } from 'qrcode.react'
 import { Download } from 'lucide-react'
 import Image from 'next/image'
+import { NubapayLoader } from '@/components/ui/NubapayLoader'
 import { Spinner } from '@/components/ui/Spinner'
+import { BuyerHeader } from '@/components/buyer/BuyerHeader'
+import { OrderBodySkeleton } from '@/components/buyer/skeletons'
 import { formatArDateTime } from '@/lib/dateTime'
 import { formatPrice } from '@/lib/utils'
 import { catalogPaths } from '@/lib/api/paths'
@@ -76,45 +79,6 @@ function InfoRow({ label, children }: { label: string; children: React.ReactNode
   )
 }
 
-// 0→80 rápido, 80→90 más lento, 90→95 más lento, 95→99 muy lento
-// Cuando `done` es true, salta a 100
-function useLoadingProgress(active: boolean): number {
-  const [progress, setProgress] = useState(0)
-  const rafRef = useRef<number>(0)
-
-  useEffect(() => {
-    if (!active) { setProgress(100); return }
-    setProgress(0)
-
-    const segments = [
-      { target: 80, duration: 600 },
-      { target: 90, duration: 1400 },
-      { target: 95, duration: 2800 },
-      { target: 99, duration: 9000 },
-    ]
-
-    let idx = 0
-    let segStart = performance.now()
-    let segFrom = 0
-
-    const easeOut = (t: number) => 1 - (1 - t) ** 2
-
-    const tick = (now: number) => {
-      if (idx >= segments.length) return
-      const { target, duration } = segments[idx]
-      const t = Math.min((now - segStart) / duration, 1)
-      setProgress(segFrom + (target - segFrom) * easeOut(t))
-      if (t >= 1) { idx++; segStart = now; segFrom = target }
-      rafRef.current = requestAnimationFrame(tick)
-    }
-
-    rafRef.current = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(rafRef.current)
-  }, [active])
-
-  return progress
-}
-
 export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -126,8 +90,6 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
   const [redirecting, setRedirecting] = useState(false)
   const [cardHold, setCardHold] = useState(false)
   const flashedRef = useRef(false)
-  const loadingProgress = useLoadingProgress(!order && !loadError)
-  const redirectProgress = useLoadingProgress(redirecting)
 
   const goToCheckout = (url: string) => {
     setRedirecting(true)
@@ -378,11 +340,6 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
       style={{ background: BUYER_COLORS.bg, fontFamily: BUYER_FONT }}
     >
       <style>{`
-        @keyframes spin { to { transform: rotate(360deg); } }
-        @keyframes ping-slow {
-          0%, 100% { transform: scale(1);    opacity: 0.6; }
-          50%       { transform: scale(1.18); opacity: 0; }
-        }
         @keyframes flash-in-out {
           0%   { opacity: 0; }
           5%   { opacity: 1; }
@@ -434,157 +391,28 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
         </div>
       )}
 
-      {/* Header */}
-      <div
-        className="sticky top-0 z-10 flex h-[60px] items-center px-4"
-        style={{
-          background: 'rgba(255,255,255,0.92)',
-          backdropFilter: 'blur(12px)',
-          WebkitBackdropFilter: 'blur(12px)',
-          borderBottom: `1px solid ${BUYER_COLORS.border}`,
-        } as React.CSSProperties}
-      >
-        {backPath && (
-          <button
-            type="button"
-            onClick={() => router.push(backPath)}
-            className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full transition-colors"
-            style={{ background: BUYER_COLORS.subtleFill }}
-            aria-label={isTicketOrder ? 'Volver a las entradas' : 'Volver al catálogo'}
-          >
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden>
-              <path d="M11 4L6 9l5 5" stroke={BUYER_COLORS.text} strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
-        )}
-        <span
-          className="absolute left-1/2 -translate-x-1/2 text-[16px] font-medium tracking-tight"
-          style={{ color: BUYER_COLORS.text, letterSpacing: '-0.02em' }}
-        >
-          {order?.order_number ? `Pedido #${order.order_number}` : 'Tu pedido'}
-        </span>
-      </div>
+      <BuyerHeader
+        title={order?.order_number ? `Pedido #${order.order_number}` : 'Tu pedido'}
+        backHref={order || loadError ? backPath : undefined}
+        backLabel={isTicketOrder ? 'Volver a las entradas' : 'Volver al catálogo'}
+      />
 
-      {/* Loader redirigiendo a Mercado Pago */}
+      {/* Loader redirigiendo al medio de pago */}
       {redirecting && (
-        <div className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center gap-6 px-4 py-10">
-          <div
-            className="flex w-full flex-col items-center gap-6 rounded-[22px] px-6 py-10"
-            style={{ background: '#fff', border: `1px solid ${BUYER_COLORS.border}` }}
-          >
-            <div className="relative flex items-center justify-center" style={{ width: 80, height: 80 }}>
-              <div
-                className="absolute inset-0 rounded-full"
-                style={{ border: `2px solid ${BUYER_COLORS.border}`, animation: 'ping-slow 2s ease-in-out infinite' }}
-              />
-              <div
-                className="absolute rounded-full"
-                style={{ inset: 10, border: `2px solid rgba(0,0,0,0.06)`, animation: 'ping-slow 2s ease-in-out infinite 0.4s' }}
-              />
-              <div
-                className="flex items-center justify-center rounded-full"
-                style={{ width: 44, height: 44, background: BUYER_COLORS.subtleFill }}
-              >
-                <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden>
-                  <rect x="2" y="2" width="7" height="7" rx="1.5" stroke={BUYER_COLORS.text} strokeWidth="1.5" />
-                  <rect x="13" y="2" width="7" height="7" rx="1.5" stroke={BUYER_COLORS.text} strokeWidth="1.5" />
-                  <rect x="2" y="13" width="7" height="7" rx="1.5" stroke={BUYER_COLORS.text} strokeWidth="1.5" />
-                  <rect x="4" y="4" width="3" height="3" rx="0.5" fill={BUYER_COLORS.text} />
-                  <rect x="15" y="4" width="3" height="3" rx="0.5" fill={BUYER_COLORS.text} />
-                  <rect x="4" y="15" width="3" height="3" rx="0.5" fill={BUYER_COLORS.text} />
-                  <path d="M13 13h2m2 0h2M13 15v2m0 2h2m2-2h2m0 2h-2" stroke={BUYER_COLORS.text} strokeWidth="1.5" strokeLinecap="round" />
-                </svg>
-              </div>
-            </div>
-
-            <div className="flex flex-col items-center gap-1 text-center">
-              <p className="text-[15px] font-medium" style={{ color: BUYER_COLORS.text }}>Preparando el pago…</p>
-              <p className="text-[12px]" style={{ color: BUYER_COLORS.muted }}>Te vamos a redirigir a {paymentMethodLabel} en un momento.</p>
-            </div>
-
-            <div
-              className="relative w-full overflow-hidden rounded-full"
-              style={{ height: 4, background: BUYER_COLORS.subtleFill, maxWidth: 200 }}
-            >
-              <div
-                className="absolute inset-y-0 left-0 rounded-full"
-                style={{
-                  width: `${redirectProgress}%`,
-                  background: BUYER_COLORS.text,
-                  transition: 'width 80ms linear',
-                }}
-              />
-            </div>
+        <div className="flex flex-1 flex-col items-center justify-center gap-5 px-6 pb-[60px] text-center">
+          <NubapayLoader label="Preparando el pago" />
+          <div>
+            <p className="text-[15px] font-medium" style={{ color: BUYER_COLORS.text }}>Preparando el pago…</p>
+            <p className="mt-1 text-[13px]" style={{ color: BUYER_COLORS.mutedText }}>
+              Te vamos a redirigir a {paymentMethodLabel} en un momento.
+            </p>
           </div>
         </div>
       )}
 
-      <div className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-3 px-4 py-5" style={{ display: redirecting ? 'none' : undefined }}>
+      {!order && !loadError && <OrderBodySkeleton />}
 
-        {/* Loader */}
-        {!order && !loadError && (
-          <div
-            className="flex flex-col items-center gap-6 rounded-[22px] px-6 py-10"
-            style={{ background: '#fff', border: `1px solid ${BUYER_COLORS.border}` }}
-          >
-            {/* Icono animado con anillos */}
-            <div className="relative flex items-center justify-center" style={{ width: 80, height: 80 }}>
-              {/* anillo exterior pulsante */}
-              <div
-                className="absolute inset-0 rounded-full"
-                style={{
-                  border: `2px solid ${BUYER_COLORS.border}`,
-                  animation: 'ping-slow 2s ease-in-out infinite',
-                }}
-              />
-              {/* anillo medio pulsante (desfasado) */}
-              <div
-                className="absolute rounded-full"
-                style={{
-                  inset: 10,
-                  border: `2px solid rgba(0,0,0,0.06)`,
-                  animation: 'ping-slow 2s ease-in-out infinite 0.4s',
-                }}
-              />
-              {/* círculo interior estático */}
-              <div
-                className="flex items-center justify-center rounded-full"
-                style={{ width: 44, height: 44, background: BUYER_COLORS.subtleFill }}
-              >
-                {/* ícono QR / pedido */}
-                <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden>
-                  <rect x="2" y="2" width="7" height="7" rx="1.5" stroke={BUYER_COLORS.text} strokeWidth="1.5" />
-                  <rect x="13" y="2" width="7" height="7" rx="1.5" stroke={BUYER_COLORS.text} strokeWidth="1.5" />
-                  <rect x="2" y="13" width="7" height="7" rx="1.5" stroke={BUYER_COLORS.text} strokeWidth="1.5" />
-                  <rect x="4" y="4" width="3" height="3" rx="0.5" fill={BUYER_COLORS.text} />
-                  <rect x="15" y="4" width="3" height="3" rx="0.5" fill={BUYER_COLORS.text} />
-                  <rect x="4" y="15" width="3" height="3" rx="0.5" fill={BUYER_COLORS.text} />
-                  <path d="M13 13h2m2 0h2M13 15v2m0 2h2m2-2h2m0 2h-2" stroke={BUYER_COLORS.text} strokeWidth="1.5" strokeLinecap="round" />
-                </svg>
-              </div>
-            </div>
-
-            <div className="flex flex-col items-center gap-1 text-center">
-              <p className="text-[15px] font-medium" style={{ color: BUYER_COLORS.text }}>Cargando tu pedido…</p>
-              <p className="text-[12px]" style={{ color: BUYER_COLORS.muted }}>Esto puede llegar a tardar unos minutos, no abandones la página.</p>
-            </div>
-
-            {/* Barra de carga */}
-            <div
-              className="relative w-full overflow-hidden rounded-full"
-              style={{ height: 4, background: BUYER_COLORS.subtleFill, maxWidth: 200 }}
-            >
-              <div
-                className="absolute inset-y-0 left-0 rounded-full"
-                style={{
-                  width: `${loadingProgress}%`,
-                  background: BUYER_COLORS.text,
-                  transition: 'width 80ms linear',
-                }}
-              />
-            </div>
-          </div>
-        )}
+      <div className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-3 px-4 py-5" style={{ display: redirecting || (!order && !loadError) ? 'none' : undefined }}>
 
         {/* Error */}
         {loadError && !order && (
@@ -617,10 +445,7 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
             style={{ background: '#F0FDF4', border: '1px solid #BBF7D0' }}
           >
             <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full" style={{ background: '#16A34A' }}>
-              <div
-                className="h-3.5 w-3.5 rounded-full border-2"
-                style={{ borderColor: 'rgba(255,255,255,0.35)', borderTopColor: '#fff', animation: 'spin 0.75s linear infinite' }}
-              />
+              <Spinner size="sm" className="text-white" />
             </div>
             <p className="text-[13px] font-medium" style={{ color: '#15803D' }}>
               Recibimos tu pago — estamos confirmándolo, en unos segundos vas a ver tu QR.
@@ -663,10 +488,7 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
                   {hero.icon}
                 </svg>
               ) : (
-                <div
-                  className="h-5 w-5 rounded-full border-2"
-                  style={{ borderColor: 'rgba(255,255,255,0.3)', borderTopColor: '#fff', animation: 'spin 0.75s linear infinite' }}
-                />
+                <Spinner size="sm" className="text-white" />
               )}
             </div>
             <div className="min-w-0">
@@ -820,7 +642,7 @@ export function OrderTracker({ orderId, catalogSlug }: OrderTrackerProps) {
                   </>
                 ) : (
                   <>
-                    <Spinner size="sm" className="text-white" />
+                    <Spinner size="sm" />
                     Estamos procesando tu orden…
                   </>
                 )}

@@ -21,10 +21,11 @@ export function CategoryFilter({ active, onOpen }: CategoryFilterProps) {
     <button
       type="button"
       onClick={onOpen}
-      className="flex min-w-0 max-w-full items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors"
+      aria-haspopup="dialog"
+      className="flex h-11 min-w-0 items-center gap-2 whitespace-nowrap rounded-full px-3 text-sm sm:px-4 font-medium transition-colors"
       style={
         isFiltered
-          ? { background: BUYER_COLORS.accent, color: BUYER_COLORS.accentText, border: 'none' }
+          ? { background: BUYER_COLORS.accent, color: BUYER_COLORS.accentText, border: '1px solid transparent' }
           : {
               background: BUYER_COLORS.chipInactiveBg,
               border: `1px solid ${BUYER_COLORS.chipInactiveBorder}`,
@@ -33,7 +34,7 @@ export function CategoryFilter({ active, onOpen }: CategoryFilterProps) {
       }
     >
       {/* Icono categorías */}
-      <svg width="15" height="15" viewBox="0 0 15 15" fill="none" aria-hidden className="shrink-0">
+      <svg width="15" height="15" viewBox="0 0 15 15" fill="none" aria-hidden className={isFiltered ? 'hidden shrink-0 sm:block' : 'shrink-0'}>
         <rect x="1" y="1" width="5.5" height="5.5" rx="1.5" fill="currentColor" />
         <rect x="8.5" y="1" width="5.5" height="5.5" rx="1.5" fill="currentColor" />
         <rect x="1" y="8.5" width="5.5" height="5.5" rx="1.5" fill="currentColor" />

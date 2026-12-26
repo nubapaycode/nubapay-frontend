@@ -1,0 +1,5 @@
+import { QrSkeleton } from '@/components/buyer/skeletons'
+
+export default function Loading() {
+  return <QrSkeleton />
+}

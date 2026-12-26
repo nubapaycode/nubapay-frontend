@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { catalogPaths } from '@/lib/api/paths'
 import { BUYER_COLORS } from '@/lib/buyerUi'
+import { CardFormSkeleton } from './skeletons'
 
 type BrickController = { unmount: () => void }
 
@@ -222,9 +223,10 @@ export function CardPaymentBrick({
   return (
     <div className="flex flex-col gap-2">
       {!ready && !error && (
-        <p className="text-center text-[12px]" style={{ color: BUYER_COLORS.muted }}>
-          Cargando el formulario de tarjeta…
-        </p>
+        <div role="status">
+          <span className="sr-only">Cargando el formulario de tarjeta…</span>
+          <CardFormSkeleton />
+        </div>
       )}
       {challenge && (
         <ThreeDsFrame

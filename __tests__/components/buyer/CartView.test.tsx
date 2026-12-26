@@ -73,11 +73,16 @@ describe('CartView — con items', () => {
     expect(mockPush).toHaveBeenCalledWith('/demo/checkout')
   })
 
-  it('botón volver navega al catálogo', async () => {
+  it('"Volver" lleva al catálogo', () => {
     render(<CartView eventId="demo" />)
-    const backButton = screen.getAllByRole('button')[0]
-    await userEvent.click(backButton)
-    expect(mockPush).toHaveBeenCalledWith('/demo')
+    expect(screen.getByRole('link', { name: 'Volver' })).toHaveAttribute('href', '/demo')
+  })
+
+  it('mientras no se leyó el carrito guardado muestra el skeleton, no el aviso de vacío', () => {
+    ;(useCart as jest.Mock).mockReturnValue({ items: [], total: 0, addItem: jest.fn(), updateQuantity: jest.fn(), isLoaded: false })
+    render(<CartView eventId="demo" />)
+    expect(screen.getByRole('status', { name: 'Cargando tu carrito' })).toBeInTheDocument()
+    expect(screen.queryByText('Tu carrito está vacío')).not.toBeInTheDocument()
   })
 })
 
