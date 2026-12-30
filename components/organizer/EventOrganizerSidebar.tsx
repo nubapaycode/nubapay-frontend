@@ -326,6 +326,8 @@ type Props = {
    * herramientas del evento. Sin esto, la barra es la del evento.
    */
   navItemsOverride?: NavItem[]
+  /** Texto bajo el email en la tarjeta de cuenta. Por defecto, el rol en el evento. */
+  accountRole?: string
   /** Tarjeta de arriba (por defecto "Evento · Cambiar de evento" → `mis-eventos`). */
   switcher?: { href: string; caption: string; hint: string; /** Cómo se llama en el menú del celular (sin esto no va). */ mobileLabel?: string }
   /** Destino de "Conectar pagos" (por defecto, los métodos de pago del evento). */
@@ -365,6 +367,7 @@ export function EventOrganizerSidebar({
   hasSipagoCredentials = false,
   hasMobbexCredentials = false,
   navItemsOverride,
+  accountRole,
   switcher,
   paymentsHref,
   accountHref,
@@ -1313,7 +1316,7 @@ export function EventOrganizerSidebar({
                     {emailLabel || '…'}
                   </span>
                   <span className="block text-[11px] text-gray-400">
-                    {workspaceMembership === 'owner' ? 'Dueño del evento' : 'Equipo'}
+                    {accountRole ?? (workspaceMembership === 'owner' ? 'Dueño del evento' : 'Equipo')}
                   </span>
                 </span>
                 <ChevronsUpDown

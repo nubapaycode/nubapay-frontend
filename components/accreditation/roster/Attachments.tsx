@@ -87,6 +87,7 @@ export function AttachmentsEditor({
   subjectId,
   files,
   onChanged,
+  onUploaded,
   placeholder = 'Descripción (opcional): DNI, certificado de cobertura…',
 }: {
   api: RosterApi
@@ -94,6 +95,7 @@ export function AttachmentsEditor({
   subjectId: string
   files: Attachment[]
   onChanged: () => Promise<void>
+  onUploaded?: (file: File, id: string) => void
   placeholder?: string
 }) {
   const [label, setLabel] = useState('')
@@ -110,6 +112,7 @@ export function AttachmentsEditor({
       return
     }
     setLabel('')
+    onUploaded?.(file, r.data.file.id)
     await onChanged()
   }
 

@@ -4,10 +4,12 @@ import { FaceAvatar } from '@/components/ui/FaceAvatar'
 import {
   Activity,
   AlertTriangle,
+  ArrowUpRight,
   CalendarDays,
   Gauge,
   Landmark,
   LayoutDashboard,
+  ListChecks,
   LogOut,
   MoreHorizontal,
   Receipt,
@@ -15,6 +17,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
@@ -351,6 +354,14 @@ function Dashboard() {
                 </ul>
               </div>
             ))}
+            <Link
+              href="/admin/acreditaciones"
+              className="flex h-[34px] items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium text-white/60 transition-colors duration-150 hover:bg-white/[0.04] hover:text-white/90 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-admin-accent"
+            >
+              <ListChecks size={15} aria-hidden className="text-white/40" />
+              <span className="flex-1">Acreditaciones</span>
+              <ArrowUpRight size={13} aria-hidden className="text-white/30" />
+            </Link>
           </div>
         </nav>
 

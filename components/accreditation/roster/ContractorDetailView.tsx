@@ -46,6 +46,7 @@ import {
   type Person,
   type PersonInput,
   type RosterApi,
+  type UploadedAs,
   type Vehicle,
   type VehicleInput,
 } from '@/lib/accreditationRoster'
@@ -53,6 +54,7 @@ import { ACCREDITATION_HOME } from '@/lib/modules'
 import { cn } from '@/lib/utils'
 
 import { AttachmentsEditor } from './Attachments'
+import { READ_ACCEPT, countText, usePeopleFromDocument } from './PeopleFromDocument'
 import {
   ContractorFields,
   DOC_ACCEPT,
@@ -125,6 +127,8 @@ export function ContractorDetailView({ contractorId }: { contractorId: string })
       cancelled = true
     }
   }, [api, contractorId])
+
+  const fromDocument = usePeopleFromDocument({ api, contractor: c, onChanged: load })
 
   if (!c) return error ? <ErrorNote>{error}</ErrorNote> : <DetailSkeleton />
 
@@ -308,10 +312,17 @@ export function ContractorDetailView({ contractorId }: { contractorId: string })
         })}
       </div>
 
+      <AiLoadsNotice contractor={c} />
+      {fromDocument.ui}
+
       <div className="mt-5" role="tabpanel">
-        {tab === 'people' && <PeoplePanel contractor={c} onChanged={load} />}
-        {tab === 'vehicles' && <VehiclesPanel contractor={c} onChanged={load} />}
-        {tab === 'docs' && <DocumentsPanel contractor={c} onChange={setC} onChanged={load} />}
+        {tab === 'people' && (
+          <PeoplePanel contractor={c} onChanged={load} onReadFile={fromDocument.readNew} reading={fromDocument.busy} />
+        )}
+        {tab === 'vehicles' && (
+          <VehiclesPanel contractor={c} onChanged={load} onReadFile={fromDocument.readNew} reading={fromDocument.busy} />
+        )}
+        {tab === 'docs' && <DocumentsPanel contractor={c} onChange={setC} onChanged={load} onUploaded={fromDocument.readUploaded} />}
         {tab === 'info' && <InfoPanel contractor={c} onEdit={openEdit} />}
       </div>
 
@@ -329,6 +340,50 @@ export function ContractorDetailView({ contractorId }: { contractorId: string })
       </RosterFormDrawer>
       {confirmDialog}
     </div>
+  )
+}
+
+/** Personal y vehículos cargados con AI que esperan la aprobación de Nubapay, o que se rechazaron. */
+function AiLoadsNotice({ contractor }: { contractor: Contractor }) {
+  const loads = contractor.ai_loads ?? []
+  const pending = loads.filter(l => l.status === 'pending')
+  const waiting = countText(
+    pending.reduce((n, l) => n + l.pending_people, 0),
+    pending.reduce((n, l) => n + l.pending_vehicles, 0),
+  )
+  const rejected = loads.filter(l => l.rejected_people + l.rejected_vehicles > 0)
+  if (pending.length === 0 && rejected.length === 0) return null
+  return (
+    <div className="mt-4 space-y-2 text-[12.5px]">
+      {pending.length > 0 && (
+        <p className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-amber-800">
+          <span className="font-medium">Pendiente de aprobación.</span>{' '}
+          {waiting
+            ? `Nubapay tiene que revisar lo cargado con AI (${waiting}). Hasta entonces no figura habilitado en el control de acceso.`
+            : 'Nubapay tiene que aprobar el vencimiento que leyó la AI.'}
+        </p>
+      )}
+      {rejected.map(l => (
+        <p key={l.id} className="rounded-xl bg-red-50 px-3.5 py-2.5 text-red-700">
+          <span className="font-medium">Rechazado en la revisión:</span> {countText(l.rejected_people, l.rejected_vehicles)}
+          {l.file_name && ` de ${l.file_name}`}. {l.review_note ?? 'Quitá esos datos o cargalos de nuevo corregidos.'}
+        </p>
+      ))}
+    </div>
+  )
+}
+
+export function ApprovalTag({ approval }: { approval: Person['approval'] }) {
+  if (approval !== 'pending' && approval !== 'rejected') return null
+  return (
+    <span
+      className={cn(
+        'inline-flex shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-medium',
+        approval === 'pending' ? 'bg-amber-50 text-amber-700' : 'bg-red-50 text-red-700',
+      )}
+    >
+      {approval === 'pending' ? 'Pendiente de aprobación' : 'Rechazado'}
+    </span>
   )
 }
 
@@ -650,10 +705,13 @@ function DocumentsPanel({
   contractor,
   onChange,
   onChanged,
+  onUploaded,
 }: {
   contractor: Contractor
   onChange: (c: Contractor) => void
   onChanged: () => Promise<void>
+  /** Se subió un documento global o un adjunto: se lee si puede traer personal o vehículos. */
+  onUploaded: (file: File, stored: UploadedAs) => void
 }) {
   const { event } = useAccreditationEvent()
   const api = useMemo(() => rosterApi(event.id), [event.id])
@@ -670,7 +728,7 @@ function DocumentsPanel({
       <p className="flex items-start gap-2 rounded-xl bg-gray-50 px-3.5 py-2.5 text-[12.5px] text-gray-600">
         <Info size={14} className="mt-0.5 shrink-0 text-gray-400" aria-hidden />
         Los archivos globales valen para todo el personal de la empresa. Si un documento es distinto para cada persona, subilo en su ficha
-        desde Personal.
+        desde Personal. Al subir un archivo leemos el personal y los vehículos que figuran, para que los agregues sin cargarlos a mano.
       </p>
       <ErrorNote>{error}</ErrorNote>
       {groups.map(([group, docs], gi) => {
@@ -701,8 +759,10 @@ function DocumentsPanel({
                   }}
                   onUpload={async file => {
                     const r = await api.uploadDoc(contractor.id, d.key, file)
-                    if (r.ok) onChange(r.data)
-                    else setError(r.error)
+                    if (r.ok) {
+                      onChange(r.data)
+                      onUploaded(file, { docKey: d.key })
+                    } else setError(r.error)
                   }}
                   onOpen={async () => {
                     const err = await openSignedFile(() => api.docUrl(contractor.id, d.key))
@@ -717,7 +777,7 @@ function DocumentsPanel({
       <section className={cn(card, 'px-5 py-4')}>
         <h2 className="text-[14px] font-medium text-gray-900">Otros archivos</h2>
         <p className="mt-0.5 text-[12px] text-gray-500">
-          Constancias, pólizas grupales u otros archivos para revisar. No cambian si la empresa está habilitada.
+          Listados en Excel, constancias, pólizas de vehículos u otros archivos. No cambian si la empresa está habilitada.
         </p>
         <div className="mt-3">
           <AttachmentsEditor
@@ -726,6 +786,7 @@ function DocumentsPanel({
             subjectId={contractor.id}
             files={contractor.files ?? []}
             onChanged={onChanged}
+            onUploaded={(file, attachmentId) => onUploaded(file, { attachmentId })}
             placeholder="Descripción (opcional): constancia, póliza…"
           />
         </div>
@@ -873,7 +934,18 @@ function personForm(p: Person | undefined, defaultDays: DayPhases): PersonForm {
 
 type PeopleFilter = 'all' | 'pending' | 'blocked'
 
-function PeoplePanel({ contractor, onChanged }: { contractor: Contractor; onChanged: () => Promise<void> }) {
+function PeoplePanel({
+  contractor,
+  onChanged,
+  onReadFile,
+  reading,
+}: {
+  contractor: Contractor
+  onChanged: () => Promise<void>
+  /** Lee el personal y los vehículos de un documento o planilla. */
+  onReadFile: (file: File) => void
+  reading: boolean
+}) {
   const [confirm, confirmDialog] = useConfirm()
   const { event } = useAccreditationEvent()
   const api = useMemo(() => rosterApi(event.id), [event.id])
@@ -955,9 +1027,14 @@ function PeoplePanel({ contractor, onChanged }: { contractor: Contractor; onChan
   // La persona con sus documentos al día (cambian al subir un archivo con el formulario abierto).
   const editedPerson = editing && editing !== 'new' ? people.find(p => p.id === editing.id) : undefined
   const addBtn = (
-    <Btn onClick={() => open('new')}>
-      <Plus size={14} aria-hidden /> Agregar persona
-    </Btn>
+    <div className="flex flex-wrap items-center justify-center gap-2 max-sm:[&>*]:h-11 max-sm:[&>*]:flex-1">
+      <FilePickButton accept={READ_ACCEPT} onFile={onReadFile} loading={reading}>
+        <Upload size={14} aria-hidden /> Cargar desde archivo
+      </FilePickButton>
+      <Btn onClick={() => open('new')}>
+        <Plus size={14} aria-hidden /> Agregar persona
+      </Btn>
+    </div>
   )
 
   return (
@@ -1026,6 +1103,7 @@ function PeoplePanel({ contractor, onChanged }: { contractor: Contractor; onChan
                             {p.full_name}
                           </button>
                           <span className="flex items-center gap-1.5 truncate text-[12px] text-gray-500">
+                            <ApprovalTag approval={p.approval} />
                             {p.blocked && (
                               <span className="inline-flex items-center gap-1 text-red-600">
                                 <Ban size={11} aria-hidden /> Bloqueado
@@ -1320,7 +1398,18 @@ function vehicleForm(v: Vehicle | undefined, defaultDays: DayPhases): VehicleFor
   }
 }
 
-function VehiclesPanel({ contractor, onChanged }: { contractor: Contractor; onChanged: () => Promise<void> }) {
+function VehiclesPanel({
+  contractor,
+  onChanged,
+  onReadFile,
+  reading,
+}: {
+  contractor: Contractor
+  onChanged: () => Promise<void>
+  /** Lee el personal y los vehículos de un documento o planilla. */
+  onReadFile: (file: File) => void
+  reading: boolean
+}) {
   const [confirm, confirmDialog] = useConfirm()
   const { event } = useAccreditationEvent()
   const api = useMemo(() => rosterApi(event.id), [event.id])
@@ -1378,9 +1467,14 @@ function VehiclesPanel({ contractor, onChanged }: { contractor: Contractor; onCh
     : vehicles
   const editedVehicle = editing && editing !== 'new' ? vehicles.find(v => v.id === editing.id) : undefined
   const addBtn = (
-    <Btn onClick={() => open('new')}>
-      <Plus size={14} aria-hidden /> Agregar vehículo
-    </Btn>
+    <div className="flex flex-wrap items-center justify-center gap-2 max-sm:[&>*]:h-11 max-sm:[&>*]:flex-1">
+      <FilePickButton accept={READ_ACCEPT} onFile={onReadFile} loading={reading}>
+        <Upload size={14} aria-hidden /> Cargar desde archivo
+      </FilePickButton>
+      <Btn onClick={() => open('new')}>
+        <Plus size={14} aria-hidden /> Agregar vehículo
+      </Btn>
+    </div>
   )
 
   return (
@@ -1433,8 +1527,9 @@ function VehiclesPanel({ contractor, onChanged }: { contractor: Contractor; onCh
                       <span className="block break-words text-[14px] text-gray-900 md:truncate md:text-[13px]">
                         {[v.brand_model, v.color].filter(Boolean).join(' · ') || <span className="text-gray-400">Sin datos</span>}
                       </span>
-                      {(v.blocked || (v.files?.length ?? 0) > 0) && (
-                        <span className="flex items-center gap-2 text-[12px] text-gray-500">
+                      {(v.blocked || v.approval === 'pending' || v.approval === 'rejected' || (v.files?.length ?? 0) > 0) && (
+                        <span className="flex flex-wrap items-center gap-2 text-[12px] text-gray-500">
+                          <ApprovalTag approval={v.approval} />
                           {v.blocked && (
                             <span className="inline-flex items-center gap-1 text-red-600">
                               <Ban size={11} aria-hidden /> Bloqueado

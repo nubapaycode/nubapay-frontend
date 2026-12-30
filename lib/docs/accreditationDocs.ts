@@ -392,7 +392,7 @@ export const ACC_DOC_ARTICLES: DocArticle<AccDocGroupKey>[] = [
       },
       {
         title: 'Cargá al personal',
-        body: 'En Personal tocá “Agregar persona”. Cada fila muestra el DNI, el seguro, los días de entrada y si su documentación está al día.',
+        body: 'En Personal tocá “Agregar persona”, o “Cargar desde archivo” para leer con AI a todas las que figuran en una póliza, una nómina o un Excel: revisá los nombres y DNI y confirmá. Quedan pendientes hasta que Nubapay los apruebe. Cada fila muestra el DNI, el seguro, los días de entrada y si su documentación está al día.',
         image: img.empresa,
         spot: atTall(1306, 510),
       },
@@ -404,7 +404,7 @@ export const ACC_DOC_ARTICLES: DocArticle<AccDocGroupKey>[] = [
       },
       {
         title: 'Autorizá los vehículos',
-        body: 'En Vehículos cargá la patente, la marca y el modelo, el color y el seguro. En la puerta se buscan por patente.',
+        body: 'En Vehículos cargá la patente, la marca y el modelo, el color y el seguro, o tocá “Cargar desde archivo” para leerlos de una póliza o un Excel. En la puerta se buscan por patente.',
         image: img.vehiculos,
         spot: at(1305, 296),
       },

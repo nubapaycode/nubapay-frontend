@@ -341,7 +341,7 @@ export async function downloadLoadTestLog(runId: string): Promise<Result<true>> 
 
 type Params = Record<string, string | number | boolean | null | undefined>
 
-async function getJson<T>(suffix: string, params?: Params): Promise<Result<T>> {
+export async function getJson<T>(suffix: string, params?: Params): Promise<Result<T>> {
   try {
     const res = await browserFetch(platformAdminPaths.path(suffix, params), {
       headers: authHeadersJson(),
@@ -352,7 +352,7 @@ async function getJson<T>(suffix: string, params?: Params): Promise<Result<T>> {
   }
 }
 
-async function sendJson<T>(
+export async function sendJson<T>(
   suffix: string,
   method: 'POST' | 'PATCH',
   body?: unknown,

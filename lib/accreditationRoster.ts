@@ -85,6 +85,7 @@ export type Person = {
   documents: PersonDoc[]
   blocked: boolean
   notes: string | null
+  approval: Approval
   /** Solo en el detalle de la empresa y en el control. */
   files?: Attachment[]
 }
@@ -100,6 +101,7 @@ export type Vehicle = {
   day_phases: DayPhases
   blocked: boolean
   notes: string | null
+  approval: Approval
   files?: Attachment[]
 }
 
@@ -126,6 +128,7 @@ export type Contractor = {
   people?: Person[]
   vehicles?: Vehicle[]
   files?: Attachment[]
+  ai_loads?: AiLoad[]
 }
 
 export type ContractorInput = Partial<
@@ -144,8 +147,8 @@ export type ContractorInput = Partial<
     | 'day_phases'
   >
 >
-export type PersonInput = Partial<Omit<Person, 'id' | 'contractor_id' | 'files' | 'documents'>>
-export type VehicleInput = Partial<Omit<Vehicle, 'id' | 'contractor_id' | 'insurance_doc' | 'files'>> & {
+export type PersonInput = Partial<Omit<Person, 'id' | 'contractor_id' | 'files' | 'documents' | 'approval'>>
+export type VehicleInput = Partial<Omit<Vehicle, 'id' | 'contractor_id' | 'insurance_doc' | 'files' | 'approval'>> & {
   insurance_doc?: DocPatch
 }
 export type DocPatch = { note?: string | null; expires_on?: string | null; remove_file?: boolean }
@@ -153,6 +156,46 @@ export type DocPatch = { note?: string | null; expires_on?: string | null; remov
 export type RosterTotals = { contractors: number; complete: number; people: number; vehicles: number }
 
 export type BulkResult = { added: { people: number; vehicles: number }; skipped: string[] }
+
+/** Lo cargado con AI lo aprueba Nubapay; null = cargado a mano, no lo necesita. */
+export type Approval = 'pending' | 'approved' | 'rejected' | null
+export type AiLoad = {
+  id: string
+  status: 'pending' | 'approved' | 'rejected'
+  file_name: string | null
+  review_note: string | null
+  pending_people: number
+  rejected_people: number
+  pending_vehicles: number
+  rejected_vehicles: number
+}
+
+/** Lo que la AI leyó de un documento o planilla, para revisar antes de agregar nada. */
+export type DocumentReading = {
+  /** Borrador en el servidor: se confirma con `confirmLoad`. */
+  load_id: string
+  document_type: 'art' | 'ap' | 'life_insurance' | 'vehicle_insurance' | 'other'
+  insurer: string | null
+  policy_number: string | null
+  holder: string | null
+  valid_from: string | null
+  valid_to: string | null
+  /** Cuántas personas dice cubrir el documento, si lo informa. */
+  declared_count: number | null
+  /** `existing_in`: empresa del evento donde ya está cargado ese DNI o patente. */
+  people: {
+    full_name: string
+    dni: string
+    role: string | null
+    insurance_type: 'ART' | 'AP' | null
+    insurer: string | null
+    existing_in: string | null
+  }[]
+  vehicles: { plate: string; brand_model: string | null; color: string | null; insurer: string | null; existing_in: string | null }[]
+}
+
+/** Un archivo que ya se subió como documento de la empresa o como adjunto. */
+export type UploadedAs = { docKey: string } | { attachmentId: string }
 
 export type Verdict = 'allowed' | 'warning' | 'denied'
 export type Issue = { level: 'block' | 'warning'; text: string }
@@ -218,6 +261,31 @@ function upload(file: File, extra?: Record<string, string>): RequestInit {
   return { method: 'POST', headers: { Authorization: `Bearer ${getAuthToken() ?? ''}` }, body: fd }
 }
 
+const READ_ERROR = 'No se pudo leer el documento. Probá de nuevo'
+const POLL_MS = 2000
+/** Un poco más de lo que el servidor tarda en dar por perdida una lectura. */
+const READ_LIMIT_MS = 9 * 60_000
+
+type ReadingState = { state: 'reading' } | { state: 'error'; error: string } | ({ state: 'ready' } & DocumentReading)
+
+/** El servidor lee en segundo plano: se consulta hasta que termina. Un corte de red corto no la interrumpe. */
+async function waitForReading(url: string): Promise<Result<DocumentReading>> {
+  const limit = Date.now() + READ_LIMIT_MS
+  let failures = 0
+  while (Date.now() < limit) {
+    await new Promise(resolve => setTimeout(resolve, POLL_MS))
+    const r = await request<ReadingState>(url, json('GET'), READ_ERROR)
+    if (!r.ok) {
+      if (++failures >= 5) return r
+      continue
+    }
+    failures = 0
+    if (r.data.state === 'error') return { ok: false, error: r.data.error }
+    if (r.data.state === 'ready') return { ok: true, data: r.data }
+  }
+  return { ok: false, error: READ_ERROR }
+}
+
 export function rosterApi(eventId: string) {
   const p = accreditationRosterPaths(eventId)
   const pickContractor = (r: Result<{ contractor: Contractor }>): Result<Contractor> =>
@@ -239,6 +307,19 @@ export function rosterApi(eventId: string) {
       pickContractor(await request(p.documentFile(cid, key), upload(file), 'No se pudo subir el archivo')),
     docUrl: (cid: string, key: string) =>
       request<{ url: string; file_name: string | null }>(p.documentFile(cid, key), json('GET'), 'No se pudo abrir el archivo'),
+    /** Lee con AI el personal y los vehículos de un archivo; no agrega nada. `stored`: ya se subió ahí. */
+    readPeople: async (cid: string, file: File, stored: UploadedAs | null): Promise<Result<DocumentReading>> => {
+      const started = await request<{ load_id: string }>(
+        p.readPeople(cid),
+        upload(file, stored ? ('docKey' in stored ? { doc_key: stored.docKey } : { attachment_id: stored.attachmentId }) : undefined),
+        READ_ERROR,
+      )
+      if (!started.ok) return started
+      return waitForReading(p.aiReading(started.data.load_id))
+    },
+    /** Agrega lo leído, pendiente de aprobación. Vacío: solo manda a aprobar el vencimiento. */
+    confirmLoad: (lid: string, input: { people: PersonInput[]; vehicles: VehicleInput[] }) =>
+      request<{ contractor: Contractor } & BulkResult>(p.confirmLoad(lid), json('POST', input), 'No se pudieron agregar los datos'),
     addPerson: (cid: string, input: PersonInput) =>
       request<{ person: Person }>(p.people(cid), json('POST', input), 'No se pudo agregar la persona'),
     updatePerson: (pid: string, input: PersonInput) =>
