@@ -11,11 +11,26 @@ import { cn } from '@/lib/utils'
 
 import { TicketCard } from './TicketCard'
 
-export type TicketFormState = { name: string; description: string; price: string; stock: string; icon: string }
+export type TicketFormState = { name: string; description: string; price: string; stock: string; spaces: string; icon: string }
 
-export const EMPTY_TICKET_FORM: TicketFormState = { name: '', description: '', price: '', stock: '', icon: DEFAULT_PARKING_ICON }
+export const EMPTY_TICKET_FORM: TicketFormState = { name: '', description: '', price: '', stock: '', spaces: '', icon: DEFAULT_PARKING_ICON }
 
-export type TicketPayload = { name: string; description: string; price: number; stock: number | null; icon?: string }
+export type TicketPayload = { name: string; description: string; price: number; stock: number | null; spaces?: number; icon?: string }
+
+const MAX_SPACES = 100
+
+/** Qué implica el valor cargado, en palabras. */
+function spacesHint(form: TicketFormState): string {
+  const spaces = form.spaces.trim() === '' ? 1 : Number(form.spaces)
+  if (!Number.isInteger(spaces) || spaces < 0) return 'Cuántos lugares ocupa cada uno. Vacío = 1.'
+  if (spaces === 0) return 'No ocupa lugar: se vende sin descontar del cupo.'
+  const stock = Number(form.stock)
+  if (spaces === 1 || form.stock.trim() === '' || !Number.isInteger(stock)) {
+    return spaces === 1 ? 'Cuántos lugares ocupa cada uno. Vacío = 1.' : `Cada venta ocupa ${spaces} lugares.`
+  }
+  const fit = Math.floor(stock / spaces)
+  return `Cada venta ocupa ${spaces} lugares: ${fit === 1 ? 'entra 1' : `entran ${fit}`} en ${stock}.`
+}
 
 const labelClass = 'text-[12px] font-medium text-gray-700'
 
@@ -43,7 +58,14 @@ export function parseTicketForm(
     return { ok: false, error: 'El stock debe ser un número entero (o dejalo vacío para no limitarlo)' }
   }
   const payload: TicketPayload = { name, description: form.description.trim(), price, stock }
-  if (kind === 'parking') payload.icon = form.icon || DEFAULT_PARKING_ICON
+  if (kind === 'parking') {
+    payload.icon = form.icon || DEFAULT_PARKING_ICON
+    // Espacios opcional: vacío = 1.
+    payload.spaces = form.spaces.trim() === '' ? 1 : Number(form.spaces)
+    if (!Number.isInteger(payload.spaces) || payload.spaces < 0 || payload.spaces > MAX_SPACES) {
+      return { ok: false, error: `Los espacios por vehículo van de 0 a ${MAX_SPACES}, sin decimales` }
+    }
+  }
   return { ok: true, payload }
 }
 
@@ -106,6 +128,7 @@ export function TicketFormModal({
     description: form.description,
     price: Number.isFinite(previewPrice) ? previewPrice : 0,
     stock: previewStock != null && Number.isFinite(previewStock) ? previewStock : null,
+    spaces: form.spaces.trim() === '' || !Number.isInteger(Number(form.spaces)) ? 1 : Math.max(Number(form.spaces), 0),
     sold: editing?.sold ?? 0,
     reserved: editing?.reserved,
     is_active: editing?.is_active ?? true,
@@ -230,11 +253,33 @@ export function TicketFormModal({
                   </label>
                   <p className="text-[11.5px] text-gray-400">
                     {takenNow > 0
-                      ? `Ya hay ${takenNow} vendidas o reservadas: ${isParking ? 'los lugares' : 'el cupo'} no pueden ser menos.`
+                      ? `Ya hay ${takenNow} vendidas o reservadas: ${isParking ? 'tienen que entrar en los lugares' : 'el cupo no puede ser menor'}.`
                       : `Dejalo vacío si no hay límite${perEvent ? '. Se cuenta en cada evento por separado.' : '.'}`}
                   </p>
                 </div>
               </div>
+
+              {isParking && (
+                <div className="flex flex-col gap-1.5">
+                  <label className="flex flex-col gap-1.5">
+                    <span className={labelClass}>
+                      Espacios por vehículo <span className="font-normal text-gray-400">· opcional</span>
+                    </span>
+                    <input
+                      className={`${inputClass} tabular-nums`}
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={MAX_SPACES}
+                      step={1}
+                      value={form.spaces}
+                      placeholder="1"
+                      onChange={e => setForm(f => ({ ...f, spaces: e.target.value }))}
+                    />
+                  </label>
+                  <p className="text-[11.5px] text-gray-400">{spacesHint(form)}</p>
+                </div>
+              )}
 
               <label className="flex flex-col gap-1.5">
                 <span className={labelClass}>

@@ -475,7 +475,7 @@ const ALL_DOC_ARTICLES: DocArticle[] = [
       },
       {
         title: 'Creá un tipo de vehículo',
-        body: 'Tocá “Nuevo vehículo”, elegí el ícono y cargá nombre, precio y lugares. Si dejás los lugares vacíos, se vende sin límite.',
+        body: 'Tocá “Nuevo vehículo”, elegí el ícono y cargá nombre, precio y lugares. Si dejás los lugares vacíos, se vende sin límite. En “Espacios por vehículo” podés definir cuántos lugares ocupa cada uno (por ejemplo, 2 para un camión o 0 si no ocupa).',
         image: img.parking,
         spot: at(1362, 300),
       },
@@ -493,7 +493,7 @@ const ALL_DOC_ARTICLES: DocArticle[] = [
       },
     ],
     notes: [
-      'Cada vehículo reserva un solo lugar. Al comprar se pide la patente, que no se puede repetir.',
+      'Cada vehículo se reserva una sola vez. Al comprar se pide la patente, que no se puede repetir.',
       'Si un tipo no tiene límite de lugares, el panel te avisa para que lo definas y no vendas de más.',
     ],
     related: ['parking-reservas', 'parking-configuracion', 'escaner'],

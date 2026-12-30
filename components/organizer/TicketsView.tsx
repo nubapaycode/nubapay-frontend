@@ -217,22 +217,25 @@ function TicketsSkeleton({ label, variant }: { label: string; variant: 'tickets'
 /** Ocupación del estacionamiento: lo primero que se mira en Parking. */
 function ParkingOccupancy({
   sold,
+  occupied,
   capacity,
   revenue,
   redeemed,
 }: {
   sold: number
+  /** Lugares que ocupan los vehículos vendidos. */
+  occupied: number
   capacity: number | null
   revenue: number
   redeemed: number
 }) {
-  const pct = capacity ? Math.min((sold / capacity) * 100, 100) : 0
-  const full = capacity != null && sold >= capacity
+  const pct = capacity ? Math.min((occupied / capacity) * 100, 100) : 0
+  const full = capacity != null && occupied >= capacity
   return (
     <section aria-label="Ocupación del estacionamiento" className="nb-rise mb-4 rounded-2xl border border-line bg-white p-5 shadow-card">
-      <p className="text-[12px] font-medium text-gray-500">Lugares vendidos</p>
+      <p className="text-[12px] font-medium text-gray-500">{occupied === sold ? 'Lugares vendidos' : 'Lugares ocupados'}</p>
       <p className="mt-1 text-[28px] font-medium leading-none tracking-tight tabular-nums text-gray-900">
-        {formatCount(sold)}
+        {formatCount(occupied)}
         {capacity != null ? (
           <span className="text-[16px] font-medium text-gray-400"> de {formatCount(capacity)}</span>
         ) : (
@@ -243,7 +246,7 @@ function ParkingOccupancy({
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-gray-100">
           <div
             className={cn('nb-grow h-full rounded-full', full ? 'bg-red-500' : pct >= 85 ? 'bg-amber-400' : 'bg-gray-900')}
-            style={{ width: `${Math.max(pct, sold ? 2 : 0)}%` }}
+            style={{ width: `${Math.max(pct, occupied ? 2 : 0)}%` }}
           />
         </div>
       )}
@@ -261,7 +264,7 @@ function ParkingOccupancy({
         </div>
         {capacity != null && (
           <div>
-            <span className="block text-[16px] font-medium tabular-nums text-gray-900">{formatCount(Math.max(capacity - sold, 0))}</span>
+            <span className="block text-[16px] font-medium tabular-nums text-gray-900">{formatCount(Math.max(capacity - occupied, 0))}</span>
             libres
           </div>
         )}
@@ -395,6 +398,7 @@ export function TicketsView({
       description: t.description,
       price: String(t.price),
       stock: t.stock == null ? '' : String(t.stock),
+      spaces: (t.spaces ?? 1) === 1 ? '' : String(t.spaces),
       icon: t.icon ?? EMPTY_TICKET_FORM.icon,
     })
     setFormOpen(true)
@@ -421,7 +425,7 @@ export function TicketsView({
       stock: t.stock,
       is_active: false,
       kind,
-      ...(isParking ? { icon: t.icon ?? EMPTY_TICKET_FORM.icon } : {}),
+      ...(isParking ? { icon: t.icon ?? EMPTY_TICKET_FORM.icon, spaces: t.spaces ?? 1 } : {}),
     })
     if (!res.ok) setError(res.error)
     else setTickets(list => [...list, res.ticket])
@@ -480,9 +484,12 @@ export function TicketsView({
     const sold = all.reduce((a, t) => a + t.sold, 0)
     const revenue = all.reduce((a, t) => a + (t.revenue ?? 0), 0)
     const redeemed = all.reduce((a, t) => a + (t.redeemed ?? 0), 0)
-    const limited = all.length > 0 && all.every(t => t.stock != null)
-    const capacity = limited ? all.reduce((a, t) => a + (t.stock ?? 0), 0) : null
-    return { sold, revenue, redeemed, capacity }
+    // Lugares ocupados: un vehículo puede ocupar más de uno, o ninguno (ese no necesita cupo).
+    const occupied = all.reduce((a, t) => a + t.sold * (t.spaces ?? 1), 0)
+    const counted = all.filter(t => t.spaces !== 0)
+    const limited = counted.length > 0 && counted.every(t => t.stock != null)
+    const capacity = limited ? counted.reduce((a, t) => a + (t.stock ?? 0), 0) : null
+    return { sold, occupied, revenue, redeemed, capacity }
   }, [tickets, inheritedTickets])
 
   /** En un evento de un estacionamiento no se crean tipos de vehículo propios. */
@@ -500,7 +507,7 @@ export function TicketsView({
     lastStep: isParking ? 'Reservá y pagá online' : 'Comprá y pagá online',
     coverUrl,
   }
-  const unlimitedParking = isParking ? tickets.filter(t => t.stock == null && t.is_active) : []
+  const unlimitedParking = isParking ? tickets.filter(t => t.stock == null && t.spaces !== 0 && t.is_active) : []
 
   const renderUnlimitedNotice = () =>
     unlimitedParking.length > 0 && !unlimitedHidden && (
@@ -851,14 +858,14 @@ export function TicketsView({
             </div>
           )}
           {tickets.length + inheritedTickets.length > 0 && (
-            <ParkingOccupancy sold={totals.sold} capacity={totals.capacity} revenue={totals.revenue} redeemed={totals.redeemed} />
+            <ParkingOccupancy sold={totals.sold} occupied={totals.occupied} capacity={totals.capacity} revenue={totals.revenue} redeemed={totals.redeemed} />
           )}
           {renderUnlimitedNotice()}
           {renderList()}
           {renderInherited()}
           <p className="mt-4 flex items-start gap-2 px-1 text-[12px] text-gray-500">
             <Info size={14} strokeWidth={1.75} className="mt-px shrink-0 text-gray-400" aria-hidden />
-            Cada vehículo puede reservar un solo lugar. Al comprar se pide la patente, que no se puede repetir.
+            Cada vehículo se reserva una sola vez. Al comprar se pide la patente, que no se puede repetir.
           </p>
         </div>
       ) : isParking ? (
@@ -873,7 +880,7 @@ export function TicketsView({
             )}
 
             {!isAccount && tickets.length + inheritedTickets.length > 0 && (
-              <ParkingOccupancy sold={totals.sold} capacity={totals.capacity} revenue={totals.revenue} redeemed={totals.redeemed} />
+              <ParkingOccupancy sold={totals.sold} occupied={totals.occupied} capacity={totals.capacity} revenue={totals.revenue} redeemed={totals.redeemed} />
             )}
 
             {renderUnlimitedNotice()}
@@ -883,7 +890,7 @@ export function TicketsView({
 
             <p className="mt-4 flex items-start gap-2 px-1 text-[12px] text-gray-500">
               <Info size={14} strokeWidth={1.75} className="mt-px shrink-0 text-gray-400" aria-hidden />
-              Cada vehículo puede reservar un solo lugar. Al comprar se pide la patente, que no se puede repetir.
+              Cada vehículo se reserva una sola vez. Al comprar se pide la patente, que no se puede repetir.
             </p>
           </div>
 

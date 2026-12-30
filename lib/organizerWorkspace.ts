@@ -159,6 +159,8 @@ export type WorkspaceTicket = {
   currency: string
   /** Stock máximo; `null` = sin límite. */
   stock: number | null
+  /** Parking: lugares del cupo que ocupa cada vehículo (0 = ninguno). Ausente en respuestas viejas: 1. */
+  spaces?: number
   /** Unidades vendidas o reservadas (pedidos no cancelados ni fallidos). */
   /** Unidades ya pagadas. */
   sold: number
@@ -1227,6 +1229,7 @@ export async function createTicket(
     price: number
     description?: string
     stock?: number | null
+    spaces?: number
     is_active?: boolean
     kind?: TicketKind
     icon?: string | null
@@ -1250,6 +1253,7 @@ export async function patchTicket(
     price: number
     description: string
     stock: number | null
+    spaces: number
     is_active: boolean
     icon: string | null
   }>,

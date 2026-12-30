@@ -288,7 +288,7 @@ describe('TicketsView · parking', () => {
     expect(screen.queryByText(/no tiene límite de lugares/)).not.toBeInTheDocument()
     second.unmount()
     render(<TicketsView eventId={eventId} kind="parking" />)
-    await screen.findByText(/Cada vehículo puede reservar un solo lugar/)
+    await screen.findByText(/Cada vehículo se reserva una sola vez/)
     expect(screen.queryByText(/no tiene límite de lugares/)).not.toBeInTheDocument()
     window.localStorage.removeItem('nubapay_hide_unlimited_parking')
   })
@@ -296,7 +296,7 @@ describe('TicketsView · parking', () => {
   it('explica la regla de un lugar por vehículo', async () => {
     ;(fetchTickets as jest.Mock).mockResolvedValue({ ok: true, tickets: [auto] })
     render(<TicketsView eventId={eventId} kind="parking" />)
-    expect(await screen.findByText(/Cada vehículo puede reservar un solo lugar/)).toBeInTheDocument()
+    expect(await screen.findByText(/Cada vehículo se reserva una sola vez/)).toBeInTheDocument()
   })
 
   it('Reservas lista patente, DNI y si ingresó', async () => {
@@ -372,6 +372,7 @@ describe('TicketsView · parking', () => {
         description: '',
         price: 1500,
         stock: null,
+        spaces: 1,
         icon: 'motorcycle',
         kind: 'parking',
       }),
@@ -395,5 +396,40 @@ describe('TicketsView · parking', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Opciones de Auto' }))
     await userEvent.click(screen.getByRole('menuitem', { name: 'Bajar' }))
     await waitFor(() => expect(reorderTickets).toHaveBeenCalledWith(eventId, ['pk-2', 'pk-1'], 'parking'))
+  })
+})
+
+describe('Espacios por vehículo', () => {
+  const truck = { ...general, id: 'pk-1', kind: 'parking' as const, name: 'Camión', stock: 20, spaces: 2, sold: 3, reserved: 3 }
+  const bike = { ...truck, id: 'pk-2', name: 'Moto', stock: null, spaces: 0, sold: 5, reserved: 5 }
+
+  it('la ocupación cuenta los lugares que ocupa cada vehículo', async () => {
+    ;(fetchTickets as jest.Mock).mockResolvedValue({ ok: true, tickets: [truck, bike] })
+    render(<TicketsView eventId={eventId} kind="parking" />)
+    const box = await screen.findByLabelText('Ocupación del estacionamiento')
+    expect(box).toHaveTextContent('Lugares ocupados6 de 20')
+    expect(box).toHaveTextContent('14libres')
+    expect(screen.getByText(/Ocupa 2 lugares/)).toBeInTheDocument()
+    expect(screen.getByText(/No ocupa lugar/)).toBeInTheDocument()
+    expect(screen.queryByText(/no tiene límite de lugares/)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['3', 3],
+    ['0', 0],
+    ['', 1],
+  ])('guarda %p como %p', async (typed, saved) => {
+    ;(fetchTickets as jest.Mock).mockResolvedValue({ ok: true, tickets: [truck] })
+    ;(patchTicket as jest.Mock).mockResolvedValue({ ok: true, ticket: truck })
+    const user = userEvent.setup()
+    render(<TicketsView eventId={eventId} kind="parking" />)
+    await user.click(await screen.findByRole('button', { name: /^Camión/ }))
+    const input = screen.getByLabelText(/Espacios por vehículo/)
+    expect(input).toHaveValue(2)
+    expect(screen.getByText('Cada venta ocupa 2 lugares: entran 10 en 20.')).toBeInTheDocument()
+    await user.clear(input)
+    if (typed) await user.type(input, typed)
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(patchTicket).toHaveBeenCalledWith(eventId, 'pk-1', expect.objectContaining({ spaces: saved, stock: 20 })))
   })
 })

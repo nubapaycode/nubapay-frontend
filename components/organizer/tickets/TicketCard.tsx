@@ -13,16 +13,29 @@ import type { WorkspaceTicket } from '@/lib/organizerWorkspace'
 const LOW_STOCK_PCT = 85
 
 export type TicketLike = Pick<WorkspaceTicket, 'name' | 'description' | 'price' | 'stock' | 'sold' | 'is_active'> &
-  Partial<Pick<WorkspaceTicket, 'id' | 'kind' | 'icon' | 'currency' | 'revenue' | 'redeemed' | 'reserved'>>
+  Partial<Pick<WorkspaceTicket, 'id' | 'kind' | 'icon' | 'currency' | 'revenue' | 'redeemed' | 'reserved' | 'spaces'>>
 
 export function ticketAvailability(t: TicketLike) {
   // El cupo lo ocupan también las reservas con pago en curso; "vendidos" cuenta solo lo pagado.
   const taken = t.reserved ?? t.sold
-  const soldOut = t.stock != null && taken >= t.stock
-  const pct = t.stock ? Math.min((taken / t.stock) * 100, 100) : 0
-  const remaining = t.stock != null ? Math.max(t.stock - taken, 0) : null
-  const low = !soldOut && t.stock != null && pct >= LOW_STOCK_PCT
-  return { soldOut, pct, remaining, low }
+  const limit = ticketLimit(t)
+  const soldOut = limit != null && taken >= limit
+  const pct = limit ? Math.min((taken / limit) * 100, 100) : 0
+  const remaining = limit != null ? Math.max(limit - taken, 0) : null
+  const low = !soldOut && limit != null && pct >= LOW_STOCK_PCT
+  return { soldOut, pct, remaining, low, limit }
+}
+
+/** Unidades que entran en el cupo: en parking cada vehículo puede ocupar más de un lugar, o ninguno. `null` = sin tope. */
+export function ticketLimit(t: Pick<TicketLike, 'stock' | 'spaces'>): number | null {
+  const spaces = t.spaces ?? 1
+  return t.stock == null || spaces === 0 ? null : Math.floor(t.stock / spaces)
+}
+
+/** `Ocupa 2 lugares`; `null` si ocupa uno, como siempre. */
+export function spacesLabel(t: Pick<TicketLike, 'spaces'>): string | null {
+  const spaces = t.spaces ?? 1
+  return spaces === 1 ? null : spaces === 0 ? 'No ocupa lugar' : `Ocupa ${spaces} lugares`
 }
 
 export function StatusPill({ t }: { t: TicketLike }) {
@@ -142,7 +155,8 @@ export function TicketCard({
   dragging?: boolean
   dragHandleProps?: React.HTMLAttributes<HTMLSpanElement>
 }) {
-  const { soldOut, pct, low } = ticketAvailability(t)
+  const { soldOut, pct, low, limit } = ticketAvailability(t)
+  const spaces = spacesLabel(t)
   const isParking = t.kind === 'parking'
   const name = t.name.trim() || (isParking ? 'Tipo de vehículo' : 'Nombre del ticket')
   const attendancePct = t.sold ? Math.round(((t.redeemed ?? 0) / t.sold) * 100) : 0
@@ -192,6 +206,7 @@ export function TicketCard({
                 <StatusPill t={t} />
               )}
             </div>
+            {spaces && <p className="mt-0.5 text-[12px] text-gray-500">{spaces}</p>}
             {t.description && <p className="mt-0.5 line-clamp-2 text-[12px] text-gray-500">{t.description}</p>}
           </div>
           {actions && (
@@ -221,22 +236,22 @@ export function TicketCard({
         <div className="mt-auto pl-1">
           <div className="mb-1.5 flex items-baseline justify-between gap-2 text-[12px]">
             <span className={cn('tabular-nums', soldOut ? 'font-medium text-red-600' : 'text-gray-500')}>
-              {t.stock == null ? (
+              {limit == null ? (
                 <>
                   <span className="font-medium text-gray-900">{formatCount(t.sold)}</span> vendidos · sin límite
                 </>
               ) : soldOut ? (
-                `Agotado · ${formatCount(t.reserved ?? t.sold)}/${formatCount(t.stock)}`
+                `Agotado · ${formatCount(t.reserved ?? t.sold)}/${formatCount(limit)}`
               ) : (
                 <>
-                  <span className="font-medium text-gray-900">{formatCount(t.sold)}</span> de {formatCount(t.stock)} vendidos
+                  <span className="font-medium text-gray-900">{formatCount(t.sold)}</span> de {formatCount(limit)} vendidos
                 </>
               )}
             </span>
-            {t.stock != null && <span className="text-[11px] tabular-nums text-gray-400">{Math.round(pct)}%</span>}
+            {limit != null && <span className="text-[11px] tabular-nums text-gray-400">{Math.round(pct)}%</span>}
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-gray-100">
-            {t.stock != null && (
+            {limit != null && (
               <div
                 className={cn('nb-grow h-full rounded-full', soldOut ? 'bg-red-500' : low ? 'bg-amber-400' : 'bg-gray-900')}
                 style={{ width: `${Math.max(pct, t.sold ? 2 : 0)}%` }}

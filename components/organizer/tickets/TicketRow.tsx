@@ -4,7 +4,7 @@ import { GripVertical } from 'lucide-react'
 
 import { Money, formatCount } from '@/components/organizer/dashboard/AnimatedNumber'
 import { ToggleSwitch } from '@/components/organizer/BlocksView'
-import { CardMenu, StatusPill, ticketAvailability, type TicketLike } from '@/components/organizer/tickets/TicketCard'
+import { CardMenu, StatusPill, spacesLabel, ticketAvailability, type TicketLike } from '@/components/organizer/tickets/TicketCard'
 import { ParkingIcon } from '@/lib/parkingIcons'
 import { cn } from '@/lib/utils'
 
@@ -55,7 +55,8 @@ export function TicketRow({
   dragging?: boolean
   dragHandleProps?: React.HTMLAttributes<HTMLSpanElement>
 }) {
-  const { soldOut, pct, low } = ticketAvailability(t)
+  const { soldOut, pct, low, limit } = ticketAvailability(t)
+  const spaces = spacesLabel(t)
   const isAccount = variant === 'account'
   // "En venta" ya lo dice el switch: el badge solo aparece cuando hay algo para avisar.
   const showPill = !isAccount && t.is_active && (soldOut || low)
@@ -98,7 +99,9 @@ export function TicketRow({
             <span className={cn('truncate text-[13px] font-medium', t.is_active ? 'text-gray-900' : 'text-gray-500')}>{t.name}</span>
             {showPill && <StatusPill t={t} />}
           </span>
-          {t.description && <span className="block truncate text-[11.5px] text-gray-400">{t.description}</span>}
+          {(spaces || t.description) && (
+            <span className="block truncate text-[11.5px] text-gray-400">{[spaces, t.description].filter(Boolean).join(' · ')}</span>
+          )}
         </span>
       </button>
 
@@ -118,7 +121,7 @@ export function TicketRow({
           <>
             <p className={cn('text-[12px] tabular-nums', soldOut ? 'font-medium text-red-600' : 'text-gray-500')}>
               <span className={cn('font-medium', soldOut ? 'text-red-600' : 'text-gray-900')}>{formatCount(t.sold)}</span>
-              {t.stock == null ? ' · sin límite' : ` de ${formatCount(t.stock)}`}
+              {limit == null ? ' · sin límite' : ` de ${formatCount(limit)}`}
               {t.sold > 0 && (
                 <span className="text-gray-400">
                   {' · '}
@@ -127,7 +130,7 @@ export function TicketRow({
               )}
             </p>
             <div className="mt-1.5 h-1 max-w-[180px] overflow-hidden rounded-full bg-gray-100">
-              {t.stock != null && (
+              {limit != null && (
                 <div
                   className={cn('h-full rounded-full', soldOut ? 'bg-red-500' : low ? 'bg-amber-400' : 'bg-gray-900')}
                   style={{ width: `${Math.max(pct, t.sold ? 2 : 0)}%` }}
