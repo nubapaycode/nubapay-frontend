@@ -19,7 +19,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
 import { Btn, ErrorNote } from '@/components/accreditation/ui'
 import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeading'
@@ -33,14 +33,20 @@ import {
   openSignedFile,
   rosterApi,
   type AccessLogRow,
-  type CheckResponse,
   type CheckResult,
+  type LastAccess,
   type Verdict,
 } from '@/lib/accreditationRoster'
+import { MIN_QUERY, accessRosterFor, searchAccess, toResult } from '@/lib/accessRoster'
 import { cn } from '@/lib/utils'
 
 import { AttachmentList } from './Attachments'
+import { personDataText } from './PersonData'
 import { DayChips, DocStatePill } from './shared'
+
+/** Con varias puertas a la vez, la nómina se pone al día sola. */
+const REFRESH_MS = 10_000
+const MAX_SHOWN = 20
 
 const VERDICT: Record<Verdict, { label: string; band: string; badge: string; Icon: typeof CheckCircle2 }> = {
   allowed: {
@@ -86,45 +92,39 @@ function Plate({ plate, size = 'lg' }: { plate: string; size?: 'sm' | 'lg' }) {
 
 /**
  * Control de acceso en la puerta: se busca por DNI o patente (también por nombre) y se ve si la persona o el
- * vehículo está habilitado hoy, con sus datos, su empresa y la documentación. Se puede registrar el ingreso.
+ * vehículo está habilitado hoy. La nómina vive en memoria (`lib/accessRoster`): buscar no usa la red. Se ve con sus datos, su empresa y la documentación. Se puede registrar el ingreso.
  * La usan el dueño (panel de acreditaciones) y el equipo con permiso de escáner (workspace del evento).
  */
 export function AccessControlView({ eventId }: { eventId: string }) {
   const api = useMemo(() => rosterApi(eventId), [eventId])
+  const roster = accessRosterFor(eventId)
+  const { entries, lastAccess, today, ready, error } = useSyncExternalStore(roster.subscribe, roster.getState, roster.getState)
   const [q, setQ] = useState('')
-  const [data, setData] = useState<CheckResponse | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
   const [recent, setRecent] = useState<AccessLogRow[]>([])
   const inputRef = useRef<HTMLInputElement>(null)
-  const seq = useRef(0)
 
   const loadRecent = useCallback(async () => {
     const r = await api.recent()
     if (r.ok) setRecent(r.data.logs)
   }, [api])
 
-  const search = useCallback(
-    async (query: string) => {
-      const id = ++seq.current
-      setLoading(true)
-      const r = await api.check(query.trim())
-      if (id !== seq.current) return
-      setLoading(false)
-      if (r.ok) {
-        setData(r.data)
-        setError('')
-      } else setError(r.error)
-    },
-    [api],
-  )
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === 'visible') void roster.sync()
+    }
+    refresh()
+    const timer = setInterval(refresh, REFRESH_MS)
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('online', refresh)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('online', refresh)
+    }
+  }, [roster])
 
   useEffect(() => {
-    // Sin búsqueda: trae solo qué etapa es hoy, y los últimos registros.
     let cancelled = false
-    void api.check('').then(r => {
-      if (!cancelled && r.ok) setData(r.data)
-    })
     void api.recent().then(r => {
       if (!cancelled && r.ok) setRecent(r.data.logs)
     })
@@ -135,22 +135,24 @@ export function AccessControlView({ eventId }: { eventId: string }) {
     }
   }, [api])
 
-  useEffect(() => {
-    if (q.trim().length < 3) return
-    const t = setTimeout(() => void search(q), 300)
-    return () => clearTimeout(t)
-  }, [q, search])
-
   const reset = () => {
     setQ('')
     inputRef.current?.focus()
   }
 
   const query = q.trim()
-  const active = query.length >= 3
-  const results = active ? (data?.results ?? []) : []
-  const exact = results.filter(r => r.exact)
-  const shown = exact.length > 0 ? exact : results
+  const active = query.replace(/[^\p{L}\p{N}]/gu, '').length >= MIN_QUERY
+  const found = useMemo(() => searchAccess(entries, q), [entries, q])
+  const shown = found.slice(0, MAX_SHOWN)
+  const missing = active && ready && found.length === 0
+
+  // Quizás lo acaban de cargar: se fija ya, sin esperar a la próxima actualización.
+  useEffect(() => {
+    if (!missing) return
+    const t = setTimeout(() => void roster.sync(), 300)
+    return () => clearTimeout(t)
+  }, [missing, query, roster])
+
   const allowedCount = recent.filter(l => l.decision === 'allowed').length
 
   return (
@@ -159,10 +161,10 @@ export function AccessControlView({ eventId }: { eventId: string }) {
         title="Control de acceso"
         inline
         actions={
-          data?.today ? (
+          today ? (
             <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 text-[12.5px] font-medium text-gray-700">
               <CalendarDays size={14} strokeWidth={1.75} className="text-gray-400" aria-hidden />
-              <span>Hoy, {formatDay(data.today)}</span>
+              <span>Hoy, {formatDay(today)}</span>
             </span>
           ) : undefined
         }
@@ -173,7 +175,6 @@ export function AccessControlView({ eventId }: { eventId: string }) {
         role="search"
         onSubmit={e => {
           e.preventDefault()
-          if (active) void search(q)
           // En el celular, baja el teclado para ver el resultado.
           if (window.matchMedia?.('(pointer: coarse)').matches) inputRef.current?.blur()
         }}
@@ -185,8 +186,8 @@ export function AccessControlView({ eventId }: { eventId: string }) {
             ref={inputRef}
             value={q}
             onChange={e => setQ(e.target.value)}
-            placeholder="DNI o patente"
-            aria-label="DNI o patente"
+            placeholder="DNI, patente o nombre"
+            aria-label="DNI, patente o nombre"
             autoComplete="off"
             autoCapitalize="characters"
             enterKeyHint="search"
@@ -197,7 +198,7 @@ export function AccessControlView({ eventId }: { eventId: string }) {
           />
           {q && (
             <div className="absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1">
-              {loading && <Loader2 size={16} className="animate-spin text-gray-400" aria-label="Buscando" />}
+              {active && !ready && !error && <Loader2 size={16} className="animate-spin text-gray-400" aria-label="Cargando la nómina" />}
               <button
                 type="button"
                 aria-label="Borrar la búsqueda"
@@ -212,12 +213,12 @@ export function AccessControlView({ eventId }: { eventId: string }) {
         {q && !active && <p className="mt-2 px-1 text-[12.5px] text-gray-500">Escribí al menos 3 caracteres.</p>}
         {active && shown.length > 1 && (
           <p className="mt-2 px-1 text-[12.5px] text-gray-500" aria-live="polite">
-            {shown.length} coincidencias<span className="sm:hidden">. Tocá una para ver sus datos.</span>
+            {found.length} coincidencias{found.length > MAX_SHOWN && `, se ven las primeras ${MAX_SHOWN}`}<span className="sm:hidden">. Tocá una para ver sus datos.</span>
           </p>
         )}
       </form>
 
-      <ErrorNote>{error}</ErrorNote>
+      <ErrorNote>{error && (ready ? `${error} Se busca en la última nómina que se bajó.` : error)}</ErrorNote>
 
       {!active ? (
         !q && (
@@ -231,7 +232,8 @@ export function AccessControlView({ eventId }: { eventId: string }) {
             </div>
           </div>
         )
-      ) : loading && !data?.results.length ? (
+      ) : shown.length === 0 && !ready ? (
+        error ? null : (
         <SkeletonRegion label="Buscando" className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
           <Skeleton className="h-[68px] w-full rounded-none" />
           <div className="p-5">
@@ -245,7 +247,8 @@ export function AccessControlView({ eventId }: { eventId: string }) {
             <Skeleton className="mt-5 h-12 w-full rounded-xl" />
           </div>
         </SkeletonRegion>
-      ) : shown.length === 0 && !loading ? (
+        )
+      ) : missing ? (
         <div className="flex items-center gap-4 rounded-2xl border border-red-200 bg-red-50 p-5 text-red-800">
           <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600">
             <ShieldAlert size={22} aria-hidden />
@@ -257,15 +260,15 @@ export function AccessControlView({ eventId }: { eventId: string }) {
         </div>
       ) : (
         <div className="space-y-3">
-          {shown.map(r => (
+          {shown.map(x => (
             <ResultCard
-              key={r.type === 'person' ? r.person.id : r.vehicle.id}
-              result={r}
+              key={x.id}
+              result={toResult(x, lastAccess)}
               collapsible={shown.length > 1}
-              today={data?.today}
-              onLogged={async () => {
-                await search(q)
-                await loadRecent()
+              today={today}
+              onLogged={last => {
+                roster.logged(x.id, last)
+                void loadRecent()
               }}
               api={api}
             />
@@ -333,7 +336,7 @@ function ResultCard({
   /** Hay varios resultados: en el celular cada uno arranca plegado. */
   collapsible: boolean
   today?: string
-  onLogged: () => Promise<void>
+  onLogged: (last: LastAccess) => void
   api: ReturnType<typeof rosterApi>
 }) {
   const [busy, setBusy] = useState<'allowed' | 'denied' | null>(null)
@@ -362,7 +365,7 @@ function ResultCard({
       decision,
     })
     setBusy(null)
-    if (res.ok) await onLogged()
+    if (res.ok) onLogged(res.data.last_access)
     else setError(res.error)
   }
 
@@ -515,6 +518,12 @@ function ResultCard({
               <DayChips value={r.type === 'person' ? r.person.day_phases : r.vehicle.day_phases} size="lg" today={today} />
             </dd>
           </div>
+          {r.type === 'person' && personDataText(r.person, true) && (
+            <div className="min-w-0">
+              <dt className="text-[11.5px] text-gray-400">Datos personales</dt>
+              <dd className="mt-0.5 break-words text-[14px] font-medium text-gray-900">{personDataText(r.person, true)}</dd>
+            </div>
+          )}
           {(c.manager_name || c.manager_phone) && (
             <div className="min-w-0">
               <dt className="text-[11.5px] text-gray-400">Responsable de la empresa</dt>

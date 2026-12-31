@@ -54,6 +54,8 @@ import { cn } from '@/lib/utils'
 
 import { AttachmentsEditor } from './Attachments'
 import { READ_ACCEPT, countText, usePeopleFromDocument } from './PeopleFromDocument'
+import { PersonDataFields, PersonDataLine, personDataForm, type PersonDataForm } from './PersonData'
+import { mergeFilled, usePersonFiles } from './usePersonFiles'
 import {
   ContractorFields,
   DOC_ACCEPT,
@@ -858,7 +860,7 @@ export function DocRow({
 
 // ─── Personal ────────────────────────────────────────────────────────────────────────
 
-type PersonForm = {
+type PersonForm = PersonDataForm & {
   full_name: string
   dni: string
   role: string
@@ -871,6 +873,7 @@ type PersonForm = {
 
 function personForm(p: Person | undefined, defaultDays: DayPhases): PersonForm {
   return {
+    ...personDataForm(p),
     full_name: p?.full_name ?? '',
     dni: p?.dni ?? '',
     role: p?.role ?? '',
@@ -908,8 +911,22 @@ function PeoplePanel({
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<PeopleFilter>('all')
+  /** De quién es la ficha abierta ahora, para lo que termina de leerse después. */
+  const openId = useRef<string | null>(null)
+  useEffect(() => {
+    openId.current = editing && editing !== 'new' ? editing.id : null
+  }, [editing])
+  const files = usePersonFiles({
+    api,
+    contractor,
+    onChanged,
+    onFilled: (id, filled) => {
+      if (openId.current === id) setForm(f => mergeFilled(f, filled))
+    },
+  })
 
   const open = (p: Person | 'new') => {
+    files.clear()
     setForm(personForm(p === 'new' ? undefined : p, contractor.day_phases))
     setStaged({})
     setError('')
@@ -918,6 +935,7 @@ function PeoplePanel({
   }
 
   const save = async () => {
+    if (form.expirations.some(x => !x.name.trim() || !x.expires_on)) return setError('Completá qué vence y la fecha, o quitá esa fila.')
     setSaving(true)
     setError('')
     const input: PersonInput = { ...form, insurance_type: form.insurance_type || null }
@@ -933,7 +951,8 @@ function PeoplePanel({
         const file = staged[d.key]
         if (!file) continue
         const up = await api.uploadPersonDoc(r.data.person.id, d.key, file)
-        if (!up.ok) failed.push(`${d.label}: ${up.error}`)
+        if (up.ok) void files.read(r.data.person, file, { docKey: d.key })
+        else failed.push(`${d.label}: ${up.error}`)
       }
     }
     await onChanged()
@@ -989,6 +1008,7 @@ function PeoplePanel({
 
   return (
     <>
+      {!editing && files.status && <div className="mb-4">{files.status}</div>}
       {people.length === 0 ? (
         <EmptyState
           icon={Users}
@@ -1061,6 +1081,7 @@ function PeoplePanel({
                             <span className="truncate tabular-nums md:hidden">DNI {formatDni(p.dni)}</span>
                             {p.role && <span className="hidden truncate md:inline">{p.role}</span>}
                           </span>
+                          <PersonDataLine person={p} />
                         </span>
                       </span>
                       {/* Celular: puesto y seguro debajo del nombre, y los días solo si no son los de la empresa. */}
@@ -1167,6 +1188,7 @@ function PeoplePanel({
                 />
               </div>
             </div>
+            <PersonDataFields value={form} age={editedPerson?.age} onChange={patch => setForm({ ...form, ...patch })} />
           </DrawerSection>
           <DrawerSection title="Ingreso" hint="Los días vienen de la empresa; cambialos solo si esta persona entra otros días.">
             <SchedulePicker
@@ -1188,7 +1210,11 @@ function PeoplePanel({
           {editing === 'new' && <StagedDocs contractor={contractor} value={staged} onChange={setStaged} disabled={saving} />}
           {editedPerson && (
             <>
-              <DrawerSection title="Archivos individuales" hint="Solo para esta persona. Se guardan apenas los subís.">
+              {files.status}
+              <DrawerSection
+                title="Archivos individuales"
+                hint="Solo para esta persona. Se guardan apenas los subís y se leen con AI para completar la edad y los vencimientos."
+              >
                 <PersonDocs
                   key={editedPerson.id}
                   api={api}
@@ -1196,6 +1222,7 @@ function PeoplePanel({
                   person={editedPerson}
                   initialError={docsError}
                   onChanged={onChanged}
+                  onUploaded={(file, docKey) => void files.read(editedPerson, file, { docKey })}
                 />
               </DrawerSection>
               <DrawerSection title="Otros archivos" hint="Adjuntos opcionales para revisar. No cambian si está habilitado.">
@@ -1205,6 +1232,7 @@ function PeoplePanel({
                   subjectId={editedPerson.id}
                   files={editedPerson.files ?? []}
                   onChanged={onChanged}
+                  onUploaded={(file, attachmentId) => void files.read(editedPerson, file, { attachmentId })}
                 />
               </DrawerSection>
             </>
@@ -1284,12 +1312,14 @@ function PersonDocs({
   person,
   initialError = '',
   onChanged,
+  onUploaded,
 }: {
   api: RosterApi
   contractorId: string
   person: Person
   initialError?: string
   onChanged: () => Promise<void>
+  onUploaded: (file: File, docKey: string) => void
 }) {
   const [error, setError] = useState(initialError)
   const done = async (r: { ok: true } | { ok: false; error: string }) => {
@@ -1309,7 +1339,11 @@ function PersonDocs({
             scope={d.source === 'contractor' ? 'De empresa' : 'Individual'}
             uploadLabel="Subir individual"
             onPatch={async patch => done(await api.patchPersonDoc(person.id, d.key, patch))}
-            onUpload={async file => done(await api.uploadPersonDoc(person.id, d.key, file))}
+            onUpload={async file => {
+              const r = await api.uploadPersonDoc(person.id, d.key, file)
+              if (r.ok) onUploaded(file, d.key)
+              await done(r)
+            }}
             onOpen={async () => {
               const err = await openSignedFile(() =>
                 d.source === 'contractor' ? api.docUrl(contractorId, d.key) : api.personDocUrl(person.id, d.key),

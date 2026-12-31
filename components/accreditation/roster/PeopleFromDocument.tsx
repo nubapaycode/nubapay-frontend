@@ -13,6 +13,7 @@ import {
 } from '@/lib/accreditationRoster'
 import { cn } from '@/lib/utils'
 
+import { PersonDataLine } from './PersonData'
 import { RosterFormDrawer } from './shared'
 
 /** Documentos globales que pueden traer personal o vehículos: se leen al subirlos. */
@@ -31,7 +32,7 @@ const READ_DOC_KEYS = [
 ]
 /** Lo que se puede leer (sin HEIC ni .doc). */
 export const READ_ACCEPT = 'application/pdf,image/jpeg,image/png,image/webp,.xlsx,.xls,.csv,.docx'
-const READABLE_NAME = /\.(pdf|jpe?g|png|webp|xlsx?|csv|docx)$/i
+export const READABLE_NAME = /\.(pdf|jpe?g|png|webp|xlsx?|csv|docx)$/i
 
 const TYPE_LABEL: Record<DocumentReading['document_type'], string | null> = {
   art: 'ART',
@@ -83,6 +84,23 @@ function loadedIn(row: Row, contractor: Contractor): string | null {
   const here =
     row.kind === 'person' ? contractor.people?.some(p => p.dni === code) : contractor.vehicles?.some(v => v.plate === code)
   return here ? contractor.business_name : row.existing_in
+}
+
+/** Cuando no hay nada nuevo: dónde está cargado y por qué no se agrega acá. */
+function alreadyLoadedText(rows: Row[], contractor: Contractor, fileName: string): string {
+  const total = countText(count(rows, 'person'), count(rows, 'vehicle'))
+  const others = [...new Set(rows.map(r => loadedIn(r, contractor)))].filter(w => w && w !== contractor.business_name)
+  if (others.length === 0) return `Lo que figura en ${fileName} ya estaba cargado en esta empresa (${total}).`
+  return `No se agregó nada: lo que figura en ${fileName} (${total}) ya está cargado en ${others.join(', ')}. En un evento, cada DNI y cada patente puede estar en una sola empresa.`
+}
+
+/** Los que no se agregan porque ya están en otra empresa del evento; vacío si no hay. */
+function elsewhereText(rows: Row[], contractor: Contractor): string {
+  const list = rows.filter(r => ![null, contractor.business_name].includes(loadedIn(r, contractor)))
+  if (list.length === 0) return ''
+  const where = [...new Set(list.map(r => loadedIn(r, contractor)))].join(', ')
+  const one = list.length === 1
+  return `${countText(count(list, 'person'), count(list, 'vehicle'))} no se ${one ? 'agrega' : 'agregan'} acá: ya ${one ? 'está' : 'están'} en ${where}.`
 }
 
 /** Lo que conviene mirar antes de confirmar. */
@@ -139,12 +157,15 @@ export function usePeopleFromDocument({
       const sent = fromDocs && (await sendExpiry(r.data))
       // Un adjunto puede ser cualquier cosa: que no traiga personal no es para avisar.
       if (rows.length === 0 && stored && !fromDocs) return
+      const elsewhere = rows.some(x => loadedIn(x, contractor) !== contractor.business_name)
+      // A quien ya estaba, el servidor le completa la edad y los vencimientos que trajo el documento.
+      if (!sent && r.data.people.some(p => p.existing_in && (p.birth_date || p.age || p.expirations?.length))) await onChanged()
       setNotice({
-        tone: 'ok',
+        tone: elsewhere ? 'error' : 'ok',
         text: [
           rows.length === 0
             ? `No encontramos personal ni vehículos en ${file.name}.`
-            : `Lo que figura en ${file.name} ya estaba cargado (${countText(count(rows, 'person'), count(rows, 'vehicle'))}).`,
+            : alreadyLoadedText(rows, contractor, file.name),
           sent ? `Su vencimiento (${fullDate(r.data.valid_to!)}) queda pendiente de aprobación.` : '',
         ].join(' ').trim(),
       })
@@ -174,8 +195,8 @@ export function usePeopleFromDocument({
       people: chosen
         .filter(x => x.kind === 'person')
         .map(x => {
-          const { role, insurance_type, insurer } = doc.people[x.index]
-          return { full_name: x.name, dni: codeOf(x), role, insurance_type, insurer }
+          const { role, insurance_type, insurer, birth_date, age, expirations } = doc.people[x.index]
+          return { full_name: x.name, dni: codeOf(x), role, insurance_type, insurer, birth_date, age, expirations }
         }),
       vehicles: chosen
         .filter(x => x.kind === 'vehicle')
@@ -198,12 +219,14 @@ export function usePeopleFromDocument({
     setSaving(false)
     const { added, skipped } = r.data
     const total = added.people + added.vehicles
+    const elsewhere = elsewhereText(current.rows, contractor)
     setNotice({
-      tone: skipped.length ? 'error' : 'ok',
+      tone: skipped.length || elsewhere ? 'error' : 'ok',
       text: [
         total > 0 ? `Se ${total === 1 ? 'agregó' : 'agregaron'} ${countText(added.people, added.vehicles)}. Pendiente de aprobación de Nubapay.` : 'No se agregó nada.',
+        elsewhere,
         ...skipped,
-      ].join(' '),
+      ].filter(Boolean).join(' '),
     })
   }
 
@@ -223,7 +246,8 @@ export function usePeopleFromDocument({
       ].filter(Boolean)
     : []
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date())
-  const warnings = info && contractor ? readingWarnings(info, contractor, today) : []
+  const warnings =
+    current && info && contractor ? [elsewhereText(current.rows, contractor), ...readingWarnings(info, contractor, today)].filter(Boolean) : []
 
   const ui = (
     <>
@@ -276,7 +300,7 @@ export function usePeopleFromDocument({
               </p>
             ))}
             {(['person', 'vehicle'] as const).map(kind => (
-              <RowList key={kind} kind={kind} rows={current.rows} contractor={contractor} onChange={setRow} />
+              <RowList key={kind} kind={kind} rows={current.rows} data={current.reading.people} contractor={contractor} onChange={setRow} />
             ))}
           </>
         )}
@@ -302,11 +326,14 @@ const TEXT = {
 function RowList({
   kind,
   rows,
+  data,
   contractor,
   onChange,
 }: {
   kind: Kind
   rows: Row[]
+  /** Lo leído de cada persona; `Row.index` es su posición. */
+  data: DocumentReading['people']
   contractor: Contractor
   onChange: (index: number, patch: Partial<Row>) => void
 }) {
@@ -327,10 +354,11 @@ function RowList({
               <li key={i} className="px-3.5 py-2.5 text-[13px] text-gray-400">
                 {[r.name, r.code].filter(Boolean).join(' · ')}
                 <span className="block text-[12px]">Ya está en {where}</span>
+                {r.kind === 'person' && <PersonDataLine person={data[r.index]} all />}
               </li>
             )
           return (
-            <li key={i} className="flex items-center gap-2.5 px-3.5 py-2.5">
+            <li key={i} className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-3.5 py-2.5">
               <input
                 type="checkbox"
                 checked={r.on}
@@ -339,7 +367,7 @@ function RowList({
                 className="size-4 shrink-0 accent-gray-900"
               />
               <input
-                className={inputClass}
+                className={cn(inputClass, 'min-w-0 flex-1')}
                 value={r.name}
                 onChange={e => onChange(i, { name: e.target.value })}
                 placeholder={text.name}
@@ -355,6 +383,7 @@ function RowList({
                   aria-label={`${text.code}, fila ${r.index + 1}`}
                 />
               </div>
+              {r.kind === 'person' && <PersonDataLine person={data[r.index]} all className="w-full pl-6" />}
             </li>
           )
         })}

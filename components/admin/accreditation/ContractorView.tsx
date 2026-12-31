@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useCallback, useState, type ReactNode } from 'react'
 
 import { ApprovalTag } from '@/components/accreditation/roster/ContractorDetailView'
+import { PersonDataLine } from '@/components/accreditation/roster/PersonData'
 import { DayChips, DocStatePill } from '@/components/accreditation/roster/shared'
 import { ErrorNote } from '@/components/accreditation/ui'
 import { SkeletonRegion, TableSkeleton } from '@/components/organizer/skeletons'
@@ -74,6 +75,7 @@ export function AdminContractorView({ eventId, contractorId }: { eventId: string
                 <span className="mt-0.5 block text-[12px] text-gray-500">
                   {[p.role, [p.insurance_type, p.insurer].filter(Boolean).join(' ')].filter(Boolean).join(' · ') || 'Sin seguro informado'}
                 </span>
+                <PersonDataLine person={p} all />
                 <span className="flex flex-wrap gap-x-3">
                   {p.documents.filter(d => d.source === 'person').map(d => <span key={d.key}>{fileButton(d.label, { doc: d.key, person: p.id })}</span>)}
                   {p.files?.map(f => <span key={f.id}>{fileButton(f.label || f.file_name || 'Archivo', { attachment: f.id })}</span>)}

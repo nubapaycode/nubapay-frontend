@@ -73,7 +73,18 @@ export const ATTACHMENT_ACCEPT =
 /** Cuántos archivos se subieron: de la empresa y de cada persona. */
 export type DocsSummary = { global: number; individual: number }
 
-export type Person = {
+export type Expiration = { name: string; expires_on: string; expired: boolean }
+/** Se registran solo si hay datos (los trae el documento o se cargan en la ficha). */
+export type PersonData = {
+  birth_date: string | null
+  /** La que tiene el primer día de trabajo, o la que dice el documento. */
+  age: number | null
+  minor: boolean
+  /** De su DNI, carnet, libreta sanitaria, etc. */
+  expirations: Expiration[]
+}
+
+export type Person = Partial<PersonData> & {
   id: string
   contractor_id: string
   full_name: string
@@ -147,7 +158,9 @@ export type ContractorInput = Partial<
     | 'day_phases'
   >
 >
-export type PersonInput = Partial<Omit<Person, 'id' | 'contractor_id' | 'files' | 'documents' | 'approval'>>
+export type PersonInput = Partial<Omit<Person, 'id' | 'contractor_id' | 'files' | 'documents' | 'approval' | 'minor' | 'expirations'>> & {
+  expirations?: Pick<Expiration, 'name' | 'expires_on'>[]
+}
 export type VehicleInput = Partial<Omit<Vehicle, 'id' | 'contractor_id' | 'insurance_doc' | 'files' | 'approval'>> & {
   insurance_doc?: DocPatch
 }
@@ -171,7 +184,18 @@ export type AiLoad = {
 }
 
 /** Lo que la AI leyó de un documento o planilla, para revisar antes de agregar nada. */
+/** Lo que se le completó a una persona con un archivo de su ficha. `match: false`: el archivo es de otra. */
+export type PersonFilled = {
+  match: boolean
+  birth_date?: string
+  age?: number
+  expirations?: Pick<Expiration, 'name' | 'expires_on'>[]
+  /** Vencimiento del documento que se subió. */
+  doc_expires_on?: string
+}
+
 export type DocumentReading = {
+  filled?: PersonFilled | null
   /** Borrador en el servidor: se confirma con `confirmLoad`. */
   load_id: string
   document_type: 'art' | 'ap' | 'life_insurance' | 'vehicle_insurance' | 'other'
@@ -183,14 +207,14 @@ export type DocumentReading = {
   /** Cuántas personas dice cubrir el documento, si lo informa. */
   declared_count: number | null
   /** `existing_in`: empresa del evento donde ya está cargado ese DNI o patente. */
-  people: {
+  people: (Partial<PersonData> & {
     full_name: string
     dni: string
     role: string | null
     insurance_type: 'ART' | 'AP' | null
     insurer: string | null
     existing_in: string | null
-  }[]
+  })[]
   vehicles: { plate: string; brand_model: string | null; color: string | null; insurer: string | null; existing_in: string | null }[]
 }
 
@@ -216,10 +240,24 @@ export type CheckResult = {
   contractor_files: Attachment[]
 } & ({ type: 'person'; person: Person } | { type: 'vehicle'; vehicle: Vehicle })
 
-export type CheckResponse = {
-  results: CheckResult[]
+/** `documents`: los archivos de la empresa, que valen para todo su personal. */
+export type CheckRosterContractor = ContractorBrief & { documents: Omit<PersonDoc, 'source'>[]; files: Attachment[] }
+/** Alguien de la nómina con su veredicto de hoy. En `person.documents` van solo los archivos propios. */
+export type CheckRosterRow = { verdict: Verdict; issues: Issue[]; files: Attachment[] } & (
+  | { type: 'person'; person: Person }
+  | { type: 'vehicle'; vehicle: Vehicle }
+)
+export type CheckRoster = {
   today: string
   event_name: string
+  cursor: string
+  next: string | null
+  contractors: CheckRosterContractor[]
+  rows: CheckRosterRow[]
+  last_access: Record<string, LastAccess>
+  /** Solo al pedir los cambios: para darse cuenta de que alguien se borró. */
+  total?: number
+  ids_sum?: number
 }
 
 export type AccessLogRow = {
@@ -307,11 +345,15 @@ export function rosterApi(eventId: string) {
       pickContractor(await request(p.documentFile(cid, key), upload(file), 'No se pudo subir el archivo')),
     docUrl: (cid: string, key: string) =>
       request<{ url: string; file_name: string | null }>(p.documentFile(cid, key), json('GET'), 'No se pudo abrir el archivo'),
-    /** Lee con AI el personal y los vehículos de un archivo; no agrega nada. `stored`: ya se subió ahí. */
-    readPeople: async (cid: string, file: File, stored: UploadedAs | null): Promise<Result<DocumentReading>> => {
+    /** Lee con AI el personal y los vehículos de un archivo; no agrega nada. `stored`: ya se subió ahí. `personId`: en la
+     * ficha de esa persona, que se completa con lo que se lea (`filled`). */
+    readPeople: async (cid: string, file: File, stored: UploadedAs | null, personId?: string): Promise<Result<DocumentReading>> => {
       const started = await request<{ load_id: string }>(
         p.readPeople(cid),
-        upload(file, stored ? ('docKey' in stored ? { doc_key: stored.docKey } : { attachment_id: stored.attachmentId }) : undefined),
+        upload(file, {
+          ...(stored && ('docKey' in stored ? { doc_key: stored.docKey } : { attachment_id: stored.attachmentId })),
+          ...(personId && { person_id: personId }),
+        }),
         READ_ERROR,
       )
       if (!started.ok) return started
@@ -351,7 +393,8 @@ export function rosterApi(eventId: string) {
       request<{ url: string; file_name: string | null }>(p.file(fid), json('GET'), 'No se pudo abrir el archivo'),
     attendance: () =>
       request<{ rows: AttendanceRow[]; today: string }>(p.attendance(), json('GET'), 'No se pudo cargar la asistencia'),
-    check: (q: string) => request<CheckResponse>(p.check(q), json('GET'), 'No se pudo buscar'),
+    /** La nómina para buscar en el dispositivo: por tandas (`after`) o solo lo que cambió (`since`). */
+    checkRoster: (q: { since?: string; after?: string }) => request<CheckRoster>(p.checkRoster(q), json('GET'), 'No se pudo cargar la nómina'),
     log: (input: { subject_type: 'person' | 'vehicle'; subject_id: string; decision: 'allowed' | 'denied'; note?: string }) =>
       request<{ ok: true; last_access: LastAccess }>(p.checkLog(), json('POST', input), 'No se pudo registrar'),
     recent: () => request<{ logs: AccessLogRow[] }>(p.checkRecent(), json('GET'), 'No se pudo cargar el registro'),

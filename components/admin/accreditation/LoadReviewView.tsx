@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useCallback, useState } from 'react'
 
 import { countText } from '@/components/accreditation/roster/PeopleFromDocument'
+import { PersonDataLine } from '@/components/accreditation/roster/PersonData'
 import { Btn, ErrorNote, FieldLabel, formatDate, inputClass } from '@/components/accreditation/ui'
 import { DateTimeField } from '@/components/organizer/DateTimeField'
 import { SkeletonRegion } from '@/components/organizer/skeletons'
@@ -149,11 +150,13 @@ function Review({ load, onReviewed }: { load: AdminLoadDetail; onReviewed: () =>
                     {r.read_name && r.read_name !== load.rows[i].full_name && (
                       <p className="mt-1 pl-7 text-[12px] text-amber-700">La AI leyó: {r.read_name}</p>
                     )}
+                    <PersonDataLine person={r} all className="mt-1 pl-7" />
                   </li>
                 ) : (
                   <li key={r.id} className="flex items-center justify-between gap-3 px-4 py-3 text-[13px] sm:px-5">
                     <span className="min-w-0">
                       {r.full_name} <span className="tabular-nums text-gray-500">· {r.dni}</span>
+                      <PersonDataLine person={r} all />
                     </span>
                     {r.approval && <LoadStatusPill status={r.approval} />}
                   </li>

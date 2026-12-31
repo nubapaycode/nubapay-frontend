@@ -210,7 +210,7 @@ export const accreditationRosterPaths = (eventId: string) => {
     files: () => apiUrl(`${base}/files`),
     file: (fid: string) => apiUrl(`${base}/files/${e(fid)}`),
     attendance: () => apiUrl(`${base}/attendance`),
-    check: (q: string) => apiUrl(`${base}/check?q=${e(q)}`),
+    checkRoster: (q: { since?: string; after?: string }) => apiUrl(`${base}/check/roster?${new URLSearchParams(q)}`),
     checkLog: () => apiUrl(`${base}/check/log`),
     checkRecent: () => apiUrl(`${base}/check/recent`),
   }

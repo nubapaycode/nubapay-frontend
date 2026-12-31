@@ -54,9 +54,10 @@ function setup(over: Partial<Record<keyof RosterApi, jest.Mock>> = {}, docKey: s
 test('confirma solo a las personas nuevas y con DNI, y avisa que quedan pendientes', async () => {
   const api = setup()
   expect(await screen.findByText('Ya está en Otra SRL')).toBeInTheDocument()
+  expect(screen.getByText('1 persona no se agrega acá: ya está en Otra SRL.')).toBeInTheDocument()
   expect(api.confirmLoad).not.toHaveBeenCalled()
   fireEvent.click(screen.getByText('Agregar 1 persona'))
-  expect(await screen.findByText(/Se agregó 1 persona. Pendiente de aprobación/)).toBeInTheDocument()
+  expect(await screen.findByText(/Se agregó 1 persona. Pendiente de aprobación.*1 persona no se agrega acá: ya está en Otra SRL/)).toBeInTheDocument()
   expect(api.confirmLoad).toHaveBeenCalledWith('l1', {
     people: [{ full_name: 'Gomez Ana', dni: '30111222', ...cover }],
     vehicles: [],
@@ -111,4 +112,21 @@ test('agrega los vehículos leídos, con la patente normalizada', async () => {
       { plate: 'AA456BB', brand_model: 'Fiat Fiorino', color: null, insurer: 'Sancor' },
     ],
   })
+})
+
+test('la edad y los vencimientos se muestran como un dato y se guardan con la persona', async () => {
+  const extra = { birth_date: '2010-05-03', age: 16, minor: true, expirations: [{ name: 'DNI', expires_on: '2025-02-01', expired: true }] }
+  const people = [{ full_name: 'Gomez Ana', dni: '50111222', ...cover, existing_in: null, ...extra }]
+  const api = setup({ readPeople: jest.fn().mockResolvedValue({ ok: true, data: { ...reading, declared_count: 1, people } }) })
+  expect(await screen.findByText('Menor de edad (16 años) · DNI vencido el 01/02/2025')).toBeInTheDocument()
+  expect(screen.getByLabelText('Agregar a Gomez Ana')).toBeChecked()
+  fireEvent.click(screen.getByText('Agregar 1 persona'))
+  await waitFor(() => expect(api.confirmLoad).toHaveBeenCalled())
+  expect(api.confirmLoad.mock.calls[0][1].people[0]).toMatchObject({ birth_date: '2010-05-03', expirations: extra.expirations })
+})
+
+test('el mismo documento en otra empresa dice dónde está ya cargado el personal', async () => {
+  const api = setup({ readPeople: jest.fn().mockResolvedValue({ ok: true, data: { ...reading, valid_to: null, people: [reading.people[2]] } }) })
+  expect(await screen.findByRole('alert')).toHaveTextContent(/No se agregó nada.*1 persona.*ya está cargado en Otra SRL/)
+  expect(api.confirmLoad).not.toHaveBeenCalled()
 })

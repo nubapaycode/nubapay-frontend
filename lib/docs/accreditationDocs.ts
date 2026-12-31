@@ -299,12 +299,12 @@ export const ACC_DOC_ARTICLES: DocArticle<AccDocGroupKey>[] = [
     group: 'operacion',
     toolPath: 'control',
     title: 'Control de acceso',
-    summary: 'Buscá por DNI o patente en la puerta y sabé al instante si esa persona o ese vehículo puede entrar hoy.',
+    summary: 'Buscá por DNI, patente, nombre o empresa en la puerta y sabé al instante si esa persona o ese vehículo puede entrar hoy.',
     location: 'Operación → Control de acceso',
     access: 'Dueño y equipo con permiso de Control de acceso',
     steps: [
       {
-        title: 'Buscá por DNI o patente',
+        title: 'Buscá por DNI, patente, nombre o empresa',
         body: 'Escribí el DNI de la persona o la patente del vehículo (también busca por nombre). Empieza a buscar con 3 caracteres. Arriba a la derecha figura el día que usa el control.',
         image: img.control,
         spot: atTall(869, 176),
@@ -392,7 +392,7 @@ export const ACC_DOC_ARTICLES: DocArticle<AccDocGroupKey>[] = [
       },
       {
         title: 'Cargá al personal',
-        body: 'En Personal tocá “Agregar persona”, o “Cargar desde archivo” para leer con AI a todas las que figuran en una póliza, una nómina o un Excel: revisá los nombres y DNI y confirmá. Quedan pendientes hasta que Nubapay los apruebe. Cada fila muestra el DNI, el seguro, los días de entrada y si su documentación está al día.',
+        body: 'En Personal tocá “Agregar persona”, o “Cargar desde archivo” para leer con AI a todas las que figuran en una póliza, una nómina o un Excel: revisá los nombres y DNI y confirmá. Si el archivo trae la fecha de nacimiento, la edad o el vencimiento del DNI o del carnet, también se guardan en la ficha. Quedan pendientes hasta que Nubapay los apruebe. Cada fila muestra el DNI, el seguro, los días de entrada y los documentos subidos.',
         image: img.empresa,
         spot: atTall(1306, 510),
       },

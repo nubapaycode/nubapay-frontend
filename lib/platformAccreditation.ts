@@ -1,4 +1,4 @@
-import type { Approval, Contractor, DocumentReading } from '@/lib/accreditationRoster'
+import type { Approval, Contractor, DocumentReading, PersonData } from '@/lib/accreditationRoster'
 import { getJson, sendJson } from '@/lib/platformAdmin'
 
 /**
@@ -27,7 +27,7 @@ export type AdminLoad = {
   review_note: string | null
 }
 
-export type AdminLoadRow = {
+export type AdminLoadRow = Partial<PersonData> & {
   id: string
   full_name: string
   dni: string
