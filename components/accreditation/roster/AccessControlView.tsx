@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Clock,
+  CloudOff,
   ExternalLink,
   FileText,
   Loader2,
@@ -19,7 +20,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
 import { Btn, ErrorNote } from '@/components/accreditation/ui'
 import { OrganizerToolHeading } from '@/components/organizer/OrganizerToolHeading'
@@ -34,9 +35,9 @@ import {
   rosterApi,
   type AccessLogRow,
   type CheckResult,
-  type LastAccess,
   type Verdict,
 } from '@/lib/accreditationRoster'
+import { EMPTY_QUEUE, accessQueueFor, withPending, type PendingLog } from '@/lib/accessQueue'
 import { MIN_QUERY, accessRosterFor, searchAccess, toResult } from '@/lib/accessRoster'
 import { cn } from '@/lib/utils'
 
@@ -47,6 +48,8 @@ import { DayChips, DocStatePill } from './shared'
 /** Con varias puertas a la vez, la nómina se pone al día sola. */
 const REFRESH_MS = 10_000
 const MAX_SHOWN = 20
+/** Lo que se frena el botón al registrar, para que un doble toque no cuente dos ingresos. */
+const TAP_GUARD_MS = 1200
 
 const VERDICT: Record<Verdict, { label: string; band: string; badge: string; Icon: typeof CheckCircle2 }> = {
   allowed: {
@@ -92,25 +95,25 @@ function Plate({ plate, size = 'lg' }: { plate: string; size?: 'sm' | 'lg' }) {
 
 /**
  * Control de acceso en la puerta: se busca por DNI o patente (también por nombre) y se ve si la persona o el
- * vehículo está habilitado hoy. La nómina vive en memoria (`lib/accessRoster`): buscar no usa la red. Se ve con sus datos, su empresa y la documentación. Se puede registrar el ingreso.
+ * vehículo está habilitado hoy. La nómina vive en memoria (`lib/accessRoster`): buscar no usa la red. Se ve con sus datos, su empresa y la documentación. Se puede registrar el ingreso,
+ * también sin señal: queda en el celular y se manda solo (`lib/accessQueue`).
  * La usan el dueño (panel de acreditaciones) y el equipo con permiso de escáner (workspace del evento).
  */
 export function AccessControlView({ eventId }: { eventId: string }) {
   const api = useMemo(() => rosterApi(eventId), [eventId])
   const roster = accessRosterFor(eventId)
   const { entries, lastAccess, today, ready, error } = useSyncExternalStore(roster.subscribe, roster.getState, roster.getState)
+  const queue = accessQueueFor(eventId)
+  const { items: pending, problem, stuck, sent } = useSyncExternalStore(queue.subscribe, queue.getState, () => EMPTY_QUEUE)
   const [q, setQ] = useState('')
   const [recent, setRecent] = useState<AccessLogRow[]>([])
   const inputRef = useRef<HTMLInputElement>(null)
 
-  const loadRecent = useCallback(async () => {
-    const r = await api.recent()
-    if (r.ok) setRecent(r.data.logs)
-  }, [api])
-
   useEffect(() => {
     const refresh = () => {
-      if (document.visibilityState === 'visible') void roster.sync()
+      if (document.visibilityState !== 'visible') return
+      void queue.flush()
+      void roster.sync()
     }
     refresh()
     const timer = setInterval(refresh, REFRESH_MS)
@@ -121,19 +124,23 @@ export function AccessControlView({ eventId }: { eventId: string }) {
       document.removeEventListener('visibilitychange', refresh)
       window.removeEventListener('online', refresh)
     }
-  }, [roster])
+  }, [roster, queue])
 
+  // Al abrir y cada vez que se manda un registro.
   useEffect(() => {
     let cancelled = false
     void api.recent().then(r => {
       if (!cancelled && r.ok) setRecent(r.data.logs)
     })
-    // En un celular no se enfoca solo: el teclado taparía la pantalla.
-    if (!window.matchMedia?.('(pointer: coarse)').matches) inputRef.current?.focus()
     return () => {
       cancelled = true
     }
-  }, [api])
+  }, [api, sent])
+
+  useEffect(() => {
+    // En un celular no se enfoca solo: el teclado taparía la pantalla.
+    if (!window.matchMedia?.('(pointer: coarse)').matches) inputRef.current?.focus()
+  }, [])
 
   const reset = () => {
     setQ('')
@@ -153,7 +160,16 @@ export function AccessControlView({ eventId }: { eventId: string }) {
     return () => clearTimeout(t)
   }, [missing, query, roster])
 
-  const allowedCount = recent.filter(l => l.decision === 'allowed').length
+  const waiting = pending.filter(i => !i.error)
+  const failed = pending.filter(i => i.error)
+  const logs = [
+    ...waiting
+      .filter(i => !recent.some(l => l.id === i.id))
+      .map(i => ({ ...i, at: new Date(i.at).toISOString(), waiting: true }))
+      .reverse(),
+    ...recent.map(l => ({ ...l, waiting: false })),
+  ]
+  const allowedCount = logs.filter(l => l.decision === 'allowed').length
 
   return (
     <div className="mx-auto max-w-3xl pb-16">
@@ -220,6 +236,33 @@ export function AccessControlView({ eventId }: { eventId: string }) {
 
       <ErrorNote>{error && (ready ? `${error} Se busca en la última nómina que se bajó.` : error)}</ErrorNote>
 
+      {stuck && waiting.length > 0 && (
+        <div role="status" className="mb-3 mt-2 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[12.5px] text-amber-900">
+          <CloudOff size={16} strokeWidth={1.75} className="mt-px shrink-0" aria-hidden />
+          <span>
+            <span className="font-medium">
+              {waiting.length === 1 ? '1 registro guardado en este dispositivo.' : `${waiting.length} registros guardados en este dispositivo.`}
+            </span>{' '}
+            {problem ? `Todavía no se pudo mandar: ${problem.replace(/\.$/, '')}. Se reintenta solo.` : `${waiting.length === 1 ? 'Se manda solo' : 'Se mandan solos'} cuando vuelva la señal. No cierres esta pantalla hasta entonces.`}
+          </span>
+        </div>
+      )}
+      {failed.length > 0 && (
+        <div role="alert" className="mb-3 mt-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[12.5px] text-red-700">
+          <p className="font-medium">No se pudo registrar:</p>
+          <ul>
+            {failed.map(i => (
+              <li key={i.id}>
+                {i.label} ({i.decision === 'allowed' ? 'ingreso' : 'rechazo'}, {timeAgo(new Date(i.at).toISOString())}): {i.error}
+              </li>
+            ))}
+          </ul>
+          <button type="button" onClick={queue.discardFailed} className="mt-1 font-medium underline underline-offset-2">
+            Entendido
+          </button>
+        </div>
+      )}
+
       {!active ? (
         !q && (
           <div className="mt-1 flex items-center gap-4 rounded-2xl border border-dashed border-gray-200 px-5 py-5">
@@ -263,12 +306,16 @@ export function AccessControlView({ eventId }: { eventId: string }) {
           {shown.map(x => (
             <ResultCard
               key={x.id}
-              result={toResult(x, lastAccess)}
+              result={withLast(toResult(x, lastAccess), pending)}
               collapsible={shown.length > 1}
               today={today}
-              onLogged={last => {
-                roster.logged(x.id, last)
-                void loadRecent()
+              onLog={decision => {
+                const r = toResult(x, lastAccess)
+                const subject =
+                  r.type === 'person'
+                    ? { label: r.person.full_name, detail: `DNI ${r.person.dni}` }
+                    : { label: r.vehicle.plate, detail: r.vehicle.brand_model ?? '' }
+                return queue.add({ subject_type: r.type, subject_id: x.id, decision, contractor: r.contractor.business_name, ...subject })
               }}
               api={api}
             />
@@ -276,16 +323,16 @@ export function AccessControlView({ eventId }: { eventId: string }) {
         </div>
       )}
 
-      {recent.length > 0 && (
+      {logs.length > 0 && (
         <section aria-label="Últimos registros" className="mt-10">
           <div className="mb-2.5 flex items-baseline justify-between gap-3 px-1">
             <h2 className="text-[14px] font-medium text-gray-900">Últimos registros</h2>
             <p className="text-[12.5px] tabular-nums text-gray-500">
-              {allowedCount} {allowedCount === 1 ? 'ingreso' : 'ingresos'} · {recent.length - allowedCount} {recent.length - allowedCount === 1 ? 'rechazo' : 'rechazos'}
+              {allowedCount} {allowedCount === 1 ? 'ingreso' : 'ingresos'} · {logs.length - allowedCount} {logs.length - allowedCount === 1 ? 'rechazo' : 'rechazos'}
             </p>
           </div>
           <ul className="divide-y divide-gray-100 rounded-2xl border border-gray-200 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-            {recent.map(l => (
+            {logs.map(l => (
               <li key={l.id} className="flex items-center gap-3 px-4 py-3">
                 <span className="relative shrink-0">
                   {l.subject_type === 'person' ? (
@@ -315,6 +362,7 @@ export function AccessControlView({ eventId }: { eventId: string }) {
                     {l.decision === 'allowed' ? 'Ingresó' : 'Rechazado'}
                   </span>
                   <span className="block text-[12px] tabular-nums text-gray-500">{timeAgo(l.at)}</span>
+                  {l.waiting && stuck && <span className="block text-[11.5px] text-amber-700">Por enviar</span>}
                 </span>
               </li>
             ))}
@@ -325,22 +373,29 @@ export function AccessControlView({ eventId }: { eventId: string }) {
   )
 }
 
+const withLast = (r: CheckResult, pending: PendingLog[]): CheckResult => ({
+  ...r,
+  last_access: withPending(r.last_access, pending, r.type === 'person' ? r.person.id : r.vehicle.id),
+})
+
 function ResultCard({
   result: r,
   collapsible,
   today,
-  onLogged,
+  onLog,
   api,
 }: {
   result: CheckResult
   /** Hay varios resultados: en el celular cada uno arranca plegado. */
   collapsible: boolean
   today?: string
-  onLogged: (last: LastAccess) => void
+  /** Lo guarda en el dispositivo; termina cuando se mandó o cuando no se pudo. */
+  onLog: (decision: 'allowed' | 'denied') => Promise<void>
   api: ReturnType<typeof rosterApi>
 }) {
   const [busy, setBusy] = useState<'allowed' | 'denied' | null>(null)
   const [error, setError] = useState('')
+  const tapped = useRef(false)
   const [showDocs, setShowDocs] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const folded = collapsible && !expanded
@@ -357,16 +412,15 @@ function ResultCard({
   const warnings = r.issues.filter(i => i.level !== 'block')
 
   const log = async (decision: 'allowed' | 'denied') => {
+    // El estado llega tarde para dos toques casi juntos.
+    if (tapped.current) return
+    tapped.current = true
     setBusy(decision)
     setError('')
-    const res = await api.log({
-      subject_type: r.type,
-      subject_id: r.type === 'person' ? r.person.id : r.vehicle.id,
-      decision,
-    })
+    void onLog(decision)
+    await new Promise(done => setTimeout(done, TAP_GUARD_MS))
+    tapped.current = false
     setBusy(null)
-    if (res.ok) onLogged(res.data.last_access)
-    else setError(res.error)
   }
 
   return (

@@ -109,7 +109,7 @@ export type AttendeesPage = {
   pagination: { page: number; page_size: number; total: number; total_pages?: number }
 }
 
-export type Result<T> = { ok: true; data: T } | { ok: false; error: string; field?: string; code?: string; attendee?: DoorMarkResult }
+export type Result<T> = { ok: true; data: T } | { ok: false; error: string; field?: string; code?: string; status?: number; attendee?: DoorMarkResult }
 
 const CONNECTION_ERROR = 'No se pudo conectar con el servidor. Revisá tu conexión.'
 

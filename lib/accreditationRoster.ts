@@ -279,7 +279,7 @@ async function request<T>(url: string, init: RequestInit, fallbackError: string)
   try {
     const res = await browserFetch(url, init)
     const body = (await res.json().catch(() => ({}))) as { error?: string; field?: string; code?: string } & Record<string, unknown>
-    if (!res.ok) return { ok: false, error: body.error ?? fallbackError, field: body.field, code: body.code }
+    if (!res.ok) return { ok: false, error: body.error ?? fallbackError, field: body.field, code: body.code, status: res.status }
     return { ok: true, data: body as T }
   } catch {
     return { ok: false, error: CONNECTION_ERROR }
@@ -395,8 +395,17 @@ export function rosterApi(eventId: string) {
       request<{ rows: AttendanceRow[]; today: string }>(p.attendance(), json('GET'), 'No se pudo cargar la asistencia'),
     /** La nómina para buscar en el dispositivo: por tandas (`after`) o solo lo que cambió (`since`). */
     checkRoster: (q: { since?: string; after?: string }) => request<CheckRoster>(p.checkRoster(q), json('GET'), 'No se pudo cargar la nómina'),
-    log: (input: { subject_type: 'person' | 'vehicle'; subject_id: string; decision: 'allowed' | 'denied'; note?: string }) =>
-      request<{ ok: true; last_access: LastAccess }>(p.checkLog(), json('POST', input), 'No se pudo registrar'),
+    /** `id` lo elige el dispositivo (mandarlo dos veces no duplica) y `ago_ms` es hace cuánto pasó. Ver `lib/accessQueue`. */
+    log: async (
+      input: { id: string; subject_type: 'person' | 'vehicle'; subject_id: string; decision: 'allowed' | 'denied'; ago_ms: number },
+      timeoutMs: number,
+    ) => {
+      const abort = new AbortController()
+      const timer = setTimeout(() => abort.abort(), timeoutMs)
+      const r = await request<{ ok: true; last_access: LastAccess }>(p.checkLog(), { ...json('POST', input), signal: abort.signal }, 'No se pudo registrar')
+      clearTimeout(timer)
+      return r
+    },
     recent: () => request<{ logs: AccessLogRow[] }>(p.checkRecent(), json('GET'), 'No se pudo cargar el registro'),
   }
 }
