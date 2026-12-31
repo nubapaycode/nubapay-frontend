@@ -560,7 +560,7 @@ function ResultCard({
                         {d.label} <ExternalLink size={11} className="shrink-0 text-gray-400" aria-hidden />
                       </button>
                       <span className="block text-[12px] text-gray-500">
-                        {[d.source === 'contractor' ? 'Global' : 'Individual', d.expires_on && `Vence ${d.expires_on.split('-').reverse().join('/')}`]
+                        {[d.source === 'contractor' ? 'De empresa' : 'Individual', d.expires_on && `Vence ${d.expires_on.split('-').reverse().join('/')}`]
                           .filter(Boolean)
                           .join(' · ')}
                       </span>

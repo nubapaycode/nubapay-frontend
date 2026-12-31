@@ -5,7 +5,6 @@ import {
   Car,
   ChevronLeft,
   ChevronRight,
-  FileText,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -28,7 +27,6 @@ import { Btn, ErrorNote, FieldLabel, Switch, inputClass, useConfirm } from '@/co
 import { DateTimeField } from '@/components/organizer/DateTimeField'
 import { ORGANIZER_MOTION_CSS } from '@/components/organizer/motionStyles'
 import { SkeletonRegion } from '@/components/organizer/skeletons'
-import { usePageTitleClass } from '@/components/organizer/PageTitleContext'
 import { SelectField } from '@/components/ui/SelectField'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { FaceAvatar } from '@/components/ui/FaceAvatar'
@@ -66,7 +64,6 @@ import {
   RosterFormDrawer,
   SchedulePicker,
   contractorToForm,
-  docsCountText,
   type ContractorFormValue,
 } from './shared'
 
@@ -100,7 +97,6 @@ export function ContractorDetailView({ contractorId }: { contractorId: string })
   const { event } = useAccreditationEvent()
   const api = useMemo(() => rosterApi(event.id), [event.id])
   const router = useRouter()
-  const pageTitleClass = usePageTitleClass()
   const back = `${ACCREDITATION_HOME}/${event.id}/personal`
 
   const [c, setC] = useState<Contractor | null>(null)
@@ -202,7 +198,7 @@ export function ContractorDetailView({ contractorId }: { contractorId: string })
             {initials(c.business_name)}
           </span>
           <div className="min-w-0">
-            <h1 className={cn('break-words text-[20px] font-medium leading-tight tracking-tight text-gray-900 sm:truncate sm:text-[22px] sm:leading-normal', pageTitleClass)}>{c.business_name}</h1>
+            <h1 className="break-words text-[20px] font-medium leading-tight tracking-tight text-gray-900 sm:text-[22px]">{c.business_name}</h1>
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-gray-500">
               {meta.map((m, i) => (
                 <span key={m} className="inline-flex items-center gap-2">
@@ -241,7 +237,7 @@ export function ContractorDetailView({ contractorId }: { contractorId: string })
         <ErrorNote>{error}</ErrorNote>
       </div>
 
-      <div className="mt-5 grid grid-cols-3 gap-2 sm:gap-3 lg:grid-cols-4">
+      <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
         <Stat
           icon={Users}
           label="Personal"
@@ -262,15 +258,7 @@ export function ContractorDetailView({ contractorId }: { contractorId: string })
           onClick={() => setTab('vehicles')}
           index={1}
         />
-        <Stat
-          icon={FileText}
-          label="Documentación"
-          value={String(docsTotal)}
-          detail={docsCountText(c.docs_summary) || 'Archivos subidos'}
-          onClick={() => setTab('docs')}
-          index={2}
-        />
-        <div className={cn(card, 'nb-rise col-span-3 p-3.5 sm:p-4 lg:col-span-1')} style={{ animationDelay: '180ms' }}>
+        <div className={cn(card, 'nb-rise col-span-2 p-3.5 sm:col-span-1 sm:p-4')} style={{ animationDelay: '120ms' }}>
           <p className="text-[12px] text-gray-500">Entrada válida</p>
           <div className="mt-2">
             <DayChips value={c.day_phases} />
@@ -578,9 +566,9 @@ function DetailSkeleton() {
           <Skeleton className="h-3.5 w-80" />
         </div>
       </div>
-      <div className="mt-5 grid grid-cols-3 gap-2 sm:gap-3 lg:grid-cols-4">
-        {[0, 1, 2, 3].map(i => (
-          <div key={i} className={cn(card, 'space-y-2.5 p-3 sm:p-4', i === 3 && 'col-span-3 lg:col-span-1')}>
+      <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
+        {[0, 1, 2].map(i => (
+          <div key={i} className={cn(card, 'space-y-2.5 p-3 sm:p-4', i === 2 && 'col-span-2 sm:col-span-1')}>
             <Skeleton className="h-3 w-full max-w-20" />
             <Skeleton className="h-6 w-12" />
             <Skeleton className="hidden h-3 w-full max-w-32 sm:block" />
@@ -692,8 +680,9 @@ function DocumentsPanel({
     <div className="space-y-4">
       <p className="flex items-start gap-2 rounded-xl bg-gray-50 px-3.5 py-2.5 text-[12.5px] text-gray-600">
         <Info size={14} className="mt-0.5 shrink-0 text-gray-400" aria-hidden />
-        Los archivos globales valen para todo el personal de la empresa. Si un documento es distinto para cada persona, subilo en su ficha
-        desde Personal. Al subir un archivo leemos el personal y los vehículos que figuran, para que los agregues sin cargarlos a mano.
+        Los archivos que subís acá son de empresa y valen para todo su personal. Si un documento es distinto para cada persona, subilo en
+        su ficha, desde Personal: queda como individual y acá ves de quién es. Al subir un archivo de empresa leemos el personal y los
+        vehículos que figuran, para que los agregues sin cargarlos a mano.
       </p>
       <ErrorNote>{error}</ErrorNote>
       {groups.map(([group, docs], gi) => {
@@ -703,8 +692,8 @@ function DocumentsPanel({
             <header className="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-3.5">
               <h2 className="text-[14px] font-medium text-gray-900">{DOC_GROUP_LABEL[group] ?? group}</h2>
               {uploaded > 0 && (
-                <span className="text-[12px] tabular-nums text-gray-500">
-                  {uploaded} {uploaded === 1 ? 'global subido' : 'globales subidos'}
+                <span className="shrink-0 text-[12px] tabular-nums text-gray-500">
+                  {uploaded} de empresa
                 </span>
               )}
             </header>
@@ -715,7 +704,7 @@ function DocumentsPanel({
                   label={d.label}
                   doc={d}
                   uploadLabel="Subir"
-                  scope="Global"
+                  scope="De empresa"
                   hint={individualHint(contractor, d.key)}
                   onPatch={async patch => {
                     const r = await api.patchDoc(contractor.id, d.key, patch)
@@ -787,7 +776,7 @@ export function DocRow({
   doc: DocInfo
   hint?: string
   /** De quién es el archivo subido. */
-  scope?: 'Global' | 'Individual'
+  scope?: 'De empresa' | 'Individual'
   fromCompany?: boolean
   uploadLabel?: string
   onPatch: (p: DocPatch) => Promise<void>
@@ -1087,7 +1076,7 @@ function PeoplePanel({
                       <span className="hidden md:block">
                         <DayChips value={p.day_phases} />
                       </span>
-                      <span className="justify-self-end md:justify-self-start">
+                      <span className="order-last col-span-2 pl-11 md:order-none md:col-span-1 md:pl-0">
                         <DocsCount summary={personDocsCount(p)} />
                       </span>
                       <span className="hidden justify-self-end md:block">
@@ -1245,7 +1234,7 @@ function StagedDocs({
         Archivos individuales <span className="font-normal text-gray-400">· opcional</span>
       </p>
       <p className="mb-3 mt-0.5 text-[12px] text-gray-500">
-        Solo para esta persona. Podés subirlos ahora o después. Si es el mismo para todos, subilo en Archivos globales.
+        Solo para esta persona. Podés subirlos ahora o después. Si es el mismo para todos, subilo en la pestaña Documentación.
       </p>
       <ul className="divide-y divide-gray-100 rounded-xl border border-line">
         {contractor.documents.map(d => {
@@ -1257,7 +1246,7 @@ function StagedDocs({
                 {file ? (
                   <p className="truncate text-[12px] text-gray-500">{file.name}</p>
                 ) : d.has_file ? (
-                  <p className="text-[12px] text-gray-500">Subido como global</p>
+                  <p className="text-[12px] text-gray-500">Subido como archivo de empresa</p>
                 ) : null}
               </div>
               <div className="flex items-center gap-1">
@@ -1317,7 +1306,7 @@ function PersonDocs({
             label={d.label}
             doc={d}
             fromCompany={d.source === 'contractor'}
-            scope={d.source === 'contractor' ? 'Global' : 'Individual'}
+            scope={d.source === 'contractor' ? 'De empresa' : 'Individual'}
             uploadLabel="Subir individual"
             onPatch={async patch => done(await api.patchPersonDoc(person.id, d.key, patch))}
             onUpload={async file => done(await api.uploadPersonDoc(person.id, d.key, file))}

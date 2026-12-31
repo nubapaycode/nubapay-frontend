@@ -329,7 +329,7 @@ export const ACC_DOC_ARTICLES: DocArticle<AccDocGroupKey>[] = [
       },
     ],
     notes: [
-      'No habilitado: la persona o el vehículo está bloqueado, o la entrada no vale hoy. Con observaciones: venció algún documento. En “Documentos subidos” ves cuáles hay y si son globales o individuales.',
+      'No habilitado: la persona o el vehículo está bloqueado, o la entrada no vale hoy. Con observaciones: venció algún documento. En “Documentos subidos” ves cuáles hay y si son de empresa o individuales.',
       'Cada resultado muestra al responsable de la empresa y su teléfono, para llamarlo si surge un problema en la puerta.',
     ],
     tips: ['Funciona igual desde el celular, así que podés poner a alguien del equipo con este permiso en cada acceso al predio.'],
@@ -346,7 +346,7 @@ export const ACC_DOC_ARTICLES: DocArticle<AccDocGroupKey>[] = [
     steps: [
       {
         title: 'El estado de la nómina',
-        body: 'Arriba ves cuántas empresas cargaste, cuántas tienen documentos subidos y cuánto personal y cuántos vehículos están autorizados a entrar.',
+        body: 'Arriba ves cuántas empresas cargaste, cuánto personal y cuántos vehículos están autorizados a entrar.',
         image: img.personal,
         spot: at(740, 190),
       },

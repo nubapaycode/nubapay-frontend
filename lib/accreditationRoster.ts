@@ -153,7 +153,7 @@ export type VehicleInput = Partial<Omit<Vehicle, 'id' | 'contractor_id' | 'insur
 }
 export type DocPatch = { note?: string | null; expires_on?: string | null; remove_file?: boolean }
 
-export type RosterTotals = { contractors: number; with_docs: number; people: number; vehicles: number }
+export type RosterTotals = { contractors: number; people: number; vehicles: number }
 
 export type BulkResult = { added: { people: number; vehicles: number }; skipped: string[] }
 

@@ -38,10 +38,10 @@ export function DocStatePill({ state }: { state: DocState }) {
   )
 }
 
-/** `2 globales · 1 individual`; vacío si no se subió ninguno. */
+/** `2 de empresa · 1 individual`; vacío si no se subió ninguno. */
 export function docsCountText({ global, individual }: DocsSummary): string {
   return [
-    global > 0 && `${global} ${global === 1 ? 'global' : 'globales'}`,
+    global > 0 && `${global} de empresa`,
     individual > 0 && `${individual} ${individual === 1 ? 'individual' : 'individuales'}`,
   ]
     .filter(Boolean)

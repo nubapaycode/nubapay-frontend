@@ -16,7 +16,7 @@ import { KIND_LABEL, rosterApi, type Contractor, type RosterTotals } from '@/lib
 import { ACCREDITATION_HOME } from '@/lib/modules'
 import { cn } from '@/lib/utils'
 
-import { ContractorFields, DocsCount, RosterFormDrawer, docsCountText, emptyContractor, type ContractorFormValue } from './shared'
+import { ContractorFields, DocsCount, RosterFormDrawer, emptyContractor, type ContractorFormValue } from './shared'
 
 /** Empresas del evento con su personal y vehículos: cada empresa se carga en la plataforma. */
 export function RosterListView() {
@@ -85,7 +85,7 @@ export function RosterListView() {
         }
       />
 
-      {totals ? <RosterStats totals={totals} rows={q ? null : rows} /> : <div className="mb-6"><StatCardsSkeleton count={4} /></div>}
+      {totals ? <RosterStats totals={totals} rows={q ? null : rows} /> : <div className="mb-6"><StatCardsSkeleton count={3} cols="grid-cols-3" /></div>}
 
       <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
         <label className="relative flex-1 sm:max-w-sm">
@@ -209,10 +209,10 @@ export function RosterListView() {
                       </span>
                       <ChevronRight size={16} className="shrink-0 text-gray-300 md:hidden" aria-hidden />
                     </span>
-                    <span className="order-last justify-self-end md:order-none md:justify-self-start">
+                    <span className="order-last col-span-2 -mt-1.5 pl-12 md:order-none md:col-span-1 md:mt-0 md:pl-0">
                       <DocsCount summary={c.docs_summary} />
                     </span>
-                    <span className="flex gap-3 pl-12 text-[12.5px] text-gray-500 md:contents md:pl-0">
+                    <span className="col-span-2 flex gap-3 pl-12 text-[12.5px] text-gray-500 md:contents md:pl-0">
                       <span className="tabular-nums md:text-right md:text-[13px] md:text-gray-900">
                         {c.counts.people}
                         <span className="text-gray-500 md:hidden"> {c.counts.people === 1 ? 'persona' : 'personas'}</span>
@@ -265,14 +265,10 @@ const statCard = 'nb-rise flex flex-col rounded-2xl border border-line bg-white 
 
 /** Totales del evento. `rows` (sin búsqueda) suma los detalles que salen de la lista. */
 function RosterStats({ totals, rows }: { totals: RosterTotals; rows: Contractor[] | null }) {
-  const uploaded = rows?.reduce(
-    (a, c) => ({ global: a.global + c.docs_summary.global, individual: a.individual + c.docs_summary.individual }),
-    { global: 0, individual: 0 },
-  )
   const empty = rows?.filter(c => c.counts.people === 0).length
   const withPeople = rows?.filter(c => c.counts.people > 0).length
   return (
-    <div className="mb-6 grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+    <div className="mb-6 grid grid-cols-3 gap-2 sm:gap-3">
       <div className={statCard}>
         <p className="text-[12px] text-gray-500">Empresas</p>
         <AnimatedCount value={totals.contractors} className="mt-1 text-[22px] font-medium sm:text-[26px] tabular-nums tracking-tight text-gray-900" />
@@ -286,22 +282,10 @@ function RosterStats({ totals, rows }: { totals: RosterTotals; rows: Contractor[
       </div>
 
       <div className={statCard} style={{ animationDelay: '60ms' }}>
-        <p className="text-[12px] text-gray-500">Con documentos</p>
-        <AnimatedCount
-          value={totals.with_docs}
-          delay={60}
-          className="mt-1 text-[22px] font-medium sm:text-[26px] tabular-nums tracking-tight text-gray-900"
-        />
-        <p className="mt-auto pt-1 text-[12px] sm:pt-3 text-gray-500">
-          {(uploaded && docsCountText(uploaded)) || 'Empresas con archivos subidos'}
-        </p>
-      </div>
-
-      <div className={statCard} style={{ animationDelay: '120ms' }}>
         <p className="text-[12px] text-gray-500">Personal</p>
         <AnimatedCount
           value={totals.people}
-          delay={120}
+          delay={60}
           className="mt-1 text-[22px] font-medium sm:text-[26px] tabular-nums tracking-tight text-gray-900"
         />
         <p className="mt-auto pt-1 text-[12px] sm:pt-3 text-gray-500">
@@ -309,11 +293,11 @@ function RosterStats({ totals, rows }: { totals: RosterTotals; rows: Contractor[
         </p>
       </div>
 
-      <div className={statCard} style={{ animationDelay: '180ms' }}>
+      <div className={statCard} style={{ animationDelay: '120ms' }}>
         <p className="text-[12px] text-gray-500">Vehículos</p>
         <AnimatedCount
           value={totals.vehicles}
-          delay={180}
+          delay={120}
           className="mt-1 text-[22px] font-medium sm:text-[26px] tabular-nums tracking-tight text-gray-900"
         />
         <p className="mt-auto pt-1 text-[12px] sm:pt-3 text-gray-500">Autorizados a entrar al predio</p>

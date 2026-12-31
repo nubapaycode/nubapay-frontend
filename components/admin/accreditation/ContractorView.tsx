@@ -82,7 +82,7 @@ export function AdminContractorView({ eventId, contractorId }: { eventId: string
             ))}
           </Section>
 
-          <Section title="Documentos globales" empty={!c.documents.some(d => d.has_file) && 'No se subió ningún archivo global.'}>
+          <Section title="Documentos de empresa" empty={!c.documents.some(d => d.has_file) && 'No se subió ningún archivo de empresa.'}>
             {c.documents.filter(d => d.has_file).map(d => (
               <li key={d.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 sm:px-5">
                 <span className="min-w-0">

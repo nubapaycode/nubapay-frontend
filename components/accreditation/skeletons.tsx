@@ -125,11 +125,11 @@ export function AttendeesPageSkeleton() {
   )
 }
 
-/** Empresas: cuatro tarjetas, filtros y la tabla. */
+/** Empresas: tres tarjetas, filtros y la tabla. */
 export function RosterPageSkeleton({ stats = true }: { stats?: boolean }) {
   return (
     <SkeletonRegion label="Cargando empresas" className="space-y-5">
-      {stats && <StatCardsSkeleton count={4} />}
+      {stats && <StatCardsSkeleton count={3} cols="grid-cols-3" />}
       <ToolbarSkeleton filters={['w-16', 'w-44']} />
       <TableSkeleton
         grid="md:grid-cols-[minmax(0,1fr)_150px_80px_80px_20px] md:gap-x-4"
