@@ -39,6 +39,7 @@ import {
 } from '@/lib/accreditationRoster'
 import { EMPTY_QUEUE, accessQueueFor, withPending, type PendingLog } from '@/lib/accessQueue'
 import { MIN_QUERY, accessRosterFor, searchAccess, toResult } from '@/lib/accessRoster'
+import { AR_TIME_ZONE } from '@/lib/dateTime'
 import { cn } from '@/lib/utils'
 
 import { AttachmentList } from './Attachments'
@@ -48,8 +49,10 @@ import { DayChips, DocStatePill } from './shared'
 /** Con varias puertas a la vez, la nómina se pone al día sola. */
 const REFRESH_MS = 10_000
 const MAX_SHOWN = 20
-/** Lo que se frena el botón al registrar, para que un doble toque no cuente dos ingresos. */
-const TAP_GUARD_MS = 1200
+/** Tras registrar se ignoran los toques por un momento: un doble toque no cuenta dos ingresos. */
+const TAP_GUARD_MS = 700
+/** Sin la demora del celular por si es un doble toque para agrandar, y con respuesta al apretar. */
+const TAP = 'touch-manipulation active:scale-[0.97] active:brightness-90'
 
 const VERDICT: Record<Verdict, { label: string; band: string; badge: string; Icon: typeof CheckCircle2 }> = {
   allowed: {
@@ -78,6 +81,12 @@ function timeAgo(iso: string | null): string {
   if (isNaN(d.getTime())) return ''
   return new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(d)
 }
+
+const timeOnly = (iso: string | null) =>
+  iso ? new Intl.DateTimeFormat('es-AR', { timeZone: AR_TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso)) : ''
+
+/** Día en Argentina, como el `today` del servidor. */
+const arDay = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: AR_TIME_ZONE }).format(new Date(iso))
 
 /** Patente con el aspecto de una chapa. */
 function Plate({ plate, size = 'lg' }: { plate: string; size?: 'sm' | 'lg' }) {
@@ -315,7 +324,7 @@ export function AccessControlView({ eventId }: { eventId: string }) {
                   r.type === 'person'
                     ? { label: r.person.full_name, detail: `DNI ${r.person.dni}` }
                     : { label: r.vehicle.plate, detail: r.vehicle.brand_model ?? '' }
-                return queue.add({ subject_type: r.type, subject_id: x.id, decision, contractor: r.contractor.business_name, ...subject })
+                void queue.add({ subject_type: r.type, subject_id: x.id, decision, contractor: r.contractor.business_name, ...subject })
               }}
               api={api}
             />
@@ -389,13 +398,11 @@ function ResultCard({
   /** Hay varios resultados: en el celular cada uno arranca plegado. */
   collapsible: boolean
   today?: string
-  /** Lo guarda en el dispositivo; termina cuando se mandó o cuando no se pudo. */
-  onLog: (decision: 'allowed' | 'denied') => Promise<void>
+  onLog: (decision: 'allowed' | 'denied') => void
   api: ReturnType<typeof rosterApi>
 }) {
-  const [busy, setBusy] = useState<'allowed' | 'denied' | null>(null)
   const [error, setError] = useState('')
-  const tapped = useRef(false)
+  const tappedAt = useRef(0)
   const [showDocs, setShowDocs] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const folded = collapsible && !expanded
@@ -411,16 +418,15 @@ function ResultCard({
   const blocks = r.issues.filter(i => i.level === 'block')
   const warnings = r.issues.filter(i => i.level !== 'block')
 
-  const log = async (decision: 'allowed' | 'denied') => {
-    // El estado llega tarde para dos toques casi juntos.
-    if (tapped.current) return
-    tapped.current = true
-    setBusy(decision)
+  /** Lo último que se registró hoy, en esta puerta o en otra. */
+  const done = r.last_access?.at && arDay(r.last_access.at) === today ? r.last_access : null
+
+  /** No espera al servidor: se guarda en el dispositivo y la pantalla cambia en el momento. */
+  const log = (decision: 'allowed' | 'denied') => {
+    if (Date.now() - tappedAt.current < TAP_GUARD_MS) return
+    tappedAt.current = Date.now()
     setError('')
-    void onLog(decision)
-    await new Promise(done => setTimeout(done, TAP_GUARD_MS))
-    tapped.current = false
-    setBusy(null)
+    onLog(decision)
   }
 
   return (
@@ -526,21 +532,48 @@ function ResultCard({
           </div>
         )}
 
-        {/* Las acciones arriba de los datos: es lo que se usa en la puerta. */}
-        <div className="mt-4 grid gap-2 sm:grid-cols-2">
-          <Btn
-            className="h-12 rounded-xl text-[15px]"
-            onClick={() => void log('allowed')}
-            loading={busy === 'allowed'}
-            disabled={busy !== null}
-            variant={r.verdict === 'denied' ? 'secondary' : 'primary'}
-          >
-            {busy !== 'allowed' && <CheckCircle2 size={17} aria-hidden />} {r.verdict === 'denied' ? 'Dejar pasar igual' : 'Registrar ingreso'}
-          </Btn>
-          <Btn className="h-12 rounded-xl text-[15px]" variant="danger" onClick={() => void log('denied')} loading={busy === 'denied'} disabled={busy !== null}>
-            {busy !== 'denied' && <Ban size={17} aria-hidden />} No permitir ingreso
-          </Btn>
-        </div>
+        {/* Las acciones arriba de los datos: es lo que se usa en la puerta. Una vez registrado, en su lugar queda el resultado. */}
+        {done ? (
+          <div className="mt-4">
+            <p
+              role="status"
+              className={cn(
+                'flex h-12 items-center justify-center gap-2 rounded-xl text-[15px] font-medium',
+                done.decision === 'allowed' ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700',
+              )}
+            >
+              {done.decision === 'allowed' ? <CheckCircle2 size={17} aria-hidden /> : <Ban size={17} aria-hidden />}
+              {done.decision === 'allowed' ? 'Ingreso registrado' : 'Ingreso no permitido'}
+              <span className="font-normal tabular-nums opacity-75">{timeOnly(done.at)}</span>
+            </p>
+            {/* Para corregir un toque equivocado o si salió y vuelve a entrar. */}
+            <div className="mt-1 flex flex-wrap justify-center gap-x-2">
+              {done.decision === 'allowed' ? (
+                <>
+                  <Btn variant="ghost" className={TAP} onClick={() => log('allowed')}>
+                    Registrar otro ingreso
+                  </Btn>
+                  <Btn variant="ghost" className={TAP} onClick={() => log('denied')}>
+                    No permitir
+                  </Btn>
+                </>
+              ) : (
+                <Btn variant="ghost" className={TAP} onClick={() => log('allowed')}>
+                  Dejar pasar
+                </Btn>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="mt-4 grid gap-2 sm:grid-cols-2">
+            <Btn className={cn(TAP, 'h-12 rounded-xl text-[15px]')} onClick={() => log('allowed')} variant={r.verdict === 'denied' ? 'secondary' : 'primary'}>
+              <CheckCircle2 size={17} aria-hidden /> {r.verdict === 'denied' ? 'Dejar pasar igual' : 'Registrar ingreso'}
+            </Btn>
+            <Btn className={cn(TAP, 'h-12 rounded-xl text-[15px]')} variant="danger" onClick={() => log('denied')}>
+              <Ban size={17} aria-hidden /> No permitir ingreso
+            </Btn>
+          </div>
+        )}
 
         {/* Datos */}
         <dl className="mt-5 grid gap-x-6 gap-y-4 border-t border-gray-100 pt-4 sm:grid-cols-2">
