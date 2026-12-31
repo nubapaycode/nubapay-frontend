@@ -82,15 +82,15 @@ export function AdminContractorView({ eventId, contractorId }: { eventId: string
             ))}
           </Section>
 
-          <Section title="Documentación" empty={c.documents.length === 0 && 'Sin documentos pedidos.'}>
-            {c.documents.map(d => (
+          <Section title="Documentos globales" empty={!c.documents.some(d => d.has_file) && 'No se subió ningún archivo global.'}>
+            {c.documents.filter(d => d.has_file).map(d => (
               <li key={d.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 sm:px-5">
                 <span className="min-w-0">
                   <span className="block text-[13px]">{d.label}</span>
-                  {d.has_file && fileButton(d.file_name ?? 'Archivo', { doc: d.key })}
+                  {fileButton(d.file_name ?? 'Archivo', { doc: d.key })}
                 </span>
                 <span className="flex items-center gap-2 text-[12px] text-gray-500">
-                  {d.has_file && d.expires_on && `Vence ${shortDate(d.expires_on)}`} <DocStatePill state={d.state} />
+                  {d.expires_on && `Vence ${shortDate(d.expires_on)}`} <DocStatePill state={d.state} />
                 </span>
               </li>
             ))}

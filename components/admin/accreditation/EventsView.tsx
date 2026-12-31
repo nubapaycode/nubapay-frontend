@@ -136,7 +136,7 @@ export function AdminEventView({ eventId }: { eventId: string }) {
                 <span className="shrink-0 text-right text-[12.5px] tabular-nums text-gray-500">
                   {plural(c.counts.people, 'persona', 'personas')}
                   <span className="block text-[12px]">
-                    Documentos {c.docs_summary.loaded}/{c.docs_summary.total}
+                    {plural(c.docs_summary.global + c.docs_summary.individual, 'documento', 'documentos')}
                   </span>
                 </span>
                 <ChevronRight size={15} className="shrink-0 text-gray-300 group-hover:text-gray-500" aria-hidden />

@@ -24,13 +24,13 @@ import { cn } from '@/lib/utils'
 
 /** Piezas compartidas de la nómina de acreditación (carga y control de acceso). */
 
-export const DOC_STATE_STYLE: Record<DocState, string> = {
-  missing: 'bg-gray-100 text-gray-600',
+export const DOC_STATE_STYLE: Record<Exclude<DocState, 'missing'>, string> = {
   loaded: 'bg-green-50 text-green-700',
   expired: 'bg-red-50 text-red-700',
 }
 
 export function DocStatePill({ state }: { state: DocState }) {
+  if (state === 'missing') return null
   return (
     <span className={cn('inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-medium', DOC_STATE_STYLE[state])}>
       {DOC_STATE_LABEL[state]}
@@ -38,14 +38,19 @@ export function DocStatePill({ state }: { state: DocState }) {
   )
 }
 
-export function DocsProgress({ summary }: { summary: DocsSummary }) {
-  if (summary.total === 0) return null
-  const tone = summary.complete ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'
-  return (
-    <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium', tone)}>
-      {summary.complete ? 'Documentación completa' : `Documentación ${summary.loaded}/${summary.total}`}
-    </span>
-  )
+/** `2 globales · 1 individual`; vacío si no se subió ninguno. */
+export function docsCountText({ global, individual }: DocsSummary): string {
+  return [
+    global > 0 && `${global} ${global === 1 ? 'global' : 'globales'}`,
+    individual > 0 && `${individual} ${individual === 1 ? 'individual' : 'individuales'}`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+export function DocsCount({ summary }: { summary: DocsSummary }) {
+  const text = docsCountText(summary)
+  return <span className={cn('text-[12px] tabular-nums', text ? 'text-gray-700' : 'text-gray-400')}>{text || '—'}</span>
 }
 
 /** Días en que vale la entrada, con su etapa. Sin días: todos. `today` resalta el día de hoy. */

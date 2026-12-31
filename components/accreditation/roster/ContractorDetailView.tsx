@@ -43,6 +43,7 @@ import {
   type DayPhases,
   type DocInfo,
   type DocPatch,
+  type DocsSummary,
   type Person,
   type PersonInput,
   type RosterApi,
@@ -60,10 +61,12 @@ import {
   DOC_ACCEPT,
   DayChips,
   DocStatePill,
+  DocsCount,
   FilePickButton,
   RosterFormDrawer,
   SchedulePicker,
   contractorToForm,
+  docsCountText,
   type ContractorFormValue,
 } from './shared'
 
@@ -86,9 +89,10 @@ function sameDays(a: DayPhases, b: DayPhases): boolean {
   return key(a) === key(b)
 }
 
-function docsOf(docs: { state: string }[]) {
-  const loaded = docs.filter(d => d.state === 'loaded').length
-  return { loaded, total: docs.length, complete: docs.length > 0 && loaded === docs.length }
+/** Archivos que valen para una persona: el individual si tiene, si no el global de la empresa. */
+function personDocsCount(p: Person): DocsSummary {
+  const of = (source: 'person' | 'contractor') => p.documents.filter(d => d.source === source).length
+  return { global: of('contractor'), individual: of('person') }
 }
 
 export function ContractorDetailView({ contractorId }: { contractorId: string }) {
@@ -135,8 +139,8 @@ export function ContractorDetailView({ contractorId }: { contractorId: string })
   const people = c.people ?? []
   const vehicles = c.vehicles ?? []
   const blocked = people.filter(p => p.blocked).length + vehicles.filter(v => v.blocked).length
-  const peopleWithDocs = people.filter(p => docsOf(p.documents).complete).length
-  const docs = c.docs_summary
+  const withOwnDocs = people.filter(p => personDocsCount(p).individual > 0).length
+  const docsTotal = c.docs_summary.global + c.docs_summary.individual
 
   const openEdit = () => {
     setForm(contractorToForm(c))
@@ -176,7 +180,7 @@ export function ContractorDetailView({ contractorId }: { contractorId: string })
   const tabs: { key: Tab; label: string; count?: string }[] = [
     { key: 'people', label: 'Personal', count: String(people.length) },
     { key: 'vehicles', label: 'Vehículos', count: String(vehicles.length) },
-    { key: 'docs', label: 'Documentación', count: docs.total ? `${docs.loaded}/${docs.total}` : undefined },
+    { key: 'docs', label: 'Documentación', count: docsTotal ? String(docsTotal) : undefined },
     { key: 'info', label: 'Datos' },
   ]
 
@@ -242,7 +246,7 @@ export function ContractorDetailView({ contractorId }: { contractorId: string })
           icon={Users}
           label="Personal"
           value={String(people.length)}
-          detail={people.length === 0 ? 'Todavía no cargaron a nadie' : `${peopleWithDocs} con documentos al día`}
+          detail={people.length === 0 ? 'Todavía no cargaron a nadie' : withOwnDocs ? `${withOwnDocs} con archivos individuales` : 'Autorizados a entrar'}
           onClick={() => setTab('people')}
           index={0}
         />
@@ -253,7 +257,7 @@ export function ContractorDetailView({ contractorId }: { contractorId: string })
           detail={
             vehicles.length === 0
               ? 'Sin vehículos autorizados'
-              : `${vehicles.filter(v => v.insurance_doc.state === 'loaded').length} con seguro cargado`
+              : `${vehicles.filter(v => v.insurance_doc.has_file).length} con seguro subido`
           }
           onClick={() => setTab('vehicles')}
           index={1}
@@ -261,10 +265,8 @@ export function ContractorDetailView({ contractorId }: { contractorId: string })
         <Stat
           icon={FileText}
           label="Documentación"
-          value={docs.total ? `${docs.loaded}/${docs.total}` : '—'}
-          detail={docs.complete ? 'Completa' : docs.total ? `Faltan ${docs.total - docs.loaded}` : 'Sin documentos pedidos'}
-          tone={docs.total === 0 ? undefined : docs.complete ? 'green' : 'amber'}
-          progress={docs.total ? docs.loaded / docs.total : undefined}
+          value={String(docsTotal)}
+          detail={docsCountText(c.docs_summary) || 'Archivos subidos'}
           onClick={() => setTab('docs')}
           index={2}
         />
@@ -407,8 +409,6 @@ function Stat({
   label,
   value,
   detail,
-  tone,
-  progress,
   onClick,
   index,
 }: {
@@ -416,8 +416,6 @@ function Stat({
   label: string
   value: string
   detail: string
-  tone?: 'green' | 'amber'
-  progress?: number
   onClick: () => void
   index: number
 }) {
@@ -433,22 +431,7 @@ function Stat({
         <Icon size={15} strokeWidth={1.75} className="hidden shrink-0 text-gray-400 sm:block transition-colors group-hover:text-gray-900" aria-hidden />
       </span>
       <span className="mt-1 block text-[20px] font-medium tabular-nums sm:mt-1.5 sm:text-[22px] tracking-tight text-gray-900">{value}</span>
-      {progress !== undefined && (
-        <span className="mt-2 block h-1 overflow-hidden rounded-full bg-gray-100">
-          <span
-            className={cn('block h-full rounded-full transition-[width] duration-700 ease-out', tone === 'green' ? 'bg-green-600' : 'bg-amber-500')}
-            style={{ width: `${Math.round(progress * 100)}%` }}
-          />
-        </span>
-      )}
-      <span
-        className={cn(
-          'mt-1.5 hidden text-[12px] sm:block',
-          tone === 'green' ? 'text-green-700' : 'text-gray-500',
-        )}
-      >
-        {detail}
-      </span>
+      <span className="mt-1.5 hidden text-[12px] text-gray-500 sm:block">{detail}</span>
     </button>
   )
 }
@@ -572,24 +555,6 @@ function EmptyState({ icon: Icon, title, body, action }: { icon: typeof Users; t
       <p className="mt-1 max-w-sm text-[13px] text-gray-500">{body}</p>
       {action && <div className="mt-4">{action}</div>}
     </div>
-  )
-}
-
-function DocsMeter({ loaded, total }: { loaded: number; total: number }) {
-  if (total === 0) return <span className="text-[12px] text-gray-400">—</span>
-  const done = loaded === total
-  return (
-    <span className="inline-flex items-center gap-2">
-      <span className="h-1 w-12 overflow-hidden rounded-full bg-gray-100">
-        <span
-          className={cn('block h-full rounded-full', done ? 'bg-green-600' : 'bg-amber-500')}
-          style={{ width: `${(loaded / total) * 100}%` }}
-        />
-      </span>
-      <span className={cn('text-[12px] tabular-nums', done ? 'text-green-700' : 'text-gray-500')}>
-        {loaded}/{total}
-      </span>
-    </span>
   )
 }
 
@@ -732,12 +697,16 @@ function DocumentsPanel({
       </p>
       <ErrorNote>{error}</ErrorNote>
       {groups.map(([group, docs], gi) => {
-        const s = docsOf(docs)
+        const uploaded = docs.filter(d => d.has_file).length
         return (
           <section key={group} className={cn(card, 'nb-rise overflow-hidden')} style={{ animationDelay: `${gi * 60}ms` }}>
             <header className="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-3.5">
               <h2 className="text-[14px] font-medium text-gray-900">{DOC_GROUP_LABEL[group] ?? group}</h2>
-              <DocsMeter loaded={s.loaded} total={s.total} />
+              {uploaded > 0 && (
+                <span className="text-[12px] tabular-nums text-gray-500">
+                  {uploaded} {uploaded === 1 ? 'global subido' : 'globales subidos'}
+                </span>
+              )}
             </header>
             <ul className="divide-y divide-gray-100">
               {docs.map(d => (
@@ -746,12 +715,8 @@ function DocumentsPanel({
                   label={d.label}
                   doc={d}
                   uploadLabel="Subir"
+                  scope="Global"
                   hint={individualHint(contractor, d.key)}
-                  coveredIndividually={
-                    d.state !== 'loaded' &&
-                    (contractor.people?.length ?? 0) > 0 &&
-                    individualCount(contractor, d.key) === contractor.people?.length
-                  }
                   onPatch={async patch => {
                     const r = await api.patchDoc(contractor.id, d.key, patch)
                     if (r.ok) onChange(r.data)
@@ -795,16 +760,12 @@ function DocumentsPanel({
   )
 }
 
-/** Cuántas personas tienen su archivo individual de este documento. */
-function individualCount(contractor: Contractor, key: string): number {
-  return (contractor.people ?? []).filter(p => p.documents.some(d => d.key === key && d.source === 'person' && d.state === 'loaded')).length
-}
-
+/** Quiénes subieron su archivo individual de este documento. */
 function individualHint(contractor: Contractor, key: string): string | undefined {
-  const own = individualCount(contractor, key)
-  const total = contractor.people?.length ?? 0
-  if (own === 0) return undefined
-  return `${own} de ${total} ${total === 1 ? 'persona' : 'personas'} con archivo individual`
+  const names = (contractor.people ?? []).filter(p => p.documents.some(d => d.key === key && d.source === 'person')).map(p => p.full_name)
+  if (names.length === 0) return undefined
+  const rest = names.length - 3
+  return `Individual: ${names.slice(0, 3).join(', ')}${rest > 0 ? ` y ${rest} más` : ''}`
 }
 
 /**
@@ -815,8 +776,8 @@ export function DocRow({
   label,
   doc,
   hint,
+  scope,
   fromCompany = false,
-  coveredIndividually = false,
   uploadLabel = 'Subir',
   onPatch,
   onUpload,
@@ -825,9 +786,9 @@ export function DocRow({
   label: string
   doc: DocInfo
   hint?: string
+  /** De quién es el archivo subido. */
+  scope?: 'Global' | 'Individual'
   fromCompany?: boolean
-  /** Falta el global, pero cada persona tiene el suyo. */
-  coveredIndividually?: boolean
   uploadLabel?: string
   onPatch: (p: DocPatch) => Promise<void>
   onUpload: (f: File) => Promise<void>
@@ -846,8 +807,8 @@ export function DocRow({
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[13px] font-medium text-gray-900">{label}</span>
-          <DocStatePill state={coveredIndividually ? 'loaded' : doc.state} />
-          {fromCompany && <span className="text-[11px] text-gray-500">con el archivo global</span>}
+          <DocStatePill state={doc.state} />
+          {doc.has_file && scope && <span className="text-[11px] text-gray-500">{scope}</span>}
         </div>
         {hint && <p className="mt-0.5 text-[12px] text-gray-500">{hint}</p>}
         {doc.has_file && (
@@ -889,7 +850,7 @@ export function DocRow({
               if (
                 await confirm({
                   title: `¿Quitar el archivo de “${label}”?`,
-                  body: 'El documento queda como pendiente.',
+                  body: 'Se saca de la documentación.',
                   confirmLabel: 'Quitar',
                 })
               )
@@ -932,7 +893,7 @@ function personForm(p: Person | undefined, defaultDays: DayPhases): PersonForm {
   }
 }
 
-type PeopleFilter = 'all' | 'pending' | 'blocked'
+type PeopleFilter = 'all' | 'own' | 'blocked'
 
 function PeoplePanel({
   contractor,
@@ -1017,12 +978,12 @@ function PeoplePanel({
   const people = contractor.people ?? []
   const q = search.trim().toLowerCase()
   const visible = people.filter(p => {
-    if (filter === 'pending' && docsOf(p.documents).complete) return false
+    if (filter === 'own' && personDocsCount(p).individual === 0) return false
     if (filter === 'blocked' && !p.blocked) return false
     if (!q) return true
     return p.full_name.toLowerCase().includes(q) || p.dni.includes(q.replace(/\D/g, '') || q) || (p.role ?? '').toLowerCase().includes(q)
   })
-  const pendingCount = people.filter(p => !docsOf(p.documents).complete).length
+  const ownCount = people.filter(p => personDocsCount(p).individual > 0).length
   const blockedCount = people.filter(p => p.blocked).length
   // La persona con sus documentos al día (cambian al subir un archivo con el formulario abierto).
   const editedPerson = editing && editing !== 'new' ? people.find(p => p.id === editing.id) : undefined
@@ -1052,9 +1013,9 @@ function PeoplePanel({
             <Pill active={filter === 'all'} onClick={() => setFilter('all')}>
               Todos
             </Pill>
-            {pendingCount > 0 && (
-              <Pill active={filter === 'pending'} onClick={() => setFilter('pending')}>
-                Documentos pendientes <span className="tabular-nums opacity-70">{pendingCount}</span>
+            {ownCount > 0 && (
+              <Pill active={filter === 'own'} onClick={() => setFilter('own')}>
+                Con individuales <span className="tabular-nums opacity-70">{ownCount}</span>
               </Pill>
             )}
             {blockedCount > 0 && (
@@ -1064,7 +1025,7 @@ function PeoplePanel({
             )}
           </Toolbar>
           <div className={cn(card, 'overflow-hidden')}>
-            <div className="hidden grid-cols-[minmax(0,2fr)_110px_minmax(0,1.2fr)_minmax(0,1.4fr)_96px_40px] gap-4 border-b border-gray-100 px-4 py-2.5 text-[12px] text-gray-500 md:grid">
+            <div className="hidden grid-cols-[minmax(0,2fr)_110px_minmax(0,1.2fr)_minmax(0,1.4fr)_150px_40px] gap-4 border-b border-gray-100 px-4 py-2.5 text-[12px] text-gray-500 md:grid">
               <span>Persona</span>
               <span>DNI</span>
               <span>Seguro</span>
@@ -1077,13 +1038,12 @@ function PeoplePanel({
             ) : (
               <ul className="divide-y divide-gray-100">
                 {visible.map((p, i) => {
-                  const d = docsOf(p.documents)
                   const insurance = [p.insurance_type, p.insurer].filter(Boolean).join(' · ')
                   return (
                     <li
                       key={p.id}
                       className={cn(
-                        'nb-row group grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 transition-colors hover:bg-gray-50 md:grid-cols-[minmax(0,2fr)_110px_minmax(0,1.2fr)_minmax(0,1.4fr)_96px_40px]',
+                        'nb-row group grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 transition-colors hover:bg-gray-50 md:grid-cols-[minmax(0,2fr)_110px_minmax(0,1.2fr)_minmax(0,1.4fr)_150px_40px]',
                         p.blocked && 'bg-red-50/40 hover:bg-red-50/70',
                       )}
                       style={{ animationDelay: `${Math.min(i, 12) * 25}ms` }}
@@ -1117,18 +1077,18 @@ function PeoplePanel({
                       {/* Celular: puesto y seguro debajo del nombre, y los días solo si no son los de la empresa. */}
                       <span className="order-last col-span-2 space-y-1.5 pl-11 text-[12.5px] text-gray-600 md:hidden">
                         {p.role && <span className="block break-words">{p.role}</span>}
-                        <span className="block">Seguro: {insurance || <span className="text-amber-700">sin datos</span>}</span>
+                        {insurance && <span className="block">Seguro: {insurance}</span>}
                         {!sameDays(p.day_phases, contractor.day_phases) && <DayChips value={p.day_phases} />}
                       </span>
                       <span className="hidden text-[13px] tabular-nums text-gray-700 md:block">{formatDni(p.dni)}</span>
                       <span className="hidden truncate text-[13px] md:block">
-                        {insurance || <span className="text-amber-700">Sin datos</span>}
+                        {insurance || <span className="text-gray-400">—</span>}
                       </span>
                       <span className="hidden md:block">
                         <DayChips value={p.day_phases} />
                       </span>
                       <span className="justify-self-end md:justify-self-start">
-                        <DocsMeter loaded={d.loaded} total={d.total} />
+                        <DocsCount summary={personDocsCount(p)} />
                       </span>
                       <span className="hidden justify-self-end md:block">
                         <ChevronRight size={15} className="text-gray-300 transition-colors group-hover:text-gray-500" aria-hidden />
@@ -1290,15 +1250,14 @@ function StagedDocs({
       <ul className="divide-y divide-gray-100 rounded-xl border border-line">
         {contractor.documents.map(d => {
           const file = value[d.key]
-          const covered = d.state === 'loaded'
           return (
             <li key={d.key} className="flex flex-col gap-2 px-3.5 py-2.5 sm:flex-row sm:items-center">
               <div className="min-w-0 flex-1">
                 <p className="text-[13px] font-medium text-gray-900">{d.label}</p>
                 {file ? (
                   <p className="truncate text-[12px] text-gray-500">{file.name}</p>
-                ) : covered ? (
-                  <p className="text-[12px] text-green-700">Cubierto con el archivo global</p>
+                ) : d.has_file ? (
+                  <p className="text-[12px] text-gray-500">Subido como global</p>
                 ) : null}
               </div>
               <div className="flex items-center gap-1">
@@ -1358,6 +1317,7 @@ function PersonDocs({
             label={d.label}
             doc={d}
             fromCompany={d.source === 'contractor'}
+            scope={d.source === 'contractor' ? 'Global' : 'Individual'}
             uploadLabel="Subir individual"
             onPatch={async patch => done(await api.patchPersonDoc(person.id, d.key, patch))}
             onUpload={async file => done(await api.uploadPersonDoc(person.id, d.key, file))}
@@ -1544,11 +1504,12 @@ function VehiclesPanel({
                       )}
                     </span>
                     <span className="order-last col-span-3 space-y-1.5 text-[12.5px] text-gray-600 md:hidden">
-                      <span className="block">Seguro: {v.insurer || <span className="text-amber-700">sin datos</span>}</span>
+                      {v.insurer && <span className="block">Seguro: {v.insurer}</span>}
                       {!sameDays(v.day_phases, contractor.day_phases) && <DayChips value={v.day_phases} />}
                     </span>
                     <span className="flex min-w-0 items-center gap-2 justify-self-end md:justify-self-start">
                       <DocStatePill state={v.insurance_doc.state} />
+                      {!v.insurance_doc.has_file && !v.insurer && <span className="text-[12px] text-gray-400">—</span>}
                       {v.insurer && <span className="hidden truncate text-[12px] text-gray-500 lg:inline">{v.insurer}</span>}
                     </span>
                     <span className="hidden md:block">

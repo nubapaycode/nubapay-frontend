@@ -29,11 +29,10 @@ export const KIND_LABEL: Record<ContractorKind, string> = {
   autonomous: 'Autónomo / monotributista',
 }
 
-/** Cargado, falta, o pasó su fecha de vencimiento. */
+/** Subido o vencido. `missing` (sin archivo) no se muestra: puede estar como global o como individual. */
 export type DocState = 'missing' | 'loaded' | 'expired'
-export const DOC_STATE_LABEL: Record<DocState, string> = {
-  missing: 'Falta',
-  loaded: 'Cargado',
+export const DOC_STATE_LABEL: Record<Exclude<DocState, 'missing'>, string> = {
+  loaded: 'Subido',
   expired: 'Vencido',
 }
 export const DOC_GROUP_LABEL: Record<string, string> = {
@@ -71,7 +70,8 @@ export type Attachment = {
 export const ATTACHMENT_ACCEPT =
   'application/pdf,image/jpeg,image/png,image/webp,image/heic,.xlsx,.xls,.csv,.doc,.docx'
 
-export type DocsSummary = { total: number; loaded: number; complete: boolean }
+/** Cuántos archivos se subieron: de la empresa y de cada persona. */
+export type DocsSummary = { global: number; individual: number }
 
 export type Person = {
   id: string
@@ -153,7 +153,7 @@ export type VehicleInput = Partial<Omit<Vehicle, 'id' | 'contractor_id' | 'insur
 }
 export type DocPatch = { note?: string | null; expires_on?: string | null; remove_file?: boolean }
 
-export type RosterTotals = { contractors: number; complete: number; people: number; vehicles: number }
+export type RosterTotals = { contractors: number; with_docs: number; people: number; vehicles: number }
 
 export type BulkResult = { added: { people: number; vehicles: number }; skipped: string[] }
 

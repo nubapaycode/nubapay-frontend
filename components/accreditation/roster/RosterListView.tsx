@@ -3,7 +3,7 @@
 import { Building2, ChevronRight, Plus, Search } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { type CSSProperties, useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { useAccreditationEvent } from '@/components/accreditation/AccreditationEventContext'
 import { StatCardsSkeleton } from '@/components/accreditation/skeletons'
@@ -16,7 +16,7 @@ import { KIND_LABEL, rosterApi, type Contractor, type RosterTotals } from '@/lib
 import { ACCREDITATION_HOME } from '@/lib/modules'
 import { cn } from '@/lib/utils'
 
-import { ContractorFields, RosterFormDrawer, emptyContractor, type ContractorFormValue } from './shared'
+import { ContractorFields, DocsCount, RosterFormDrawer, docsCountText, emptyContractor, type ContractorFormValue } from './shared'
 
 /** Empresas del evento con su personal y vehículos: cada empresa se carga en la plataforma. */
 export function RosterListView() {
@@ -51,8 +51,8 @@ export function RosterListView() {
     return () => clearTimeout(t)
   }, [q, load])
 
-  const [filter, setFilter] = useState<'all' | 'pending' | 'complete'>('all')
-  const visible = (rows ?? []).filter(c => filter === 'all' || (filter === 'complete') === c.docs_summary.complete)
+  const [filter, setFilter] = useState<'all' | 'docs'>('all')
+  const visible = (rows ?? []).filter(c => filter === 'all' || hasDocs(c))
 
   const openCreate = () => {
     setForm(emptyContractor())
@@ -85,7 +85,7 @@ export function RosterListView() {
         }
       />
 
-      {totals ? <RosterStats totals={totals} rows={q ? null : rows} /> : <div className="mb-6"><StatCardsSkeleton count={4} ring={[1]} /></div>}
+      {totals ? <RosterStats totals={totals} rows={q ? null : rows} /> : <div className="mb-6"><StatCardsSkeleton count={4} /></div>}
 
       <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
         <label className="relative flex-1 sm:max-w-sm">
@@ -99,15 +99,14 @@ export function RosterListView() {
             onChange={e => setQ(e.target.value)}
           />
         </label>
-        <div className="grid grid-cols-[auto_1fr_auto] gap-1.5 sm:flex sm:flex-wrap">
+        <div className="grid grid-cols-[auto_1fr] gap-1.5 sm:flex sm:flex-wrap">
           {(
             [
               ['all', 'Todas', 'Todas'],
-              ['pending', 'Documentación pendiente', 'Pendientes'],
-              ['complete', 'Completas', 'Completas'],
+              ['docs', 'Con documentos subidos', 'Con documentos'],
             ] as const
           ).map(([key, label, short]) => {
-            const n = key === 'all' ? rows?.length : rows?.filter(c => (key === 'complete') === c.docs_summary.complete).length
+            const n = key === 'all' ? rows?.length : rows?.filter(hasDocs).length
             return (
               <button
                 key={key}
@@ -176,9 +175,7 @@ export function RosterListView() {
           </div>
           {visible.length === 0 ? (
             <p className="px-5 py-10 text-center text-[13px] text-gray-500">
-              {filter === 'complete'
-                ? 'Ninguna empresa tiene la documentación completa todavía.'
-                : 'Todas las empresas tienen la documentación completa.'}
+              Todavía no se subió ningún documento.
             </p>
           ) : (
             <ul className="divide-y divide-gray-100">
@@ -213,7 +210,7 @@ export function RosterListView() {
                       <ChevronRight size={16} className="shrink-0 text-gray-300 md:hidden" aria-hidden />
                     </span>
                     <span className="order-last justify-self-end md:order-none md:justify-self-start">
-                      <DocsMeter loaded={c.docs_summary.loaded} total={c.docs_summary.total} />
+                      <DocsCount summary={c.docs_summary} />
                     </span>
                     <span className="flex gap-3 pl-12 text-[12.5px] text-gray-500 md:contents md:pl-0">
                       <span className="tabular-nums md:text-right md:text-[13px] md:text-gray-900">
@@ -255,6 +252,8 @@ export function RosterListView() {
   )
 }
 
+const hasDocs = (c: Contractor) => c.docs_summary.global + c.docs_summary.individual > 0
+
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
   return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || '·'
@@ -262,39 +261,18 @@ function initials(name: string): string {
 
 const fmt = new Intl.NumberFormat('es-AR')
 
-function DocsMeter({ loaded, total }: { loaded: number; total: number }) {
-  if (total === 0) return <span className="text-[12px] text-gray-400">Sin documentos</span>
-  const done = loaded === total
-  return (
-    <span className="inline-flex items-center gap-2">
-      <span className="h-1.5 w-16 overflow-hidden rounded-full bg-gray-100">
-        <span
-          className={cn('block h-full rounded-full', done ? 'bg-green-600' : 'bg-amber-500')}
-          style={{ width: `${(loaded / total) * 100}%` }}
-        />
-      </span>
-      <span className={cn('text-[12px] tabular-nums', done ? 'text-green-700' : 'text-gray-500')}>
-        {done ? 'Completa' : `${loaded}/${total}`}
-      </span>
-    </span>
-  )
-}
-
 const statCard = 'nb-rise flex flex-col rounded-2xl border border-line bg-white p-3.5 shadow-card sm:min-h-[124px] sm:p-4'
 
 /** Totales del evento. `rows` (sin búsqueda) suma los detalles que salen de la lista. */
 function RosterStats({ totals, rows }: { totals: RosterTotals; rows: Contractor[] | null }) {
-  const pending = Math.max(0, totals.contractors - totals.complete)
-  const pct = totals.contractors ? totals.complete / totals.contractors : 0
+  const uploaded = rows?.reduce(
+    (a, c) => ({ global: a.global + c.docs_summary.global, individual: a.individual + c.docs_summary.individual }),
+    { global: 0, individual: 0 },
+  )
   const empty = rows?.filter(c => c.counts.people === 0).length
   const withPeople = rows?.filter(c => c.counts.people > 0).length
   return (
     <div className="mb-6 grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
-      <style>
-        {
-          '@keyframes nb-ring { from { stroke-dashoffset: var(--nb-c) } } .nb-ring { animation: nb-ring 900ms cubic-bezier(0.16,1,0.3,1) 120ms both } @media (prefers-reduced-motion: reduce) { .nb-ring { animation: none } }'
-        }
-      </style>
       <div className={statCard}>
         <p className="text-[12px] text-gray-500">Empresas</p>
         <AnimatedCount value={totals.contractors} className="mt-1 text-[22px] font-medium sm:text-[26px] tabular-nums tracking-tight text-gray-900" />
@@ -307,27 +285,16 @@ function RosterStats({ totals, rows }: { totals: RosterTotals; rows: Contractor[
         </p>
       </div>
 
-      <div className={cn(statCard, 'flex-row items-center gap-3')} style={{ animationDelay: '60ms' }}>
-        <div className="flex min-w-0 flex-1 flex-col self-stretch">
-          <p className="text-[12px] text-gray-500">
-            Documentación<span className="hidden sm:inline"> completa</span>
-          </p>
-          <p className="mt-1 text-[22px] font-medium sm:text-[26px] tabular-nums tracking-tight text-gray-900">
-            <AnimatedCount value={totals.complete} delay={60} />
-            <span className="text-gray-400"> de </span>
-            <AnimatedCount value={totals.contractors} delay={60} />
-          </p>
-          <p className="mt-auto pt-1 text-[12px] sm:pt-3 text-gray-500">
-            {totals.contractors === 0
-              ? '—'
-              : pending
-                ? `Faltan ${fmt.format(pending)} ${pending === 1 ? 'empresa' : 'empresas'}`
-                : 'Todas al día'}
-          </p>
-        </div>
-        <span className="hidden sm:block">
-          <Ring value={pct} />
-        </span>
+      <div className={statCard} style={{ animationDelay: '60ms' }}>
+        <p className="text-[12px] text-gray-500">Con documentos</p>
+        <AnimatedCount
+          value={totals.with_docs}
+          delay={60}
+          className="mt-1 text-[22px] font-medium sm:text-[26px] tabular-nums tracking-tight text-gray-900"
+        />
+        <p className="mt-auto pt-1 text-[12px] sm:pt-3 text-gray-500">
+          {(uploaded && docsCountText(uploaded)) || 'Empresas con archivos subidos'}
+        </p>
       </div>
 
       <div className={statCard} style={{ animationDelay: '120ms' }}>
@@ -352,39 +319,5 @@ function RosterStats({ totals, rows }: { totals: RosterTotals; rows: Contractor[
         <p className="mt-auto pt-1 text-[12px] sm:pt-3 text-gray-500">Autorizados a entrar al predio</p>
       </div>
     </div>
-  )
-}
-
-function Ring({ value }: { value: number }) {
-  const size = 64
-  const stroke = 7
-  const r = (size - stroke) / 2
-  const c = 2 * Math.PI * r
-  const len = Math.max(0, Math.min(1, value)) * c
-  return (
-    // En bloque y con el tamaño del anillo: si no, el porcentaje no queda centrado dentro del círculo.
-    <span className="relative block shrink-0" style={{ width: size, height: size }}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="block -rotate-90" aria-hidden>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#F3F4F6" strokeWidth={stroke} />
-        {len > 0 && (
-          <circle
-            className="nb-ring"
-            cx={size / 2}
-            cy={size / 2}
-            r={r}
-            fill="none"
-            stroke={value >= 1 ? '#16A34A' : '#F59E0B'}
-            strokeWidth={stroke}
-            strokeLinecap="round"
-            strokeDasharray={c}
-            strokeDashoffset={c - len}
-            style={{ '--nb-c': `${c}px` } as CSSProperties}
-          />
-        )}
-      </svg>
-      <span className="absolute inset-0 flex items-center justify-center text-[13px] font-medium tabular-nums text-gray-900">
-        {Math.round(value * 100)}%
-      </span>
-    </span>
   )
 }

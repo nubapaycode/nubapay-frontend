@@ -348,8 +348,7 @@ function ResultCard({
   const v = VERDICT[r.verdict]
   const c = r.contractor
   const personId = r.type === 'person' ? r.person.id : ''
-  const docs = r.type === 'person' ? r.person.documents : []
-  const docsLoaded = docs.filter(d => d.state === 'loaded').length
+  const docs = r.type === 'person' ? r.person.documents.filter(d => d.has_file) : []
   const notes = r.type === 'person' ? r.person.notes : r.vehicle.notes
   const blocks = r.issues.filter(i => i.level === 'block')
   const warnings = r.issues.filter(i => i.level !== 'block')
@@ -543,10 +542,8 @@ function ResultCard({
               className="flex w-full items-center gap-2.5 px-3.5 py-3 text-left text-[13px] font-medium text-gray-700 hover:text-gray-900"
             >
               <FileText size={15} strokeWidth={1.75} className="shrink-0 text-gray-400" aria-hidden />
-              <span className="flex-1">Documentación</span>
-              <span className={cn('tabular-nums', docsLoaded === docs.length ? 'text-emerald-700' : 'text-gray-500')}>
-                {docsLoaded}/{docs.length}
-              </span>
+              <span className="flex-1">Documentos subidos</span>
+              <span className="tabular-nums text-gray-500">{docs.length}</span>
               <ChevronDown size={15} className={cn('shrink-0 text-gray-400 transition-transform', showDocs && 'rotate-180')} aria-hidden />
             </button>
             {showDocs && (
@@ -554,25 +551,19 @@ function ResultCard({
                 {docs.map(d => (
                   <li key={d.key} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-[13px]">
                     <span className="min-w-0 text-gray-700">
-                      {d.has_file ? (
-                        <button
-                          type="button"
-                          onClick={() => void openFile(() => (d.source === 'contractor' ? api.docUrl(c.id, d.key) : api.personDocUrl(personId, d.key)))}
-                          className="inline-flex items-center gap-1 text-left underline-offset-2 hover:underline"
-                          title="Abrir para revisar"
-                        >
-                          {d.label} <ExternalLink size={11} className="shrink-0 text-gray-400" aria-hidden />
-                        </button>
-                      ) : (
-                        d.label
-                      )}
-                      {(d.source || d.expires_on) && (
-                        <span className="block text-[12px] text-gray-500">
-                          {[d.source && (d.source === 'contractor' ? 'Global' : 'Individual'), d.expires_on && `Vence ${d.expires_on.split('-').reverse().join('/')}`]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </span>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => void openFile(() => (d.source === 'contractor' ? api.docUrl(c.id, d.key) : api.personDocUrl(personId, d.key)))}
+                        className="inline-flex items-center gap-1 text-left underline-offset-2 hover:underline"
+                        title="Abrir para revisar"
+                      >
+                        {d.label} <ExternalLink size={11} className="shrink-0 text-gray-400" aria-hidden />
+                      </button>
+                      <span className="block text-[12px] text-gray-500">
+                        {[d.source === 'contractor' ? 'Global' : 'Individual', d.expires_on && `Vence ${d.expires_on.split('-').reverse().join('/')}`]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
                     </span>
                     <DocStatePill state={d.state} />
                   </li>

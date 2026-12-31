@@ -311,7 +311,7 @@ export const ACC_DOC_ARTICLES: DocArticle<AccDocGroupKey>[] = [
       },
       {
         title: 'Leé el resultado',
-        body: 'Verde es habilitado. Amarillo es habilitado con observaciones: puede entrar, pero le falta algún papel o el seguro. Rojo es no habilitado.',
+        body: 'Verde es habilitado. Amarillo es habilitado con observaciones: puede entrar, pero tiene algún documento vencido. Rojo es no habilitado.',
         image: img.control,
         spot: atTall(642, 256),
       },
@@ -329,7 +329,7 @@ export const ACC_DOC_ARTICLES: DocArticle<AccDocGroupKey>[] = [
       },
     ],
     notes: [
-      'No habilitado: la persona o el vehículo está bloqueado, o la entrada no vale hoy. Con observaciones: falta o venció algún documento, o no tiene cargada la aseguradora.',
+      'No habilitado: la persona o el vehículo está bloqueado, o la entrada no vale hoy. Con observaciones: venció algún documento. En “Documentos subidos” ves cuáles hay y si son globales o individuales.',
       'Cada resultado muestra al responsable de la empresa y su teléfono, para llamarlo si surge un problema en la puerta.',
     ],
     tips: ['Funciona igual desde el celular, así que podés poner a alguien del equipo con este permiso en cada acceso al predio.'],
@@ -346,13 +346,13 @@ export const ACC_DOC_ARTICLES: DocArticle<AccDocGroupKey>[] = [
     steps: [
       {
         title: 'El estado de la nómina',
-        body: 'Arriba ves cuántas empresas cargaste, cuántas tienen la documentación completa y cuánto personal y cuántos vehículos están autorizados a entrar.',
+        body: 'Arriba ves cuántas empresas cargaste, cuántas tienen documentos subidos y cuánto personal y cuántos vehículos están autorizados a entrar.',
         image: img.personal,
         spot: at(740, 190),
       },
       {
         title: 'Encontrá una empresa',
-        body: 'Buscá por empresa, CUIT, nombre, DNI o patente. “Documentación pendiente” muestra las empresas a las que les faltan papeles.',
+        body: 'Buscá por empresa, CUIT, nombre, DNI o patente. “Con documentos subidos” muestra las empresas que ya cargaron archivos.',
         image: img.personal,
         spot: at(925, 333),
       },
@@ -416,7 +416,7 @@ export const ACC_DOC_ARTICLES: DocArticle<AccDocGroupKey>[] = [
       },
     ],
     notes: [
-      'Un documento vencido o faltante no impide la entrada. En Control de acceso aparece como observación y lo decide quien está en la puerta.',
+      'Un documento vencido no impide la entrada. En Control de acceso aparece como observación y lo decide quien está en la puerta.',
       'En la pestaña Datos editás la razón social, el responsable y los días. Desde el menú de tres puntos podés eliminar la empresa con todo su personal y sus vehículos.',
       'Además de los documentos pedidos, podés adjuntar otros archivos para revisar, como un plano o una póliza extra. Esos archivos no cambian si la persona está habilitada.',
     ],
